@@ -40,6 +40,6 @@ done <<<"$rows"
 
 if [ "$unexpected" -gt 0 ]; then
   echo
-  echo "Set each unexpected variable in Railway, or add it to \`.railway/expected-unset.json\`. The apply job fails until then."
+  echo "Set each unexpected variable in Railway, or add it to \`$expected\`. The apply job fails until then."
   exit 1
 fi

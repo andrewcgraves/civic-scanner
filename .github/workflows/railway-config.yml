@@ -20,22 +20,58 @@ jobs:
     if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: production
+            expected-unset: .railway/expected-unset.json
+            token: RAILWAY_TOKEN
+            artifact: railway-plan
+            comment: "true"
+          - environment: staging
+            expected-unset: .railway/expected-unset-staging.json
+            token: RAILWAY_TOKEN_STAGING
+            artifact: railway-plan-staging
+            comment: "false"
+    name: plan (${{ matrix.environment }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: railwayapp/config@71a26b7e0f7abd0a2c5700007f2dfe2722c1fb4e # v1.3.0
         with:
           command: plan
-          railway-token: ${{ secrets.RAILWAY_TOKEN }}
+          railway-token: ${{ secrets[matrix.token] }}
+          artifact-name: ${{ matrix.artifact }}
+          comment: ${{ matrix.comment }}
+      - name: Summarize plan
+        if: matrix.comment != 'true'
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          {
+            echo "### Railway config plan: $ENVIRONMENT"
+            echo
+            echo "$(jq '.changeSet.changes // [] | length' railway-plan.json) changes, destructive: $(jq '.destructive // false' railway-plan.json)"
+            echo
+            echo '```diff'
+            jq -r '.diff // ""' railway-plan.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Report preserved variables with no value
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets[matrix.token] }}
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_UNSET: ${{ matrix.expected-unset }}
+          COMMENT: ${{ matrix.comment }}
         shell: bash
         run: |
           railway config plan --json > "$RUNNER_TEMP/railway-plan.json"
-          .github/scripts/railway-unset-preserved.sh "$RUNNER_TEMP/railway-plan.json" .railway/expected-unset.json > "$RUNNER_TEMP/unset.md" || [ $? -eq 1 ]
+          .github/scripts/railway-unset-preserved.sh "$RUNNER_TEMP/railway-plan.json" "$EXPECTED_UNSET" > "$RUNNER_TEMP/unset.md" || [ $? -eq 1 ]
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/unset.md"
+          if [ "$COMMENT" != "true" ]; then
+            exit 0
+          fi
           comment="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
             --jq '.[] | select(.body | contains("<!-- railway-config-plan -->")) | .id' | tail -n 1)"
           if [ -z "$comment" ]; then
@@ -50,8 +86,21 @@ jobs:
   apply:
     if: github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment: railway-production
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: production
+            expected-unset: .railway/expected-unset.json
+            token: RAILWAY_TOKEN
+            artifact: railway-plan
+          - environment: staging
+            expected-unset: .railway/expected-unset-staging.json
+            token: RAILWAY_TOKEN_STAGING
+            artifact: railway-plan-staging
+    name: apply (${{ matrix.environment }})
+    environment: railway-${{ matrix.environment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,15 +108,17 @@ jobs:
       - uses: railwayapp/config@71a26b7e0f7abd0a2c5700007f2dfe2722c1fb4e # v1.3.0
         with:
           command: apply
-          railway-token: ${{ secrets.RAILWAY_TOKEN }}
+          railway-token: ${{ secrets[matrix.token] }}
+          artifact-name: ${{ matrix.artifact }}
       - name: Fail on preserved variables with no value
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets[matrix.token] }}
+          EXPECTED_UNSET: ${{ matrix.expected-unset }}
         shell: bash
         run: |
           npm install --no-audit --no-fund
           railway config plan --json > "$RUNNER_TEMP/railway-plan.json"
           status=0
-          .github/scripts/railway-unset-preserved.sh "$RUNNER_TEMP/railway-plan.json" .railway/expected-unset.json > "$RUNNER_TEMP/unset.md" || status=$?
+          .github/scripts/railway-unset-preserved.sh "$RUNNER_TEMP/railway-plan.json" "$EXPECTED_UNSET" > "$RUNNER_TEMP/unset.md" || status=$?
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/unset.md"
           exit "$status"

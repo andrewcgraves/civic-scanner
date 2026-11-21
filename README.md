@@ -11,7 +11,7 @@ A Go API and worker and a Next.js front end in one repo, sharing one OpenAPI con
 | `api/` | Go: `cmd/api` (HTTP API), `cmd/worker` (River jobs: ingestion, agency screening, audio, transcripts, summaries, webhook delivery), `cmd/migrate`. Migrations in `api/migrations/`. |
 | `web/` | Next.js front end (pnpm). |
 | `.github/` | CI, scripts, Dependabot, the ruleset for `main`. |
-| `.railway/` | Railway infrastructure as code (`railway.ts`). |
+| `.railway/` | Railway infrastructure as code (`railway.ts`), for production and staging. |
 
 ## Prerequisites
 
@@ -68,6 +68,10 @@ Merging to `main` deploys:
 - **Web on Vercel** (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
 
 Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
+
+## Staging
+
+A `staging` Railway environment runs every green `main` commit with every flag on (`FEATURE_FLAGS=*`), its own Postgres and bucket, Stripe test mode, the WorkOS Staging environment, no model or Firecrawl keys, and `INGEST_SCHEDULE=off`. The `Staging branch` workflow fast-forwards `staging` to `main`, and Vercel serves it at `civic-scanner-git-staging-andrewcgraves-projects.vercel.app`. Staging's Railway plan is in the `plan (staging)` job summary; its secrets are set in the dashboard, with `.railway/expected-unset-staging.json` listing those allowed to stay empty. Add `--environment staging` to the commands below to run them there.
 
 ## Operations
 
