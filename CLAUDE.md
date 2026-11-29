@@ -2,7 +2,11 @@
 
 ## No comments in code
 
-**Do not leave comments in code.** Code explains itself through naming and structure. Do not add explanatory, narrating, TODO, or doc comments, in any language or config file. Information that must be written down goes in `README.md`.
+**Do not leave comments in code.** Code explains itself through naming and structure. Do not add explanatory, narrating, TODO, or doc comments, in any language or config file.
+
+## README
+
+`README.md` is a short getting-started page, not documentation: what the project is, setup, the workflow, deploy and the few operational commands someone needs. Keep each addition to a line or two. Do not add design notes, implementation detail, rationale, per-feature write-ups or anything the code already shows.
 
 The only exceptions:
 
@@ -36,7 +40,7 @@ Run from the repo root. `make help` lists every target.
 - `make prepush`: install, every linter, unit tests, codegen drift and build. No Docker needed.
 - `make lint`: `openapi-lint`, `lint-migrations`, `lint-api`, `lint-web`. `lint-api` builds the golangci-lint version CI uses into `api/bin/` on first use; do not use a globally installed one.
 - `make test`: unit tests. `make test-integration`: migrates, then runs the API integration tests (needs `make dev-db`).
-- `make coverage`: unit and integration coverage for both sides, failing below the minimums (needs `make dev-db`). See "Coverage" in `README.md`.
+- `make coverage`: unit and integration coverage for both sides, failing below the minimums (needs `make dev-db`). See "CI and coverage" in `README.md`.
 - `make build`: build both sides.
 - In `web/`: `pnpm dev`, `pnpm lint`, `pnpm format`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm generate`, `pnpm build`.
 
