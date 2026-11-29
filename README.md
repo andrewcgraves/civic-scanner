@@ -78,7 +78,7 @@ railway ssh --service civic-scanner-worker -- /app/worker check-agency la-metro
 railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 ```
 
-**Granting a paid feature.** To give someone webhook subscriptions without the paid plan, add a release condition for their WorkOS user id (`users.workos_user_id`) to the `webhook-subscriptions-granted` flag in PostHog.
+**Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`) to the `paid-plan-granted` flag in PostHog.
 
 **Backups.** Railway volume backups of `postgres-volume`: daily (kept 6 days) and weekly (kept 27 days). The schedule is not in `.railway/railway.ts`; manage it with `railway postgres pitr schedule list|set --service Postgres`. Take one by hand before a risky migration with `railway postgres pitr backup create --service Postgres`. The `audio` bucket is not backed up.
 
