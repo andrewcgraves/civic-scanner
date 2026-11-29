@@ -1,0 +1,338 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+HOME_DIR="${CIVIC_VERIFY_HOME:-$HOME/.cache/civic-verify}"
+PG_IMAGE="postgres:17"
+
+die() { echo "civic-verify: $*" >&2; exit 1; }
+say() { echo "civic-verify: $*" >&2; }
+
+usage() {
+  cat >&2 <<'EOF'
+usage: civic-verify <command> [args]
+  up [run-id]                 start a disposable stack (Postgres container, API, web) and seed it
+  doctor <run-id>             read-only health check of a run
+  list                        list runs and whether they are alive
+  fetch <run-id> <web|api> <path> <name>
+                              GET a path, save headers and body under the run's evidence dir
+  sql <run-id> <query>        run a SQL query against the run's database, save output as evidence
+  logs <run-id> [api|web]     tail a run's logs
+  down <run-id>               stop everything the run started, keep its evidence
+EOF
+  exit 2
+}
+
+run_dir() { echo "$HOME_DIR/$1"; }
+state_file() { echo "$(run_dir "$1")/state/state.env"; }
+
+load() {
+  [ -n "${1:-}" ] || die "missing run-id"
+  local f
+  f="$(state_file "$1")"
+  [ -f "$f" ] || die "no running state for run $1 (looked in $f)"
+  . "$f"
+}
+
+alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
+
+free_port() {
+  local p
+  for _ in $(seq 1 50); do
+    p=$(( (RANDOM % 20000) + 20000 ))
+    if ! lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
+      echo "$p"
+      return
+    fi
+  done
+  die "no free port found"
+}
+
+wait_for() {
+  local what="$1" seconds="$2"
+  shift 2
+  for _ in $(seq 1 "$seconds"); do
+    if "$@" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  die "$what was not ready after ${seconds}s"
+}
+
+pg_ready() {
+  docker exec "$PG_CONTAINER" psql -h 127.0.0.1 -U civic -d civic -tAc "select 1" | grep -qx 1
+}
+
+api_ready() {
+  curl -fsS "http://127.0.0.1:$API_PORT/v1/healthz" | grep -q '"ok"'
+}
+
+web_ready() {
+  curl -fsS "http://127.0.0.1:$WEB_PORT/" | grep -q "Agencies we cover"
+}
+
+clean_env() {
+  env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" TERM="${TERM:-dumb}" "$@"
+}
+
+other_web_run() {
+  local f
+  for f in "$HOME_DIR"/*/state/state.env; do
+    [ -f "$f" ] || continue
+    (
+      . "$f"
+      if [ "$CHECKOUT" = "$ROOT" ] && { alive "$WEB_PID" || alive "${WEB_SERVER_PID:-}"; }; then
+        echo "$RUN_ID"
+      fi
+    )
+  done
+}
+
+cmd_up() {
+  command -v docker >/dev/null || die "docker is not installed"
+  docker info >/dev/null 2>&1 || die "the Docker daemon is not running; start Docker Desktop first"
+  [ -d "$ROOT/web/node_modules" ] || die "web dependencies are missing; run make install"
+
+  local busy
+  busy="$(other_web_run)"
+  [ -z "$busy" ] || die "run $busy already serves the web app from this checkout; next dev cannot run twice in one checkout. Use it, or civic-verify down $busy"
+  local pid
+  for pid in $(pgrep -f 'next' || true); do
+    if lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | grep -qx "n$ROOT/web"; then
+      die "process $pid is already running Next.js from $ROOT/web (likely pnpm dev); stop it or use another checkout"
+    fi
+  done
+
+  RUN_ID="${1:-$(date +%Y%m%d-%H%M%S)-$$}"
+  local dir
+  dir="$(run_dir "$RUN_ID")"
+  [ ! -e "$dir/state" ] || die "run $RUN_ID already exists"
+  mkdir -p "$dir/state/bin" "$dir/logs" "$dir/evidence"
+
+  CHECKOUT="$ROOT"
+  EVIDENCE="$dir/evidence"
+  LOGS="$dir/logs"
+  PG_CONTAINER="civic-verify-$RUN_ID"
+  PG_PORT="$(free_port)"
+  API_PORT="$(free_port)"
+  WEB_PORT="$(free_port)"
+  VERSION="verify-$(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD -- api || echo -dirty)"
+  DATABASE_URL="postgres://civic:civic@127.0.0.1:$PG_PORT/civic?sslmode=disable"
+  API_PID=""
+  WEB_PID=""
+  WEB_SERVER_PID=""
+  write_state
+
+  say "run $RUN_ID: starting Postgres container $PG_CONTAINER on 127.0.0.1:$PG_PORT"
+  docker run -d --name "$PG_CONTAINER" --label civic-verify="$RUN_ID" \
+    -e POSTGRES_DB=civic -e POSTGRES_USER=civic -e POSTGRES_PASSWORD=civic \
+    -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
+  wait_for "Postgres" 60 pg_ready
+
+  say "building api and migrate ($VERSION)"
+  (cd "$ROOT/api" && go build -ldflags "-X main.version=$VERSION" -o "$dir/state/bin/" ./cmd/api ./cmd/migrate)
+
+  say "migrating"
+  (cd "$ROOT/api" && clean_env DATABASE_URL="$DATABASE_URL" "$dir/state/bin/migrate" up) >"$LOGS/migrate.log" 2>&1 \
+    || { cat "$LOGS/migrate.log" >&2; die "migrations failed"; }
+
+  say "seeding"
+  docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U civic -d civic <"$SCRIPT_DIR/seed.sql" >"$LOGS/seed.log" 2>&1 \
+    || { cat "$LOGS/seed.log" >&2; die "seeding failed"; }
+
+  set -m
+  say "starting api on 127.0.0.1:$API_PORT"
+  clean_env PORT="$API_PORT" DATABASE_URL="$DATABASE_URL" APP_ENV=development LOG_LEVEL=info \
+    FEATURE_FLAGS='*' PUBLIC_WEB_URL="http://127.0.0.1:$WEB_PORT" \
+    "$dir/state/bin/api" >"$LOGS/api.log" 2>&1 &
+  API_PID=$!
+  write_state
+  wait_for "API" 30 api_ready
+
+  say "starting web on 127.0.0.1:$WEB_PORT"
+  (cd "$ROOT/web" && exec env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+    NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:$API_PORT/v1" \
+    NEXT_PUBLIC_FEATURE_FLAGS='*' \
+    NEXT_PUBLIC_POSTHOG_KEY= WORKOS_CLIENT_ID= WORKOS_COOKIE_PASSWORD= NEXT_PUBLIC_WORKOS_REDIRECT_URI= \
+    pnpm exec next dev --hostname 127.0.0.1 --port "$WEB_PORT") >"$LOGS/web.log" 2>&1 &
+  WEB_PID=$!
+  set +m
+  write_state
+  wait_for "web" 180 web_ready
+  WEB_SERVER_PID="$(port_pids "$WEB_PORT" | head -n 1)"
+  write_state
+
+  say "ready"
+  print_summary
+}
+
+write_state() {
+  cat >"$(run_dir "$RUN_ID")/state/state.env" <<EOF
+RUN_ID='$RUN_ID'
+CHECKOUT='$CHECKOUT'
+EVIDENCE='$EVIDENCE'
+LOGS='$LOGS'
+PG_CONTAINER='$PG_CONTAINER'
+PG_PORT='$PG_PORT'
+API_PORT='$API_PORT'
+WEB_PORT='$WEB_PORT'
+VERSION='$VERSION'
+DATABASE_URL='$DATABASE_URL'
+API_PID='$API_PID'
+WEB_PID='$WEB_PID'
+WEB_SERVER_PID='$WEB_SERVER_PID'
+EOF
+}
+
+print_summary() {
+  cat <<EOF
+RUN_ID=$RUN_ID
+WEB_URL=http://127.0.0.1:$WEB_PORT
+API_URL=http://127.0.0.1:$API_PORT/v1
+EVIDENCE=$EVIDENCE
+LOGS=$LOGS
+EOF
+}
+
+tree() {
+  local child
+  echo "$1"
+  for child in $(pgrep -P "$1" 2>/dev/null || true); do
+    tree "$child"
+  done
+}
+
+port_pids() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true; }
+
+port_owned_by() {
+  local port="$1" root="$2" pid owners
+  owners="$(tree "$root")"
+  for pid in $(port_pids "$port"); do
+    if echo "$owners" | grep -qx "$pid"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+DOCTOR_FAILED=0
+check() {
+  local desc="$1"
+  shift
+  if "$@" >/dev/null 2>&1; then
+    echo "ok    $desc"
+  else
+    echo "FAIL  $desc"
+    DOCTOR_FAILED=1
+  fi
+}
+
+same_checkout() { [ "$CHECKOUT" = "$ROOT" ]; }
+pg_running() { docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" | grep -qx true; }
+api_version() { curl -fsS "http://127.0.0.1:$API_PORT/v1/healthz" | grep -q "\"version\":\"$VERSION\""; }
+seed_present() {
+  [ "$(docker exec "$PG_CONTAINER" psql -U civic -d civic -tAc "select count(*) from meetings where source_id like 'verify-seed-%'")" = 2 ]
+}
+
+cmd_doctor() {
+  load "${1:-}"
+  check "checkout is $CHECKOUT" same_checkout
+  check "Postgres container $PG_CONTAINER running" pg_running
+  check "Postgres answers on its TCP listener" pg_ready
+  check "API process $API_PID alive" alive "$API_PID"
+  check "API port $API_PORT owned by this run" port_owned_by "$API_PORT" "$API_PID"
+  check "API healthz is ok" api_ready
+  check "API healthz reports version $VERSION" api_version
+  check "web process $WEB_PID alive" alive "$WEB_PID"
+  check "web port $WEB_PORT owned by this run" port_owned_by "$WEB_PORT" "$WEB_PID"
+  check "web home page renders the agency list" web_ready
+  check "both seed meetings present" seed_present
+  print_summary
+  return "$DOCTOR_FAILED"
+}
+
+cmd_list() {
+  local f
+  for f in "$HOME_DIR"/*/state/state.env; do
+    [ -f "$f" ] || continue
+    (
+      . "$f"
+      local state=stopped
+      if alive "$API_PID" || alive "$WEB_PID" || alive "${WEB_SERVER_PID:-}"; then state=alive; fi
+      echo "$RUN_ID  $state  web=http://127.0.0.1:$WEB_PORT  checkout=$CHECKOUT"
+    )
+  done
+}
+
+cmd_fetch() {
+  load "${1:-}"
+  local side="${2:-}" path="${3:-}" name="${4:-}" base
+  [ -n "$path" ] && [ -n "$name" ] || usage
+  case "$side" in
+    web) base="http://127.0.0.1:$WEB_PORT" ;;
+    api) base="http://127.0.0.1:$API_PORT/v1" ;;
+    *) usage ;;
+  esac
+  local url="$base$path" status
+  status="$(curl -sS -o "$EVIDENCE/$name.body" -D "$EVIDENCE/$name.headers" -w '%{http_code}' "$url")"
+  printf 'GET %s\nstatus %s\nat %s\n' "$url" "$status" "$(date -u +%FT%TZ)" >"$EVIDENCE/$name.request"
+  echo "$status $EVIDENCE/$name.body"
+}
+
+cmd_sql() {
+  load "${1:-}"
+  local query="${2:-}" name
+  [ -n "$query" ] || usage
+  name="sql-$(date +%H%M%S)"
+  docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U civic -d civic -c "$query" | tee "$EVIDENCE/$name.txt"
+  printf '%s\n' "$query" >"$EVIDENCE/$name.query"
+}
+
+cmd_logs() {
+  load "${1:-}"
+  local which="${2:-api}"
+  tail -n 80 "$LOGS/$which.log"
+}
+
+stop_tree() {
+  local name="$1" pids pid left
+  shift
+  pids="$(for pid in "$@"; do alive "$pid" && tree "$pid"; done | sort -u)"
+  [ -n "$pids" ] || return 0
+  say "stopping $name: $(echo $pids)"
+  kill -TERM $pids 2>/dev/null || true
+  for _ in $(seq 1 15); do
+    left=""
+    for pid in $pids; do alive "$pid" && left="$left $pid"; done
+    [ -n "$left" ] || return 0
+    sleep 1
+  done
+  kill -KILL $left 2>/dev/null || true
+}
+
+cmd_down() {
+  load "${1:-}"
+  stop_tree web "$WEB_PID" ${WEB_SERVER_PID:-}
+  stop_tree api "$API_PID"
+  if docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
+    say "removing container $PG_CONTAINER"
+    docker rm -f -v "$PG_CONTAINER" >/dev/null
+  fi
+  cp "$LOGS"/*.log "$EVIDENCE/" 2>/dev/null || true
+  rm -rf "$(run_dir "$RUN_ID")/state" "$LOGS"
+  say "run $RUN_ID stopped; evidence kept in $EVIDENCE"
+}
+
+case "${1:-}" in
+  up) shift; cmd_up "$@" ;;
+  doctor) shift; cmd_doctor "$@" ;;
+  list) cmd_list ;;
+  fetch) shift; cmd_fetch "$@" ;;
+  sql) shift; cmd_sql "$@" ;;
+  logs) shift; cmd_logs "$@" ;;
+  down) shift; cmd_down "$@" ;;
+  *) usage ;;
+esac
