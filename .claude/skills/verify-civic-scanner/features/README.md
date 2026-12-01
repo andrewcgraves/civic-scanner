@@ -11,6 +11,7 @@ This directory is the maintained source for verifying what a visitor to Civic Sc
 - The seed adds two meetings, both for `la-metro`, and nothing for the other five agencies:
   - `11111111-1111-4111-8111-111111111111`: "Verify Seed Board Meeting", scheduled 7 days after `up`, with agenda version 1 (`33333333-3333-4333-8333-333333333333`), which has a summary, and one `agenda_published` event that feeds the RSS feed.
   - `22222222-2222-4222-8222-222222222222`: "Verify Seed Past Committee Meeting", held 7 days before `up`, with no agenda.
+- The seed also adds one user, `verify-seed@example.com`, for the worker's `set-role` command. No page shows it.
 - Never drive a run this verification did not start.
 
 ## Driving conventions
