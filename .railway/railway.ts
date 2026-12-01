@@ -20,7 +20,9 @@ export default defineRailway(() => {
       checkSuites: true,
     }),
     build: {
+      builder: "DOCKERFILE",
       buildEnvironment: "V3",
+      dockerfilePath: "Dockerfile",
       watchPatterns: ["/api/**"],
     },
     preDeploy: "/app/migrate up",
