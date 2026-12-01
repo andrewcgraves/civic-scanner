@@ -28,7 +28,7 @@ func TestWebhookDeliveryLogAndTestSendAgainstPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
 	db := store.New(pool)
-	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{9}, config.WebhookSecretKeyBytes))))
+	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{9}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}

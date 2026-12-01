@@ -87,7 +87,7 @@ func run(ctx context.Context) error {
 
 	var sealer *webhooks.Sealer
 	if cfg.Webhooks.Configured() {
-		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey); err != nil {
+		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey, cfg.Webhooks.PreviousKey); err != nil {
 			return err
 		}
 		logger.InfoContext(ctx, "webhook secrets configured")

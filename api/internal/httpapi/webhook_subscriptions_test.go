@@ -194,7 +194,7 @@ func withResolver(r webhookResolver) HandlerOption {
 
 func testWebhookSealer(t *testing.T) *webhooks.Sealer {
 	t.Helper()
-	s, err := webhooks.NewSealer(config.NewSecret(strings.Repeat("k", config.WebhookSecretKeyBytes)))
+	s, err := webhooks.NewSealer(config.NewSecret(strings.Repeat("k", config.WebhookSecretKeyBytes)), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}

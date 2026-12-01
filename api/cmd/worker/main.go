@@ -48,6 +48,8 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return checkAgency(ctx, args[1:], stdout, stderr, river.QueueDefault)
 	case args[0] == setRoleCommand:
 		return setRole(ctx, args[1:], stdout)
+	case args[0] == resealCommand:
+		return resealWebhookSecrets(ctx, args[1:], stdout)
 	default:
 		return errWorkerUsage
 	}
@@ -95,7 +97,7 @@ func run(ctx context.Context) error {
 	}
 	var sealer *webhooks.Sealer
 	if cfg.Webhooks.Configured() {
-		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey); err != nil {
+		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey, cfg.Webhooks.PreviousKey); err != nil {
 			return err
 		}
 	}
