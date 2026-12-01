@@ -26,9 +26,9 @@ civic-verify up [run-id]
 This starts a run that shares nothing with `make dev-db`:
 
 1. a `postgres:17` container `civic-verify-<run-id>` on a random free port (never 5432),
-2. builds `api` and `migrate` from this checkout with version `verify-<sha>[-dirty]`,
+2. builds `api`, `migrate`, `worker` and `extract` from this checkout with version `verify-<sha>[-dirty]`,
 3. applies goose and River migrations (the six agencies come from migration 00002),
-4. loads `scripts/seed.sql`: two LA Metro meetings, an agenda with a summary, and one feed event (see `features/README.md`),
+4. loads `scripts/seed.sql`: two LA Metro meetings, an agenda with a summary, one feed event and one user (see `features/README.md`),
 5. starts the API with `FEATURE_FLAGS=*`, then `next dev` with `NEXT_PUBLIC_FEATURE_FLAGS=*`, both with a scrubbed environment so your shell's PostHog or WorkOS keys never leak in.
 
 Ready means the home page lists agencies, not just that a port answers. `up` blocks until then (up to about 3 minutes on a cold `next dev`) and prints:
@@ -76,7 +76,7 @@ Proof standards:
 - Capture the action and the result: the page you started on, what you clicked, and the page you landed on.
 - For anything that writes, confirm the stored state with a second, read-only view: an API `fetch` or `sql`.
 - Seed only through `scripts/seed.sql` and migrations. Add a precondition there, never in the middle of a journey.
-- The worker (ingestion, screening, audio, transcripts, summaries, webhook delivery) is not started. It calls real agency sites and paid LLM and transcription APIs. Do not start it to make a journey pass. Report the journey as needing the worker instead.
+- `up` does not start the worker (ingestion, screening, audio, transcripts, summaries, webhook delivery). To verify ingestion or the worker's commands, use the `verify-civic-worker` skill, which starts it with every paid step off. Never start it any other way to make a journey pass.
 
 ## Cleanup
 
@@ -90,5 +90,5 @@ Close any browser pane tab you opened with `tabs_close`.
 
 ## Helpers
 
-- `scripts/civic-verify`: the commands above. Run it with no arguments for usage.
+- `scripts/civic-verify`: the commands above, plus `worker-up` and `worker`, which the `verify-civic-worker` skill documents. Run it with no arguments for usage.
 - `scripts/seed.sql`: the seed rows. It is safe to re-run, because every insert uses `ON CONFLICT DO NOTHING`.

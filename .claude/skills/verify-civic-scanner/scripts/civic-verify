@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 HOME_DIR="${CIVIC_VERIFY_HOME:-$HOME/.cache/civic-verify}"
 PG_IMAGE="postgres:17"
+WORKER_FLAGS="ingest-check-agencies"
 
 die() { echo "civic-verify: $*" >&2; exit 1; }
 say() { echo "civic-verify: $*" >&2; }
@@ -18,7 +19,11 @@ usage: civic-verify <command> [args]
   fetch <run-id> <web|api> <path> <name>
                               GET a path, save headers and body under the run's evidence dir
   sql <run-id> <query>        run a SQL query against the run's database, save output as evidence
-  logs <run-id> [api|web]     tail a run's logs
+  logs <run-id> [api|web|worker]
+                              tail a run's logs
+  worker-up <run-id>          start the River worker for a run (only the ingest-check-agencies flag)
+  worker <run-id> <args...>   run a worker command (check-agency, set-role, --help) against the run's
+                              database, save its output and exit code as evidence
   down <run-id>               stop everything the run started, keep its evidence
 EOF
   exit 2
@@ -67,6 +72,15 @@ pg_ready() {
 
 api_ready() {
   curl -fsS "http://127.0.0.1:$API_PORT/v1/healthz" | grep -q '"ok"'
+}
+
+worker_ready() {
+  grep -q '"msg":"worker started"' "$LOGS/worker.log"
+}
+
+worker_env() {
+  clean_env DATABASE_URL="$DATABASE_URL" APP_ENV=development LOG_LEVEL=info \
+    FEATURE_FLAGS="$WORKER_FLAGS" PUBLIC_WEB_URL="http://127.0.0.1:$WEB_PORT" "$@"
 }
 
 web_ready() {
@@ -123,6 +137,7 @@ cmd_up() {
   API_PID=""
   WEB_PID=""
   WEB_SERVER_PID=""
+  WORKER_PID=""
   write_state
 
   say "run $RUN_ID: starting Postgres container $PG_CONTAINER on 127.0.0.1:$PG_PORT"
@@ -131,8 +146,8 @@ cmd_up() {
     -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
   wait_for "Postgres" 60 pg_ready
 
-  say "building api and migrate ($VERSION)"
-  (cd "$ROOT/api" && go build -ldflags "-X main.version=$VERSION" -o "$dir/state/bin/" ./cmd/api ./cmd/migrate)
+  say "building api, migrate, worker and extract ($VERSION)"
+  (cd "$ROOT/api" && go build -ldflags "-X main.version=$VERSION" -o "$dir/state/bin/" ./cmd/api ./cmd/migrate ./cmd/worker ./cmd/extract)
 
   say "migrating"
   (cd "$ROOT/api" && clean_env DATABASE_URL="$DATABASE_URL" "$dir/state/bin/migrate" up) >"$LOGS/migrate.log" 2>&1 \
@@ -184,6 +199,7 @@ DATABASE_URL='$DATABASE_URL'
 API_PID='$API_PID'
 WEB_PID='$WEB_PID'
 WEB_SERVER_PID='$WEB_SERVER_PID'
+WORKER_PID='${WORKER_PID:-}'
 EOF
 }
 
@@ -250,6 +266,12 @@ cmd_doctor() {
   check "web port $WEB_PORT owned by this run" port_owned_by "$WEB_PORT" "$WEB_PID"
   check "web home page renders the agency list" web_ready
   check "both seed meetings present" seed_present
+  if [ -n "${WORKER_PID:-}" ]; then
+    check "worker process $WORKER_PID alive" alive "$WORKER_PID"
+    check "worker logged that it started" worker_ready
+  else
+    echo "--    worker not started (civic-verify worker-up $RUN_ID)"
+  fi
   print_summary
   return "$DOCTOR_FAILED"
 }
@@ -261,7 +283,7 @@ cmd_list() {
     (
       . "$f"
       local state=stopped
-      if alive "$API_PID" || alive "$WEB_PID" || alive "${WEB_SERVER_PID:-}"; then state=alive; fi
+      if alive "$API_PID" || alive "$WEB_PID" || alive "${WEB_SERVER_PID:-}" || alive "${WORKER_PID:-}"; then state=alive; fi
       echo "$RUN_ID  $state  web=http://127.0.0.1:$WEB_PORT  checkout=$CHECKOUT"
     )
   done
@@ -286,9 +308,39 @@ cmd_sql() {
   load "${1:-}"
   local query="${2:-}" name
   [ -n "$query" ] || usage
-  name="sql-$(date +%H%M%S)"
+  name="sql-$(date +%H%M%S)-$$"
   docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U civic -d civic -c "$query" | tee "$EVIDENCE/$name.txt"
   printf '%s\n' "$query" >"$EVIDENCE/$name.query"
+}
+
+cmd_worker_up() {
+  load "${1:-}"
+  ! alive "${WORKER_PID:-}" || die "run $RUN_ID already has a worker, pid $WORKER_PID"
+  say "starting worker with FEATURE_FLAGS=$WORKER_FLAGS"
+  set -m
+  worker_env "$(run_dir "$RUN_ID")/state/bin/worker" >"$LOGS/worker.log" 2>&1 &
+  WORKER_PID=$!
+  set +m
+  write_state
+  wait_for "worker" 60 worker_ready
+  say "worker $WORKER_PID ready; logs in $LOGS/worker.log"
+}
+
+cmd_worker() {
+  load "${1:-}"
+  shift
+  local name code=0
+  name="worker-$(date +%H%M%S)-$$"
+  printf 'worker %s
+FEATURE_FLAGS=%s
+at %s
+' "$*" "$WORKER_FLAGS" "$(date -u +%FT%TZ)" >"$EVIDENCE/$name.cmd"
+  worker_env "$(run_dir "$RUN_ID")/state/bin/worker" "$@" >"$EVIDENCE/$name.out" 2>"$EVIDENCE/$name.err" || code=$?
+  echo "$code" >"$EVIDENCE/$name.exit"
+  cat "$EVIDENCE/$name.out"
+  cat "$EVIDENCE/$name.err" >&2
+  echo "exit $code; evidence $EVIDENCE/$name.{cmd,out,err,exit}" >&2
+  return "$code"
 }
 
 cmd_logs() {
@@ -315,6 +367,7 @@ stop_tree() {
 
 cmd_down() {
   load "${1:-}"
+  stop_tree worker ${WORKER_PID:-}
   stop_tree web "$WEB_PID" ${WEB_SERVER_PID:-}
   stop_tree api "$API_PID"
   if docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
@@ -333,6 +386,8 @@ case "${1:-}" in
   fetch) shift; cmd_fetch "$@" ;;
   sql) shift; cmd_sql "$@" ;;
   logs) shift; cmd_logs "$@" ;;
+  worker-up) shift; cmd_worker_up "$@" ;;
+  worker) shift; cmd_worker "$@" ;;
   down) shift; cmd_down "$@" ;;
   *) usage ;;
 esac
