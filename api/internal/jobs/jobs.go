@@ -21,7 +21,10 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-const FlagCheckAgencies = "ingest-check-agencies"
+const (
+	FlagCheckAgencies   = "ingest-check-agencies"
+	defaultQueueWorkers = 10
+)
 
 type Config struct {
 	Registry       *sources.Registry
@@ -304,7 +307,7 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		CancelledJobRetentionPeriod: summaryFailureBackoff,
 		DiscardedJobRetentionPeriod: summaryFailureBackoff,
 		Queues: map[string]river.QueueConfig{
-			cfg.Queue:        {MaxWorkers: 10},
+			cfg.Queue:        {MaxWorkers: defaultQueueWorkers},
 			cfg.AudioQueue:   {MaxWorkers: audioQueueWorkers},
 			cfg.WebhookQueue: {MaxWorkers: webhookQueueWorkers},
 		},

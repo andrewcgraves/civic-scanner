@@ -49,7 +49,7 @@ func TestGetLiveAgencyFindsOnlyLiveAgencies(t *testing.T) {
 }
 
 func TestGetLiveAgencyFailsOnClosedPool(t *testing.T) {
-	pool, err := store.Open(t.Context(), testdb.URL(t))
+	pool, err := store.Open(t.Context(), testdb.URL(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

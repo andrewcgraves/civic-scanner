@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/migrations"
 )
@@ -25,7 +26,7 @@ func URL(t testing.TB) string {
 func Pool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	ctx := context.WithoutCancel(t.Context())
-	pool, err := store.Open(ctx, URL(t))
+	pool, err := store.Open(ctx, URL(t), config.WorkerDatabaseMaxConns)
 	if err != nil {
 		t.Fatal(err)
 	}
