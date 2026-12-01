@@ -42,11 +42,6 @@ export default defineRailway(() => {
       STRIPE_WEBHOOK_SECRET: preserve(),
       WEBHOOK_SECRET_KEY: preserve(),
       POSTHOG_API_KEY: preserve(),
-      STORAGE_ENDPOINT: "${{audio.ENDPOINT}}",
-      STORAGE_REGION: "${{audio.REGION}}",
-      STORAGE_BUCKET: "${{audio.BUCKET}}",
-      STORAGE_ACCESS_KEY_ID: "${{audio.ACCESS_KEY_ID}}",
-      STORAGE_SECRET_ACCESS_KEY: "${{audio.SECRET_ACCESS_KEY}}",
     },
   });
 
