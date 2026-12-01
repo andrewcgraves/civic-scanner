@@ -87,7 +87,7 @@ export default defineRailway(() => {
     },
   });
 
-  return project("reliable-flow", {
+  return project("civic-scanner", {
     variables: { managed: true },
     resources: [api, worker, db, dbVolume, audio],
   });
