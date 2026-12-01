@@ -26,7 +26,7 @@ import (
 func TestCustomWebhookTemplatesAgainstPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
-	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))))
+	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}

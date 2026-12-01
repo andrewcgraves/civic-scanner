@@ -16,7 +16,7 @@ import (
 
 func testSealer(t *testing.T, fill byte) *Sealer {
 	t.Helper()
-	s, err := NewSealer(config.NewSecret(string(bytes.Repeat([]byte{fill}, config.WebhookSecretKeyBytes))))
+	s, err := NewSealer(config.NewSecret(string(bytes.Repeat([]byte{fill}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestSealOpensOnlyForTheSameSubscriptionAndKey(t *testing.T) {
 
 func TestSealerNeedsAKey(t *testing.T) {
 	for _, key := range []string{"", "short", strings.Repeat("k", 33)} {
-		if s, err := NewSealer(config.NewSecret(key)); !errors.Is(err, ErrNotConfigured) || s.Configured() {
+		if s, err := NewSealer(config.NewSecret(key), config.Secret{}); !errors.Is(err, ErrNotConfigured) || s.Configured() {
 			t.Errorf("key of %d bytes: err = %v", len(key), err)
 		}
 	}
@@ -101,6 +101,66 @@ func TestSealerNeedsAKey(t *testing.T) {
 	}
 	if _, err := s.Open(uuid.New(), []byte{1}); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("nil Open: %v", err)
+	}
+	if _, _, err := s.Reseal(uuid.New(), []byte{1}); !errors.Is(err, ErrNotConfigured) {
+		t.Errorf("nil Reseal: %v", err)
+	}
+	if _, err := NewSealer(testKey(1), config.NewSecret("short")); !errors.Is(err, ErrNotConfigured) {
+		t.Errorf("short previous key: err = %v", err)
+	}
+}
+
+func testKey(fill byte) config.Secret {
+	return config.NewSecret(string(bytes.Repeat([]byte{fill}, config.WebhookSecretKeyBytes)))
+}
+
+func TestRotatedSealerOpensBothKeysAndSealsUnderTheCurrentOne(t *testing.T) {
+	old := testSealer(t, 1)
+	rotated, err := NewSealer(testKey(2), testKey(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	onlyNew := testSealer(t, 2)
+	id := uuid.New()
+	secret := NewSecret()
+
+	underOld, err := old.Seal(id, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := rotated.Open(id, underOld); err != nil || opened.Reveal() != secret.Reveal() {
+		t.Fatalf("rotated Open of a secret sealed under the previous key = %v", err)
+	}
+	if _, err := rotated.Open(uuid.New(), underOld); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("rotated Open with another subscription's id: err = %v, want ErrUnreadable", err)
+	}
+
+	underNew, err := rotated.Seal(id, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := onlyNew.Open(id, underNew); err != nil || opened.Reveal() != secret.Reveal() {
+		t.Fatalf("a secret sealed by the rotated sealer does not open under the current key alone: %v", err)
+	}
+	if _, err := old.Open(id, underNew); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("a secret sealed by the rotated sealer opens under the previous key: %v", err)
+	}
+
+	resealed, changed, err := rotated.Reseal(id, underOld)
+	if err != nil || !changed {
+		t.Fatalf("Reseal of a previous-key secret = changed %v, %v", changed, err)
+	}
+	if opened, err := onlyNew.Open(id, resealed); err != nil || opened.Reveal() != secret.Reveal() {
+		t.Fatalf("the resealed secret does not open under the current key alone: %v", err)
+	}
+	if same, changed, err := rotated.Reseal(id, underNew); err != nil || changed || !bytes.Equal(same, underNew) {
+		t.Errorf("Reseal of a current-key secret = changed %v, %v", changed, err)
+	}
+	if _, _, err := rotated.Reseal(id, append([]byte{sealVersion}, bytes.Repeat([]byte{3}, 40)...)); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("Reseal of garbage: err = %v, want ErrUnreadable", err)
+	}
+	if _, _, err := onlyNew.Reseal(id, underOld); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("Reseal without a previous key of a previous-key secret: err = %v, want ErrUnreadable", err)
 	}
 }
 

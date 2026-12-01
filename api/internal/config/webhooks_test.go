@@ -47,10 +47,48 @@ func TestLoadWebhooks(t *testing.T) {
 	}
 }
 
+func TestLoadWebhooksPreviousKey(t *testing.T) {
+	current := bytes.Repeat([]byte{0xab}, WebhookSecretKeyBytes)
+	previous := bytes.Repeat([]byte{0xcd}, WebhookSecretKeyBytes)
+	encoded := base64.StdEncoding.EncodeToString
+	for name, tc := range map[string]struct {
+		current, previous string
+		configured        bool
+		problem           string
+	}{
+		"both":                    {encoded(current), encoded(previous), true, ""},
+		"previous not base64":     {encoded(current), "not base64", false, "WEBHOOK_SECRET_KEY_PREVIOUS must be"},
+		"previous too short":      {encoded(current), encoded(previous[:16]), false, "WEBHOOK_SECRET_KEY_PREVIOUS must be"},
+		"previous without key":    {"", encoded(previous), false, "WEBHOOK_SECRET_KEY_PREVIOUS is set without WEBHOOK_SECRET_KEY"},
+		"bad key, valid previous": {"short", encoded(previous), false, "WEBHOOK_SECRET_KEY must be"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", "postgres://localhost/test")
+			t.Setenv("WEBHOOK_SECRET_KEY", tc.current)
+			t.Setenv("WEBHOOK_SECRET_KEY_PREVIOUS", tc.previous)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			w := cfg.Webhooks
+			if w.Configured() != tc.configured || !strings.HasPrefix(w.Problem, tc.problem) || (tc.problem == "") != (w.Problem == "") {
+				t.Fatalf("configured %v, problem %q", w.Configured(), w.Problem)
+			}
+			if tc.configured && (w.SecretKey.Reveal() != string(current) || w.PreviousKey.Reveal() != string(previous)) {
+				t.Error("the keys were not decoded")
+			}
+			if tc.problem != "" && (w.SecretKey.IsSet() || w.PreviousKey.IsSet()) {
+				t.Error("a refused configuration kept a key")
+			}
+		})
+	}
+}
+
 func TestWebhookKeyNeverPrints(t *testing.T) {
 	marker := "WEBHOOKKEYMARKER-0123456789abcde"
 	t.Setenv("DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("WEBHOOK_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte(marker)))
+	t.Setenv("WEBHOOK_SECRET_KEY_PREVIOUS", base64.StdEncoding.EncodeToString([]byte(marker)))
 	cfg, err := Load()
 	if err != nil || !cfg.Webhooks.Configured() {
 		t.Fatalf("Load: %v, configured %v", err, cfg.Webhooks.Configured())
