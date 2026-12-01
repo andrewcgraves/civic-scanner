@@ -231,7 +231,7 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		deliverQueue: cfg.WebhookQueue,
 		promptQueue:  cfg.Queue,
 	})
-	river.AddWorker(workers, &RunPaidPromptsWorker{
+	river.AddWorker(workers, &RunDirectedPromptsWorker{
 		logger:       logger,
 		pool:         pool,
 		store:        st,

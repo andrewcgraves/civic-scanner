@@ -67,7 +67,7 @@ Merging to `main` deploys:
 - **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). Each runs `/app/migrate up` before deploying and waits for CI.
 - **Web on Vercel** (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
 
-Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
+Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
 
 ## Operations
 

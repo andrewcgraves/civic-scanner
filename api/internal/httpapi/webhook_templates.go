@@ -19,9 +19,9 @@ const (
 )
 
 func (h *Handler) PreviewWebhookTemplate(ctx context.Context, req v1.PreviewWebhookTemplateRequestObject) (v1.PreviewWebhookTemplateResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.PreviewWebhookTemplate402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if req.Body == nil {
 		return v1.PreviewWebhookTemplate400JSONResponse{InvalidWebhookSubscriptionJSONResponse: invalidWebhook("invalid_body", "the body must be a JSON object")}, nil
