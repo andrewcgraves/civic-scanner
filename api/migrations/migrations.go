@@ -5,12 +5,15 @@ import (
 	"embed"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
 //go:embed *.sql
@@ -18,7 +21,7 @@ var files embed.FS
 
 const lockID = 7_241_905_316
 
-func Up(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
+func Up(ctx context.Context, pool *pgxpool.Pool, timeouts config.Migration, logger *slog.Logger) error {
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire lock connection: %w", err)
@@ -31,7 +34,13 @@ func Up(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, lockID)
 	}()
 
-	db := stdlib.OpenDBFromPool(pool)
+	migrationPool, err := withTimeouts(ctx, pool, timeouts)
+	if err != nil {
+		return err
+	}
+	defer migrationPool.Close()
+
+	db := stdlib.OpenDBFromPool(migrationPool)
 	defer db.Close() //nolint:errcheck
 
 	provider, err := goose.NewProvider(goose.DialectPostgres, db, files)
@@ -46,7 +55,7 @@ func Up(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 		logger.InfoContext(ctx, "applied migration", "source", r.Source.Path, "duration_ms", r.Duration.Milliseconds())
 	}
 
-	migrator, err := rivermigrate.New(riverpgxv5.New(pool), &rivermigrate.Config{Logger: logger})
+	migrator, err := rivermigrate.New(riverpgxv5.New(migrationPool), &rivermigrate.Config{Logger: logger})
 	if err != nil {
 		return fmt.Errorf("river migrator: %w", err)
 	}
@@ -54,4 +63,19 @@ func Up(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 		return fmt.Errorf("river migrate: %w", err)
 	}
 	return nil
+}
+
+func withTimeouts(ctx context.Context, pool *pgxpool.Pool, timeouts config.Migration) (*pgxpool.Pool, error) {
+	cfg := pool.Config()
+	cfg.ConnConfig.RuntimeParams["lock_timeout"] = milliseconds(timeouts.LockTimeout)
+	cfg.ConnConfig.RuntimeParams["statement_timeout"] = milliseconds(timeouts.StatementTimeout)
+	migrationPool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("open migration pool: %w", err)
+	}
+	return migrationPool, nil
+}
+
+func milliseconds(d time.Duration) string {
+	return fmt.Sprintf("%dms", d.Milliseconds())
 }
