@@ -8,19 +8,21 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
 type plain struct {
-	cfg  config.Fetch
-	opts options
-	http *http.Client
+	cfg   config.Fetch
+	opts  options
+	http  *http.Client
+	hosts *hostGate
 }
 
 func NewPlain(cfg config.Fetch, opts ...Option) Fetcher {
-	p := &plain{cfg: cfg, opts: buildOptions(opts)}
+	p := &plain{cfg: cfg, opts: buildOptions(opts), hosts: newHostGate()}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	transport.DialContext = p.opts.guard().DialContext
@@ -60,6 +62,12 @@ func (p *plain) Fetch(ctx context.Context, req Request) (Response, error) {
 		return Response{}, &Error{Err: fmt.Errorf("%w: %q", ErrInvalidURL, req.URL)}
 	}
 	httpReq.Header.Set("User-Agent", p.cfg.UserAgent)
+
+	done, err := p.hosts.wait(ctx, strings.ToLower(target.Hostname()))
+	if err != nil {
+		return Response{}, transportError(err)
+	}
+	defer done()
 
 	resp, err := p.http.Do(httpReq)
 	if err != nil {
