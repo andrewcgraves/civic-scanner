@@ -23,14 +23,13 @@ const (
 	webhookTestLimiterSweep = 1024
 )
 
-var errUnreadableWebhookSecret = errors.New("the signing secret cannot be read; rotate the secret")
-
-type WebhookSender interface {
-	Send(ctx context.Context, req webhooks.Request) webhooks.Result
+type WebhookTester interface {
+	Configured() bool
+	Test(ctx context.Context, sub store.WebhookSubscription, eventType store.EventType) (webhooks.TestSend, error)
 }
 
-func WithWebhookSender(s WebhookSender) HandlerOption {
-	return func(h *Handler) { h.webhookSender = s }
+func WithWebhookTester(t WebhookTester) HandlerOption {
+	return func(h *Handler) { h.webhookTester = t }
 }
 
 func WithClock(now func() time.Time) HandlerOption {
@@ -160,7 +159,7 @@ func (h *Handler) SendWebhookTest(ctx context.Context, req v1.SendWebhookTestReq
 				"type must be agenda_published, agenda_changed or transcript_ready")}, nil
 		}
 	}
-	if !h.webhookSealer.Configured() || h.webhookSender == nil {
+	if h.webhookTester == nil || !h.webhookTester.Configured() {
 		return v1.SendWebhookTest503JSONResponse{WebhooksUnavailableJSONResponse: webhooksNotConfigured}, nil
 	}
 	sub, err := h.store.GetWebhookSubscription(ctx, user.ID, req.Id)
@@ -171,8 +170,7 @@ func (h *Handler) SendWebhookTest(ctx context.Context, req v1.SendWebhookTestReq
 		h.logger.ErrorContext(ctx, "get webhook subscription failed", "error", err, "user_id", user.ID)
 		return v1.SendWebhookTestdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	now := h.now()
-	if wait, allowed := h.webhookTests.allow(user.ID, now); !allowed {
+	if wait, allowed := h.webhookTests.allow(user.ID, h.now()); !allowed {
 		retryAfter := retryAfterSeconds(wait)
 		h.logger.InfoContext(ctx, "webhook test refused", "reason", "rate_limited", "user_id", user.ID, "subscription_id", sub.ID)
 		return v1.SendWebhookTest429JSONResponse{WebhookTestLimitJSONResponse: v1.WebhookTestLimitJSONResponse{
@@ -180,51 +178,25 @@ func (h *Handler) SendWebhookTest(ctx context.Context, req v1.SendWebhookTestReq
 			Headers: v1.WebhookTestLimitResponseHeaders{RetryAfter: &retryAfter},
 		}}, nil
 	}
-	sealed, err := h.store.WebhookSubscriptionSecret(ctx, sub.ID)
+	sent, err := h.webhookTester.Test(ctx, sub, eventType)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.SendWebhookTest404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
 	case err != nil:
-		h.logger.ErrorContext(ctx, "read webhook secret failed", "error", err, "user_id", user.ID, "subscription_id", sub.ID)
+		h.logger.ErrorContext(ctx, "webhook test failed", "error", err, "user_id", user.ID, "subscription_id", sub.ID)
 		return v1.SendWebhookTestdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	event, body, err := webhookTestBody(eventType, sub, now)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "build webhook test failed", "error", err, "user_id", user.ID, "subscription_id", sub.ID)
-		return v1.SendWebhookTestdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
-	}
-	result := h.sendWebhookTest(ctx, sub, event.ID.String(), body, sealed, now)
 	h.logger.InfoContext(ctx, "webhook test sent", "subscription_id", sub.ID, "user_id", user.ID, "event_type", string(eventType),
-		"succeeded", result.Succeeded(), "status_code", result.StatusCode, "duration_ms", result.Duration.Milliseconds())
-	return v1.SendWebhookTest200JSONResponse{Body: apiWebhookTestResult(event, now, result)}, nil
+		"succeeded", sent.Result.Succeeded(), "status_code", sent.Result.StatusCode, "duration_ms", sent.Result.Duration.Milliseconds())
+	return v1.SendWebhookTest200JSONResponse{Body: apiWebhookTestResult(sent)}, nil
 }
 
-func webhookTestBody(eventType store.EventType, sub store.WebhookSubscription, now time.Time) (webhooks.Event, []byte, error) {
-	event, err := webhooks.SampleEvent(eventType, sub.AgencySlug, sub.AgencyName, now)
-	if err != nil {
-		return webhooks.Event{}, nil, err
-	}
-	body, err := webhooks.Body(sub.Format, sub.PayloadVersion, deref(sub.Template), event)
-	return event, body, err
-}
-
-func (h *Handler) sendWebhookTest(ctx context.Context, sub store.WebhookSubscription, id string, body, sealed []byte, at time.Time) webhooks.Result {
-	if problem := h.webhookAddresses.Check(ctx, sub.URL); problem != nil {
-		h.logger.InfoContext(ctx, "webhook endpoint refused", "code", problem.Code, "user_id", sub.UserID)
-		return webhooks.Result{Err: errors.New(problem.Message)}
-	}
-	secret, err := h.webhookSealer.Open(sub.ID, sealed)
-	if err != nil {
-		return webhooks.Result{Err: errUnreadableWebhookSecret}
-	}
-	return h.webhookSender.Send(ctx, webhooks.Request{URL: sub.URL, ID: id, Body: body, Secret: secret, At: at})
-}
-
-func apiWebhookTestResult(event webhooks.Event, sentAt time.Time, result webhooks.Result) v1.WebhookTestResult {
+func apiWebhookTestResult(sent webhooks.TestSend) v1.WebhookTestResult {
+	result := sent.Result
 	out := v1.WebhookTestResult{
-		Id:         event.ID,
-		Type:       v1.WebhookEventType(event.Type),
-		SentAt:     sentAt.UTC().Truncate(time.Second),
+		Id:         sent.Event.ID,
+		Type:       v1.WebhookEventType(sent.Event.Type),
+		SentAt:     sent.SentAt.UTC().Truncate(time.Second),
 		Succeeded:  result.Succeeded(),
 		DurationMs: int(max(result.Duration.Milliseconds(), 0)),
 	}

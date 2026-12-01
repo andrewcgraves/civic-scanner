@@ -88,6 +88,10 @@ func (r *Receiver) SenderOptions() []webhooks.SenderOption {
 	return []webhooks.SenderOption{webhooks.AllowAddress(netip.Addr.IsLoopback), webhooks.WithRootCAs(pool)}
 }
 
+func (r *Receiver) AddressCheck() webhooks.AddressCheck {
+	return webhooks.AddressCheck{Allow: netip.Addr.IsLoopback}
+}
+
 func Verify(secret string, header http.Header, body []byte) (time.Time, error) {
 	id, timestamp, signatures := header.Get("webhook-id"), header.Get("webhook-timestamp"), header.Get("webhook-signature")
 	if id == "" || timestamp == "" || signatures == "" {

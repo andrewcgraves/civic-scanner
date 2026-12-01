@@ -13,6 +13,7 @@ import (
 const (
 	SampleMeetingTitle    = "Sample meeting for a test webhook"
 	SampleChangeNote      = "This is a test webhook; no agenda changed."
+	SampleMessage         = "Sample message: for a real event, the answer to this subscription's prompt appears here."
 	sampleMeetingLeadDays = 7
 )
 

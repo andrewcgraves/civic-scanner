@@ -166,7 +166,7 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 			}
 			return true
 		},
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", first.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", first.receiver.SenderOptions()...), Addresses: first.receiver.AddressCheck()},
 	})
 
 	event := recordAgendaChange(t, pool, meeting.ID, "Added: “14. Adopt the 2027 calendar”")
@@ -266,7 +266,7 @@ func TestFailedWebhookDeliveryIsRetriedAndEveryAttemptStored(t *testing.T) {
 		return http.StatusAccepted
 	})
 	h := start(t, pool, jobs.Config{
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	event := recordAgendaChange(t, pool, meeting.ID, "Changed the time")
 	h.fanOut(event.ID)
@@ -310,7 +310,7 @@ func TestWebhookToANonPublicAddressIsCancelledAndStored(t *testing.T) {
 	if len(attempts) != 1 || attempts[0].Succeeded || attempts[0].StatusCode != nil || attempts[0].Error == nil {
 		t.Fatalf("attempts = %+v", attempts)
 	}
-	if want := "address is not a public internet address"; !bytes.Contains([]byte(*attempts[0].Error), []byte(want)) {
+	if want := "the URL's host must be a public internet address"; !bytes.Contains([]byte(*attempts[0].Error), []byte(want)) {
 		t.Errorf("error = %q", *attempts[0].Error)
 	}
 }
@@ -324,7 +324,7 @@ func TestWebhookRetryIsScheduledOnTheBackoff(t *testing.T) {
 	now := time.Now().UTC()
 	h := start(t, pool, jobs.Config{
 		Clock:    sourcestest.NewClock(now),
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	event := recordAgendaChange(t, pool, meeting.ID, "Changed the agenda")
 	h.fanOut(event.ID)
@@ -385,7 +385,7 @@ func TestWebhookSubscriptionPausesAfterFiveFailedEventsUntilResumed(t *testing.T
 		return http.StatusNoContent
 	})
 	h := start(t, pool, jobs.Config{
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	event := func(note string) (store.MeetingEvent, int64) {
 		t.Helper()

@@ -34,8 +34,6 @@ type webhookCalls struct {
 	err       error
 	updateErr error
 
-	secrets        map[uuid.UUID][]byte
-	secretErr      error
 	deliveries     store.WebhookDeliveryPage
 	deliveriesErr  error
 	deliveryParams []store.ListWebhookDeliveriesParams

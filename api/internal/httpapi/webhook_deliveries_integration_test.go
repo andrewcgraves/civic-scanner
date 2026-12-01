@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -41,7 +42,14 @@ func TestWebhookDeliveryLogAndTestSendAgainstPostgres(t *testing.T) {
 	s := newAuthServer(t, flags,
 		httpapi.WithWebhookSealer(sealer),
 		httpapi.WithWebhookAddressCheck(webhooks.AddressCheck{Allow: netip.Addr.IsLoopback}),
-		httpapi.WithWebhookSender(webhooks.NewSender("civic-scanner-test", receiver.SenderOptions()...)),
+		httpapi.WithWebhookTester(&webhooks.Delivery{
+			Store:     db,
+			Sealer:    sealer,
+			Sender:    webhooks.NewSender("civic-scanner-test", receiver.SenderOptions()...),
+			Addresses: receiver.AddressCheck(),
+			Now:       time.Now,
+			Logger:    slog.New(slog.DiscardHandler),
+		}),
 	)
 	strangerID := "user_integration_" + uuid.NewString()
 	t.Cleanup(func() {
