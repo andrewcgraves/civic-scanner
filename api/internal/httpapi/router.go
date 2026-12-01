@@ -20,7 +20,7 @@ func NewRouter(h *Handler, logger *slog.Logger) http.Handler {
 
 func apiRoutes(h *Handler, logger *slog.Logger, admin map[string]adminRoute) func(chi.Router) {
 	return func(r chi.Router) {
-		v1.HandlerWithOptions(v1.NewStrictHandlerWithOptions(h, []v1.StrictMiddlewareFunc{noStore, h.adminBackstop(admin), h.paidGate(paidOperations)}, v1.StrictHTTPServerOptions{
+		v1.HandlerWithOptions(v1.NewStrictHandlerWithOptions(h, []v1.StrictMiddlewareFunc{noStore, h.adminBackstop(admin), h.entitlementGate(entitledOperations)}, v1.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  h.requestBodyError,
 			ResponseErrorHandlerFunc: responseFailed(logger),
 		}), v1.ChiServerOptions{
