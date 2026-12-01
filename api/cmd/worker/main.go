@@ -86,11 +86,11 @@ func run(ctx context.Context) error {
 	pdfExtractor := extract.NewSubprocess(cfg.Extract)
 	registry := sources.NewRegistry(sources.Deps{Fetcher: fetcher, Clock: sources.SystemClock{}, Logger: logger}, adapters)
 	var summarizer llm.Client
-	if cfg.LLM.APIKey != "" {
+	if cfg.LLM.APIKey.IsSet() {
 		summarizer = llm.New(cfg.LLM)
 	}
 	var transcriber transcribe.Client
-	if cfg.Transcription.APIKey != "" {
+	if cfg.Transcription.APIKey.IsSet() {
 		transcriber = transcribe.New(cfg.Transcription, transcribe.WithSplitter(media.NewSplitter(audio.Tool)))
 	}
 	var sealer *webhooks.Sealer

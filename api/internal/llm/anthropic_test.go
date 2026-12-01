@@ -22,7 +22,7 @@ const testAnthropicKey = "test-anthropic-key"
 func anthropicConfig(url string) config.LLM {
 	return config.LLM{
 		Provider:     config.LLMAnthropic,
-		APIKey:       testAnthropicKey,
+		APIKey:       config.NewSecret(testAnthropicKey),
 		BaseURL:      url,
 		RoutineModel: "claude-haiku-5-5",
 		StrongModel:  "claude-sonnet-5-5",
@@ -603,7 +603,7 @@ func TestAnthropicUndecodableSuccessIsRetryable(t *testing.T) {
 func TestAnthropicWithoutKeyOrWithUnknownTierCallsNothing(t *testing.T) {
 	srv := okServer(t, "end_turn", "ok")
 	noKey := anthropicConfig(srv.URL)
-	noKey.APIKey = ""
+	noKey.APIKey = config.Secret{}
 
 	_, err := llm.New(noKey).Complete(t.Context(), llm.Request{Tier: llm.TierRoutine, User: "u"})
 	if !errors.Is(err, llm.ErrNotConfigured) || llm.IsRetryable(err) {

@@ -226,7 +226,7 @@ func TestScreeningRefusesNonPublicAddresses(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	firecrawl := fetch.NewFirecrawl(config.Fetch{
-		FirecrawlAPIKey: "fc-test", FirecrawlBaseURL: srv.URL, FirecrawlTimeout: 5 * time.Second, MaxBytes: 1 << 20,
+		FirecrawlAPIKey: config.NewSecret("fc-test"), FirecrawlBaseURL: srv.URL, FirecrawlTimeout: 5 * time.Second, MaxBytes: 1 << 20,
 	}, fetch.WithLogger(slog.New(slog.DiscardHandler)))
 	h := start(t, pool, jobs.Config{Screener: firecrawl})
 

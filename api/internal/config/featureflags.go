@@ -9,7 +9,7 @@ import (
 )
 
 type FeatureFlags struct {
-	PostHogKey      string
+	PostHogKey      Secret
 	PostHogHost     string
 	PostHogTimeout  time.Duration
 	PostHogCacheTTL time.Duration
@@ -32,7 +32,7 @@ func loadFeatureFlags() (FeatureFlags, error) {
 		return FeatureFlags{}, fmt.Errorf("POSTHOG_FLAG_CACHE_TTL: %w", err)
 	}
 	return FeatureFlags{
-		PostHogKey:      os.Getenv("POSTHOG_API_KEY"),
+		PostHogKey:      NewSecret(os.Getenv("POSTHOG_API_KEY")),
 		PostHogHost:     os.Getenv("POSTHOG_HOST"),
 		PostHogTimeout:  timeout,
 		PostHogCacheTTL: cacheTTL,

@@ -514,7 +514,7 @@ func scriptedSentences(chunk string) []map[string]any {
 func chunkingClient(url string, splitter transcribe.Splitter) transcribe.Client {
 	return transcribe.New(config.Transcription{
 		Provider:          config.TranscriptionGateway,
-		APIKey:            "vck-test",
+		APIKey:            config.NewSecret("vck-test"),
 		BaseURL:           url,
 		Model:             "elevenlabs/scribe-v2",
 		Timeout:           5 * time.Second,

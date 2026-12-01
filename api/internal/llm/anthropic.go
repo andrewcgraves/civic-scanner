@@ -29,7 +29,7 @@ func newAnthropic(cfg config.LLM) Client {
 		cfg: cfg,
 		client: anthropic.NewClient(
 			option.WithoutEnvironmentDefaults(),
-			option.WithAPIKey(cfg.APIKey),
+			option.WithAPIKey(cfg.APIKey.Reveal()),
 			option.WithBaseURL(cfg.BaseURL),
 			option.WithHTTPClient(&http.Client{}),
 			option.WithMaxRetries(AnthropicMaxRetries),
@@ -51,7 +51,7 @@ func AnthropicMaxTokens(requested int) int64 {
 }
 
 func (a *anthropicClient) Complete(ctx context.Context, req Request) (Response, error) {
-	if a.cfg.APIKey == "" {
+	if !a.cfg.APIKey.IsSet() {
 		return Response{}, ErrNotConfigured
 	}
 	model, err := modelFor(a.cfg, req.Tier)

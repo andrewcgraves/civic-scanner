@@ -53,7 +53,7 @@ func TestLoadTranscriptionGatewayOverrides(t *testing.T) {
 	}
 	want := Transcription{
 		Provider:          TranscriptionGateway,
-		APIKey:            "vck-123",
+		APIKey:            NewSecret("vck-123"),
 		BaseURL:           "http://gateway.test:8080",
 		Model:             "microsoft/mai-transcribe-2",
 		Timeout:           90 * time.Second,

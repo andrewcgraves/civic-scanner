@@ -28,7 +28,7 @@ func New(cfg config.Storage) (Store, error) {
 	if !cfg.Configured() {
 		return unconfigured{}, nil
 	}
-	if cfg.Bucket == "" || cfg.AccessKeyID == "" || cfg.SecretAccessKey == "" {
+	if cfg.Bucket == "" || cfg.AccessKeyID == "" || !cfg.SecretAccessKey.IsSet() {
 		return nil, fmt.Errorf("storage: STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY are required once STORAGE_ENDPOINT is set")
 	}
 	endpoint, err := url.Parse(cfg.Endpoint)
@@ -40,7 +40,7 @@ func New(cfg config.Storage) (Store, error) {
 		lookup = minio.BucketLookupPath
 	}
 	client, err := minio.New(endpoint.Host, &minio.Options{
-		Creds:        credentials.NewStaticV4(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
+		Creds:        credentials.NewStaticV4(cfg.AccessKeyID, cfg.SecretAccessKey.Reveal(), ""),
 		Secure:       endpoint.Scheme == "https",
 		Region:       cfg.Region,
 		BucketLookup: lookup,

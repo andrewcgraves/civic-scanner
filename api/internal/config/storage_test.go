@@ -43,7 +43,7 @@ func TestLoadStorageFromEnv(t *testing.T) {
 		Region:          "auto",
 		Bucket:          "audio-abc123",
 		AccessKeyID:     "key",
-		SecretAccessKey: "secret",
+		SecretAccessKey: NewSecret("secret"),
 		PathStyle:       true,
 	}
 	if cfg.Storage != want {

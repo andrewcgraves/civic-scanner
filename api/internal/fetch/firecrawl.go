@@ -61,7 +61,7 @@ type scrapeResponse struct {
 }
 
 func (f *firecrawl) Fetch(ctx context.Context, req Request) (Response, error) {
-	if f.cfg.FirecrawlAPIKey == "" {
+	if !f.cfg.FirecrawlAPIKey.IsSet() {
 		return Response{}, ErrNotConfigured
 	}
 	target, err := url.Parse(req.URL)
@@ -80,7 +80,7 @@ func (f *firecrawl) Fetch(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, &Error{Err: fmt.Errorf("build firecrawl request: %w", err)}
 	}
-	httpReq.Header.Set("Authorization", "Bearer "+f.cfg.FirecrawlAPIKey)
+	httpReq.Header.Set("Authorization", "Bearer "+f.cfg.FirecrawlAPIKey.Reveal())
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := f.http.Do(httpReq)

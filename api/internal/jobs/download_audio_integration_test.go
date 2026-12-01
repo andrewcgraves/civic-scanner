@@ -616,7 +616,7 @@ func realBucket(t *testing.T) storage.Store {
 		Region:          "auto",
 		Bucket:          os.Getenv("STORAGE_BUCKET"),
 		AccessKeyID:     os.Getenv("STORAGE_ACCESS_KEY_ID"),
-		SecretAccessKey: os.Getenv("STORAGE_SECRET_ACCESS_KEY"),
+		SecretAccessKey: config.NewSecret(os.Getenv("STORAGE_SECRET_ACCESS_KEY")),
 		PathStyle:       os.Getenv("STORAGE_PATH_STYLE") == "true",
 	})
 	if err != nil {

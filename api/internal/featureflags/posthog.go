@@ -26,7 +26,7 @@ func newPostHogProvider(cfg config.FeatureFlags, logger *slog.Logger) (*posthogP
 	if err := validateHost(cfg.PostHogHost); err != nil {
 		return nil, err
 	}
-	client, err := posthog.NewWithConfig(cfg.PostHogKey, posthog.Config{
+	client, err := posthog.NewWithConfig(cfg.PostHogKey.Reveal(), posthog.Config{
 		Endpoint:                     cfg.PostHogHost,
 		FeatureFlagRequestTimeout:    cfg.PostHogTimeout,
 		FeatureFlagRequestMaxRetries: posthog.Ptr(0),

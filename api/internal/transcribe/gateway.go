@@ -79,7 +79,7 @@ func (g *gateway) transcribeFile(ctx context.Context, path string) (Transcript, 
 		return Transcript{}, err
 	}
 	req.ContentLength = int64(len(gatewayBodyHead)) + int64(base64.StdEncoding.EncodedLen(int(info.Size()))) + int64(len(suffix))
-	req.Header.Set("Authorization", "Bearer "+g.cfg.APIKey)
+	req.Header.Set("Authorization", "Bearer "+g.cfg.APIKey.Reveal())
 	req.Header.Set("ai-gateway-protocol-version", "0.0.1")
 	req.Header.Set("ai-transcription-model-specification-version", "4")
 	req.Header.Set("ai-model-id", g.cfg.Model)

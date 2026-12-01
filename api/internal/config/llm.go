@@ -19,7 +19,7 @@ var anthropicEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 
 type LLM struct {
 	Provider     string
-	APIKey       string
+	APIKey       Secret
 	BaseURL      string
 	RoutineModel string
 	StrongModel  string
@@ -51,7 +51,7 @@ func loadLLM() (LLM, error) {
 	cfg := LLM{Provider: envOr("LLM_PROVIDER", LLMGateway), Timeout: timeout}
 	switch cfg.Provider {
 	case LLMGateway:
-		cfg.APIKey = os.Getenv("AI_GATEWAY_API_KEY")
+		cfg.APIKey = NewSecret(os.Getenv("AI_GATEWAY_API_KEY"))
 		cfg.BaseURL = gatewayURL
 		cfg.RoutineModel = envOr("LLM_ROUTINE_MODEL", "anthropic/claude-haiku-5.5")
 		cfg.StrongModel = envOr("LLM_STRONG_MODEL", "anthropic/claude-sonnet-5.5")
@@ -59,7 +59,7 @@ func loadLLM() (LLM, error) {
 		if err := checkAnthropicPath(anthropicURL); err != nil {
 			return LLM{}, fmt.Errorf("ANTHROPIC_BASE_URL: %w", err)
 		}
-		cfg.APIKey = os.Getenv("ANTHROPIC_API_KEY")
+		cfg.APIKey = NewSecret(os.Getenv("ANTHROPIC_API_KEY"))
 		cfg.BaseURL = anthropicURL
 		cfg.RoutineModel = envOr("LLM_ROUTINE_MODEL", "claude-haiku-5-5")
 		cfg.StrongModel = envOr("LLM_STRONG_MODEL", "claude-sonnet-5-5")

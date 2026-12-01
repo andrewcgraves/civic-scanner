@@ -12,7 +12,7 @@ type Storage struct {
 	Region          string
 	Bucket          string
 	AccessKeyID     string
-	SecretAccessKey string
+	SecretAccessKey Secret
 	PathStyle       bool
 }
 
@@ -27,7 +27,7 @@ func loadStorage() (Storage, error) {
 		Endpoint:        os.Getenv("STORAGE_ENDPOINT"),
 		Bucket:          os.Getenv("STORAGE_BUCKET"),
 		AccessKeyID:     os.Getenv("STORAGE_ACCESS_KEY_ID"),
-		SecretAccessKey: os.Getenv("STORAGE_SECRET_ACCESS_KEY"),
+		SecretAccessKey: NewSecret(os.Getenv("STORAGE_SECRET_ACCESS_KEY")),
 		PathStyle:       pathStyle,
 	}
 	if s == (Storage{}) {
