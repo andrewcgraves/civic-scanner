@@ -18,6 +18,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -76,7 +78,7 @@ func TestWebhookSubscriptionsAgainstPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{httpapi.FlagAccounts, httpapi.FlagWebhookSubscriptions}, flag)
+		return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithWebhookSealer(sealer), webhookAddresses)
 	strangerID := "user_integration_" + uuid.NewString()
@@ -220,7 +222,7 @@ func TestWebhookEndpointsMustBePublicAgainstPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{httpapi.FlagAccounts, httpapi.FlagWebhookSubscriptions}, flag)
+		return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithWebhookSealer(sealer), webhookAddresses)
 	owner := signedToken(t, s.key, "k1", s.claims(s.users, 5*time.Minute))

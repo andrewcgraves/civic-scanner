@@ -10,12 +10,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
-
-const FlagAccounts = "accounts"
 
 type Authenticator interface {
 	Configured() bool
@@ -118,8 +117,8 @@ func (h *Handler) requireUser(ctx context.Context) (store.User, error) {
 }
 
 func (h *Handler) GetMe(ctx context.Context, _ v1.GetMeRequestObject) (v1.GetMeResponseObject, error) {
-	_, err := IdentityFrom(ctx)
-	if err == nil && !h.enabled(ctx, FlagAccounts) {
+	identity, err := IdentityFrom(ctx)
+	if err == nil && !h.enabled(ctx, featureflags.Accounts) {
 		return v1.GetMe404JSONResponse{NotFoundJSONResponse: v1.NotFoundJSONResponse{Code: "not_found", Message: "not found"}}, nil
 	}
 	var user store.User
@@ -137,8 +136,8 @@ func (h *Handler) GetMe(ctx context.Context, _ v1.GetMeRequestObject) (v1.GetMeR
 		h.logger.ErrorContext(ctx, "get me failed", "error", err)
 		return v1.GetMedefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	paid, granted := h.planOf(ctx, user)
-	return v1.GetMe200JSONResponse{Body: v1.User{Id: user.ID, Email: user.Email, Role: apiRole(user.Role), Plan: apiPlan(paid), PlanGranted: granted, CreatedAt: user.CreatedAt.UTC()}}, nil
+	plan := entitlement.Decide(ctx, h.enabled, entitlement.Subject{WorkOSUserID: identity.UserID, Plan: user.Plan})
+	return v1.GetMe200JSONResponse{Body: v1.User{Id: user.ID, Email: user.Email, Role: apiRole(user.Role), Plan: apiPlan(plan.Plan.IsPaid()), PlanGranted: plan.Granted, CreatedAt: user.CreatedAt.UTC()}}, nil
 }
 
 func apiRole(r store.Role) v1.UserRole {

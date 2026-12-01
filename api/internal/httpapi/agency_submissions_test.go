@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -24,7 +25,7 @@ func flagsSet(on ...string) func(context.Context, string) bool {
 	return func(_ context.Context, flag string) bool { return slices.Contains(on, flag) }
 }
 
-var submissionFlags = flagsSet(FlagAccounts, FlagAgencySubmissions)
+var submissionFlags = flagsSet(featureflags.Accounts, FlagAgencySubmissions)
 
 type submissionFixture struct {
 	users       *userCalls
@@ -159,7 +160,7 @@ func TestCreateAgencySubmissionChecksTheTokenFirst(t *testing.T) {
 func TestCreateAgencySubmissionBehindFlags(t *testing.T) {
 	for name, flags := range map[string]func(context.Context, string) bool{
 		"both off":                flagsSet(),
-		"only accounts":           flagsSet(FlagAccounts),
+		"only accounts":           flagsSet(featureflags.Accounts),
 		"only agency-submissions": flagsSet(FlagAgencySubmissions),
 	} {
 		for _, body := range []string{goodSubmission, `not json`, `{"name":"x"}`} {

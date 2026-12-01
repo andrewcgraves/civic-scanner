@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/submission"
@@ -48,7 +49,7 @@ func (h *Handler) submissionGate(ctx context.Context) v1.CreateAgencySubmissionR
 		return v1.CreateAgencySubmission503JSONResponse{AuthUnavailableJSONResponse: authNotConfigured}
 	case err != nil:
 		return v1.CreateAgencySubmission503JSONResponse{AuthUnavailableJSONResponse: authUnavailable}
-	case !h.enabled(ctx, FlagAccounts) || !h.enabled(ctx, FlagAgencySubmissions):
+	case !h.enabled(ctx, featureflags.Accounts) || !h.enabled(ctx, FlagAgencySubmissions):
 		return v1.CreateAgencySubmission404JSONResponse{NotFoundJSONResponse: submissionsOff}
 	}
 	return nil

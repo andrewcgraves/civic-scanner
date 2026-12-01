@@ -22,6 +22,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing"
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing/stripetest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -65,7 +66,7 @@ func newBillingServer(t *testing.T, billingOn bool) billingServer {
 	logger := slog.New(slog.DiscardHandler)
 	biller := billing.New(config.Stripe{SecretKey: config.NewSecret(stripetest.SecretKey), PriceID: "price_integration"}, "https://civic.example", db, billing.WithAPIURL(fake.URL), billing.WithoutRetryDelay())
 	flags := func(_ context.Context, flag string) bool {
-		return flag == httpapi.FlagAccounts || (billingOn && flag == httpapi.FlagBilling)
+		return flag == featureflags.Accounts || (billingOn && flag == httpapi.FlagBilling)
 	}
 	h := httpapi.NewHandler(db, logger, "test", httpapi.WithAuthenticator(verifier), httpapi.WithFlags(flags), httpapi.WithBilling(biller))
 	srv := httptest.NewServer(httpapi.NewRouter(h, logger))
