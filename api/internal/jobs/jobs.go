@@ -247,6 +247,12 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		clock:    cfg.Clock,
 		enabled:  cfg.Enabled,
 	})
+	river.AddWorker(workers, &DeleteOldWebhookAttemptsWorker{
+		logger:  logger,
+		store:   st,
+		clock:   cfg.Clock,
+		enabled: cfg.Enabled,
+	})
 	river.AddWorker(workers, &ScreenAgencyWorker{
 		logger:   logger,
 		store:    st,
@@ -296,6 +302,12 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 			retention,
 			periodicAudioRetention(retention, cfg.Clock, cfg.Queue),
 			&river.PeriodicJobOpts{ID: DeleteExpiredAudioArgs{}.Kind(), RunOnStart: true},
+		))
+		attemptRetention := dailySchedule{hourUTC: webhookAttemptRetentionHourUTC}
+		periodic = append(periodic, river.NewPeriodicJob(
+			attemptRetention,
+			periodicWebhookAttemptRetention(attemptRetention, cfg.Clock, cfg.Queue),
+			&river.PeriodicJobOpts{ID: DeleteOldWebhookAttemptsArgs{}.Kind(), RunOnStart: true},
 		))
 	}
 
