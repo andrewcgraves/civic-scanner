@@ -789,9 +789,7 @@ func TestTextOnlyChunksAreStitchedAndAnEmptyResultIsNeverStored(t *testing.T) {
 }
 
 func TestTranscribeRealAudioFromTheBucketWithFFmpegChunks(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	testbin.Require(t, "ffmpeg")
 	dir := t.TempDir()
 	cmd := exec.CommandContext(t.Context(), "ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=330:duration=25", //nolint:gosec
 		"-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "32k", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", filepath.Join(dir, "meeting.mp3"))

@@ -626,9 +626,7 @@ func realBucket(t *testing.T) storage.Store {
 }
 
 func TestDownloadAudioFromAGranicusStyleHLSStreamIntoTheBucket(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	testbin.Require(t, "ffmpeg")
 	dir := t.TempDir()
 	for _, args := range [][]string{
 		{

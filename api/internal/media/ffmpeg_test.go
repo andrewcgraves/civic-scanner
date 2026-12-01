@@ -20,6 +20,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
+	"github.com/andrewcgraves/civic-scanner/api/internal/testbin"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 )
 
@@ -30,11 +31,7 @@ var loopbackGuard = Guard{
 
 func requireFFmpeg(t *testing.T) {
 	t.Helper()
-	for _, bin := range []string{"ffmpeg", "ffprobe"} {
-		if _, err := exec.LookPath(bin); err != nil {
-			t.Skip(bin + " not installed")
-		}
-	}
+	testbin.Require(t, "ffmpeg", "ffprobe")
 }
 
 func generate(t *testing.T, dir string, args ...string) {

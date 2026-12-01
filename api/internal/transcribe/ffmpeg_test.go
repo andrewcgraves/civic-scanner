@@ -9,15 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/testbin"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 )
 
 func TestFFmpegSplitsRealAudio(t *testing.T) {
-	for _, bin := range []string{"ffmpeg", "ffprobe"} {
-		if _, err := exec.LookPath(bin); err != nil {
-			t.Skipf("%s is not installed", bin)
-		}
-	}
+	testbin.Require(t, "ffmpeg", "ffprobe")
 	dir := t.TempDir()
 	src := filepath.Join(dir, "tone.wav")
 	gen := exec.CommandContext(t.Context(), "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", src) //nolint:gosec

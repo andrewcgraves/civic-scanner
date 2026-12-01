@@ -558,9 +558,7 @@ func checkFeed(t *testing.T, items []feedItem, meetingID uuid.UUID, want ...want
 }
 
 func TestPipelineRunsEndToEndFromAgencyCheckToTranscriptSummary(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("ffmpeg not installed")
-	}
+	testbin.Require(t, "ffmpeg")
 	pool := testdb.Pool(t)
 	slug := "jobs-test-pipeline-" + randomSuffix(t)
 	agencyID := seedAgency(t, pool, slug, "live")
