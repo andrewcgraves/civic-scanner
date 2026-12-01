@@ -325,7 +325,7 @@ func TestAddAgendaVersionConcurrentSameContentAddsOnce(t *testing.T) {
 }
 
 func TestAddAgendaVersionFailsOnClosedPool(t *testing.T) {
-	pool, err := store.Open(t.Context(), testdb.URL(t))
+	pool, err := store.Open(t.Context(), testdb.URL(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,7 +566,7 @@ func TestSetAgendaSummaryIfUnsetConcurrentWritersKeepOne(t *testing.T) {
 
 func TestAgendaReadsAndWritesFailOnClosedPool(t *testing.T) {
 	ctx := t.Context()
-	pool, err := store.Open(ctx, testdb.URL(t))
+	pool, err := store.Open(ctx, testdb.URL(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
