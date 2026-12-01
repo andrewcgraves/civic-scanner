@@ -229,32 +229,21 @@ type WebhookEventFailure struct {
 
 func (s *Store) RecordWebhookEventFailed(ctx context.Context, subscriptionID uuid.UUID, pauseAfter int) (WebhookEventFailure, error) {
 	var f WebhookEventFailure
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var status WebhookStatus
-		err := tx.QueryRow(ctx, `SELECT status FROM webhook_subscriptions WHERE id = $1 FOR UPDATE`, subscriptionID).Scan(&status)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lock webhook subscription: %w", err)
-		}
-		var after WebhookStatus
-		err = tx.QueryRow(ctx, `
-UPDATE webhook_subscriptions SET
-    consecutive_failed_events = consecutive_failed_events + 1,
-    status = CASE WHEN status = 'active' AND consecutive_failed_events + 1 >= $2 THEN 'paused' ELSE status END,
-    paused_reason = CASE WHEN status = 'active' AND consecutive_failed_events + 1 >= $2 THEN 'failed_deliveries' ELSE paused_reason END,
-    paused_at = CASE WHEN status = 'active' AND consecutive_failed_events + 1 >= $2 THEN now() ELSE paused_at END
-WHERE id = $1
-RETURNING consecutive_failed_events, status`, subscriptionID, pauseAfter).Scan(&f.ConsecutiveFailedEvents, &after)
-		if err != nil {
-			return fmt.Errorf("count failed webhook event: %w", err)
-		}
-		f.Paused = status == WebhookActive && after == WebhookPaused
-		return nil
-	})
-	if errors.Is(err, ErrNotFound) {
-		return WebhookEventFailure{}, err
+	err := s.pool.QueryRow(ctx, `
+WITH prior AS (
+    SELECT id, status = 'active' AND consecutive_failed_events + 1 >= $2 AS pause
+    FROM webhook_subscriptions WHERE id = $1 FOR UPDATE
+)
+UPDATE webhook_subscriptions w SET
+    consecutive_failed_events = w.consecutive_failed_events + 1,
+    status = CASE WHEN p.pause THEN 'paused' ELSE w.status END,
+    paused_reason = CASE WHEN p.pause THEN 'failed_deliveries' ELSE w.paused_reason END,
+    paused_at = CASE WHEN p.pause THEN now() ELSE w.paused_at END
+FROM prior p
+WHERE w.id = p.id
+RETURNING w.consecutive_failed_events, p.pause`, subscriptionID, pauseAfter).Scan(&f.ConsecutiveFailedEvents, &f.Paused)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return WebhookEventFailure{}, ErrNotFound
 	}
 	if err != nil {
 		return WebhookEventFailure{}, fmt.Errorf("record failed webhook event: %w", err)
