@@ -53,6 +53,24 @@ func fakeTool(t *testing.T, script string) string {
 	return path
 }
 
+func TestFFmpegStartsWithoutTheWorkerSecrets(t *testing.T) {
+	testbin.SetWorkerSecrets(t)
+	dir := t.TempDir()
+	splitter := transcribe.FFmpeg{
+		FFmpegPath:  fakeTool(t, `env > "`+filepath.Join(dir, "ffmpeg")+`"`),
+		FFprobePath: fakeTool(t, `env > "`+filepath.Join(dir, "ffprobe")+`"; echo 12.5`),
+	}
+	if _, err := splitter.Duration(t.Context(), "in.mp3"); err != nil {
+		t.Fatalf("Duration: %v", err)
+	}
+	if err := splitter.Extract(t.Context(), "in.mp3", "out.mp3", 0, time.Second); err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	for _, name := range []string{"ffmpeg", "ffprobe"} {
+		testbin.CheckChildEnv(t, filepath.Join(dir, name))
+	}
+}
+
 func TestFFmpegReportsMissingBinaries(t *testing.T) {
 	splitter := transcribe.FFmpeg{FFmpegPath: "/nonexistent/ffmpeg", FFprobePath: "/nonexistent/ffprobe"}
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -54,6 +55,42 @@ func CoverEnv() []string {
 		return []string{"GOCOVERDIR=" + dir}
 	}
 	return nil
+}
+
+var canaries = []string{"DATABASE_URL", "STORAGE_SECRET_ACCESS_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "WEBHOOK_SECRET_KEY"}
+
+func canary(name string) string {
+	return "canary-" + strings.ToLower(name)
+}
+
+func SetWorkerSecrets(t testing.TB) {
+	t.Helper()
+	for _, name := range canaries {
+		t.Setenv(name, canary(name))
+	}
+}
+
+func CheckChildEnv(t testing.TB, dump string) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(dump) //nolint:gosec
+	if err != nil {
+		t.Fatalf("read child environment: %v", err)
+	}
+	env := map[string]string{}
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		if name, value, ok := strings.Cut(line, "="); ok {
+			env[name] = value
+		}
+	}
+	if _, ok := env["PATH"]; !ok {
+		t.Errorf("child environment %s has no PATH", dump)
+	}
+	for _, name := range canaries {
+		if strings.Contains(string(raw), canary(name)) {
+			t.Errorf("child environment %s holds %s", dump, name)
+		}
+	}
+	return env
 }
 
 func Command(t testing.TB, bin string, env []string, args ...string) *exec.Cmd {
