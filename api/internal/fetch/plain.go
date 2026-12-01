@@ -62,6 +62,12 @@ func (p *plain) Fetch(ctx context.Context, req Request) (Response, error) {
 		return Response{}, &Error{Err: fmt.Errorf("%w: %q", ErrInvalidURL, req.URL)}
 	}
 	httpReq.Header.Set("User-Agent", p.cfg.UserAgent)
+	if req.Validators.ETag != "" {
+		httpReq.Header.Set("If-None-Match", req.Validators.ETag)
+	}
+	if req.Validators.LastModified != "" {
+		httpReq.Header.Set("If-Modified-Since", req.Validators.LastModified)
+	}
 
 	done, err := p.hosts.wait(ctx, strings.ToLower(target.Hostname()))
 	if err != nil {
@@ -78,6 +84,9 @@ func (p *plain) Fetch(ctx context.Context, req Request) (Response, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if resp.StatusCode == http.StatusNotModified && !req.Validators.IsZero() {
+		return Response{Status: resp.StatusCode, FinalURL: resp.Request.URL.String(), Validators: validators(resp.Header)}, nil
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return Response{}, statusError(resp)
 	}
@@ -98,7 +107,12 @@ func (p *plain) Fetch(ctx context.Context, req Request) (Response, error) {
 		ContentType: resp.Header.Get("Content-Type"),
 		Body:        body,
 		FinalURL:    resp.Request.URL.String(),
+		Validators:  validators(resp.Header),
 	}, nil
+}
+
+func validators(h http.Header) Validators {
+	return Validators{ETag: h.Get("ETag"), LastModified: h.Get("Last-Modified")}
 }
 
 func transportError(err error) *Error {

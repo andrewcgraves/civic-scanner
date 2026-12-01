@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
@@ -26,9 +27,23 @@ func agendaJob() *river.Job[ProcessAgendaArgs] {
 	}
 }
 
+type latestAgenda struct {
+	version store.AgendaVersion
+	err     error
+}
+
+func (l latestAgenda) LatestAgendaVersion(context.Context, uuid.UUID) (store.AgendaVersion, error) {
+	return l.version, l.err
+}
+
+func (latestAgenda) AddAgendaVersionTx(context.Context, pgx.Tx, store.AgendaVersionInput) (store.AgendaVersion, bool, error) {
+	return store.AgendaVersion{}, false, errors.New("latestAgenda stores no versions")
+}
+
 func agendaWorker(fetcher fetch.Fetcher) *ProcessAgendaWorker {
 	return &ProcessAgendaWorker{
 		logger:    discard,
+		store:     latestAgenda{err: store.ErrNotFound},
 		enabled:   flag(true),
 		fetcher:   fetcher,
 		extractor: &extract.Extractor{PDF: extract.InProcess{}},
@@ -84,6 +99,70 @@ func TestProcessAgendaFetchesTheAgendaURL(t *testing.T) {
 	calls := fake.Calls()
 	if len(calls) != 1 || calls[0].URL != job.Args.AgendaURL || calls[0].MaxBytes != 0 {
 		t.Errorf("fetch calls = %+v", calls)
+	}
+}
+
+func TestProcessAgendaSendsTheValidatorsOfTheLatestVersionAtTheSameURL(t *testing.T) {
+	job := agendaJob()
+	stored := store.AgendaVersion{SourceURL: job.Args.AgendaURL, ETag: `"v1"`, LastModified: "Fri, 20 Nov 2026 08:30:00 GMT"}
+	cases := map[string]struct {
+		latest latestAgenda
+		want   fetch.Validators
+	}{
+		"same url":       {latestAgenda{version: stored}, fetch.Validators{ETag: `"v1"`, LastModified: "Fri, 20 Nov 2026 08:30:00 GMT"}},
+		"moved url":      {latestAgenda{version: store.AgendaVersion{SourceURL: "https://agency.test/old.pdf", ETag: `"v1"`}}, fetch.Validators{}},
+		"no version yet": {latestAgenda{err: store.ErrNotFound}, fetch.Validators{}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			fake := fetchtest.Failing(&fetch.Error{StatusCode: 404, Err: errors.New("gone")})
+			w := agendaWorker(fake)
+			w.store = tc.latest
+			_ = w.Work(t.Context(), job)
+			if calls := fake.Calls(); len(calls) != 1 || calls[0].Validators != tc.want {
+				t.Errorf("fetch calls = %+v, want validators %+v", calls, tc.want)
+			}
+		})
+	}
+}
+
+func TestProcessAgendaRetriesWhenTheLatestVersionCannotBeRead(t *testing.T) {
+	fake := fetchtest.Returning("<p>agenda</p>")
+	w := agendaWorker(fake)
+	w.store = latestAgenda{err: context.DeadlineExceeded}
+	err := w.Work(t.Context(), agendaJob())
+	if isCancel(err) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Work = %v, want a retryable error", err)
+	}
+	if calls := fake.Calls(); len(calls) != 0 {
+		t.Errorf("fetched %d times without the latest version", len(calls))
+	}
+}
+
+func TestProcessAgendaEndsOnNotModifiedWithoutExtractingOrStoring(t *testing.T) {
+	var buf strings.Builder
+	w := agendaWorker(&fetchtest.Fake{Respond: func(req fetch.Request) (fetch.Response, error) {
+		return fetch.Response{Status: 304, FinalURL: req.URL}, nil
+	}})
+	w.logger = slog.New(slog.NewTextHandler(&buf, nil))
+	w.extractor = &extract.Extractor{PDF: extract.Subprocess{Binary: "/nonexistent/extract"}}
+	w.store = latestAgenda{version: store.AgendaVersion{SourceURL: agendaJob().Args.AgendaURL, ETag: `"v1"`}}
+	if err := w.Work(t.Context(), agendaJob()); err != nil {
+		t.Fatalf("Work = %v, want nil on 304", err)
+	}
+	if got := buf.String(); !strings.Contains(got, `msg="agenda skipped: not modified"`) || !strings.Contains(got, "skipped_unchanged=true") {
+		t.Errorf("log = %q, want the skipped-unchanged line", got)
+	}
+}
+
+func TestProcessAgendaFallbackSendsNoValidators(t *testing.T) {
+	fallback := fetchtest.Failing(&fetch.Error{StatusCode: 404, Err: errors.New("not found")})
+	w := agendaWorker(responding("text/html", interstitialPage))
+	w.fallback = fallback
+	w.store = latestAgenda{version: store.AgendaVersion{SourceURL: agendaJob().Args.AgendaURL, ETag: `"v1"`}}
+	_ = w.Work(t.Context(), agendaJob())
+	if calls := fallback.Calls(); len(calls) != 1 || !calls[0].Validators.IsZero() {
+		t.Errorf("fallback calls = %+v, want one without validators", calls)
 	}
 }
 
