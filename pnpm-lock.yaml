@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       railway:
-        specifier: 3.18.0
-        version: 3.18.0
+        specifier: 3.19.1
+        version: 3.19.1
 
 packages:
 
@@ -23,8 +23,8 @@ packages:
     resolution: {integrity: sha512-32kz9FecohDiC/tgcViwnRXM7HFBVTPiW7pHO+DikKOI5KjhU/jNULOReXsrFqt2WAYbE9xFXsTffJw6iTO8qw==}
     engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
 
-  railway@3.18.0:
-    resolution: {integrity: sha512-thlGTvcEaL6o4MOzQL3ryC7TDGXslZaoFrfzhUpkwXVH1VJcTAM+r85/iZ65fFgnNVRVZlwBUQiimlzgkKyOQw==}
+  railway@3.19.1:
+    resolution: {integrity: sha512-nfwyZPytAxDqDFLDAM8DBhXsTuaPjTJbVFAj91vCpVqipZUf07R94X/5FqkW6O5893idKwBNg9jjdOhHQXylag==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -36,7 +36,7 @@ snapshots:
 
   graphql@16.15.0: {}
 
-  railway@3.18.0:
+  railway@3.19.1:
     dependencies:
       '@graphql-typed-document-node/core': 3.2.0(graphql@16.15.0)
       graphql: 16.15.0
