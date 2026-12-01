@@ -26,6 +26,26 @@ jobs:
         with:
           command: plan
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Report preserved variables with no value
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          railway config plan --json > "$RUNNER_TEMP/railway-plan.json"
+          .github/scripts/railway-unset-preserved.sh "$RUNNER_TEMP/railway-plan.json" .railway/expected-unset.json > "$RUNNER_TEMP/unset.md" || [ $? -eq 1 ]
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/unset.md"
+          comment="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.body | contains("<!-- railway-config-plan -->")) | .id' | tail -n 1)"
+          if [ -z "$comment" ]; then
+            echo "::warning::No Railway config plan comment to extend."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$comment" \
+            --jq '.body | split("\n\n<!-- railway-unset-preserved -->")[0]' > "$RUNNER_TEMP/comment.md"
+          { echo; cat "$RUNNER_TEMP/unset.md"; } >> "$RUNNER_TEMP/comment.md"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
 
   apply:
     if: github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository
@@ -40,3 +60,14 @@ jobs:
         with:
           command: apply
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Fail on preserved variables with no value
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          railway config plan --json > "$RUNNER_TEMP/railway-plan.json"
+          status=0
+          .github/scripts/railway-unset-preserved.sh "$RUNNER_TEMP/railway-plan.json" .railway/expected-unset.json > "$RUNNER_TEMP/unset.md" || status=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/unset.md"
+          exit "$status"
