@@ -14,7 +14,20 @@ import (
 const (
 	CoverPkgEnv = "TESTBIN_COVERPKG"
 	CoverDirEnv = "TESTBIN_COVERDIR"
+	RequireEnv  = "TESTBIN_REQUIRE"
 )
+
+func Require(t testing.TB, bins ...string) {
+	t.Helper()
+	for _, bin := range bins {
+		if _, err := exec.LookPath(bin); err != nil {
+			if os.Getenv(RequireEnv) != "" {
+				t.Fatalf("%s is not installed and %s is set", bin, RequireEnv)
+			}
+			t.Skipf("%s is not installed", bin)
+		}
+	}
+}
 
 func Build(t testing.TB) string {
 	t.Helper()
