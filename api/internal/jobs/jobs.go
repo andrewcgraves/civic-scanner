@@ -250,12 +250,6 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		clock:    cfg.Clock,
 		enabled:  cfg.Enabled,
 	})
-	river.AddWorker(workers, &DeleteOldWebhookAttemptsWorker{
-		logger:  logger,
-		store:   st,
-		clock:   cfg.Clock,
-		enabled: cfg.Enabled,
-	})
 	river.AddWorker(workers, &ScreenAgencyWorker{
 		logger:   logger,
 		store:    st,
@@ -268,6 +262,12 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		store:   st,
 		enabled: cfg.Enabled,
 		queue:   cfg.Queue,
+	})
+	river.AddWorker(workers, &DeleteOldWebhookAttemptsWorker{
+		logger:  logger,
+		store:   st,
+		clock:   cfg.Clock,
+		enabled: cfg.Enabled,
 	})
 
 	var periodic []*river.PeriodicJob
