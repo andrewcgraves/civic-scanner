@@ -81,6 +81,26 @@ func TestExtractAudioGivesFFmpegOnlyTheGatewayOverPlainHTTP(t *testing.T) {
 	}
 }
 
+func TestToolsStartWithoutTheWorkerSecrets(t *testing.T) {
+	testbin.SetWorkerSecrets(t)
+	dir := t.TempDir()
+	dump := func(name string) string { return `env > "` + filepath.Join(dir, name) + `"; ` }
+	tool := fakeTool(t, limitBinary(t), dump("ffmpeg")+writeOutput)
+	tool.FFprobe = script(t, dump("ffprobe")+`echo 12.000000`)
+	tool.YTDLP = script(t, dump("yt-dlp")+`echo https://rr1.googlevideo.com/videoplayback`)
+	if err := tool.ExtractAudio(t.Context(), fileURL, filepath.Join(t.TempDir(), "audio.mp3")); err != nil {
+		t.Fatalf("ExtractAudio: %v", err)
+	}
+	if _, err := tool.YouTubeAudioURL(t.Context(), youtubeURL); err != nil {
+		t.Fatalf("YouTubeAudioURL: %v", err)
+	}
+	for _, name := range []string{"ffmpeg", "ffprobe", "yt-dlp"} {
+		if env := testbin.CheckChildEnv(t, filepath.Join(dir, name)); env["MALLOC_ARENA_MAX"] != "2" {
+			t.Errorf("%s environment lacks MALLOC_ARENA_MAX=2", name)
+		}
+	}
+}
+
 func TestExtractAudioClassifiesFailures(t *testing.T) {
 	bin := limitBinary(t)
 	cases := map[string]struct {

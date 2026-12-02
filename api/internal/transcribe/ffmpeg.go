@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/childenv"
 )
 
 const maxToolOutputBytes = 2048
@@ -54,6 +56,7 @@ func orDefault(value, fallback string) string {
 func run(ctx context.Context, name string, args ...string) (string, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec
+	cmd.Env = childenv.Minimal()
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/childenv"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
@@ -86,7 +87,7 @@ func (s Subprocess) ReadPDF(ctx context.Context, body []byte) (Document, error) 
 	cmd := exec.CommandContext(runCtx, s.Binary, //nolint:gosec
 		"-max-memory", strconv.FormatInt(s.MaxMemory, 10),
 		"-max-text-bytes", strconv.FormatInt(s.MaxTextBytes, 10))
-	cmd.Env = append(os.Environ(), s.Env...)
+	cmd.Env = childenv.Minimal(s.Env...)
 	cmd.Stdin = bytes.NewReader(body)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr

@@ -56,6 +56,22 @@ func TestSubprocessExtractsAPDF(t *testing.T) {
 	}
 }
 
+func TestSubprocessStartsWithoutTheWorkerSecrets(t *testing.T) {
+	testbin.SetWorkerSecrets(t)
+	dir := t.TempDir()
+	dump := filepath.Join(dir, "env")
+	child := "#!/bin/sh\nenv > '" + dump + "'\ncat >/dev/null\necho Agenda\necho '" + reportPrefix + `{"pages":1}'` + " >&2\n"
+	s := subprocess(t)
+	s.Binary = filepath.Join(dir, "extract")
+	if err := os.WriteFile(s.Binary, []byte(child), 0o700); err != nil { //nolint:gosec
+		t.Fatal(err)
+	}
+	if _, err := s.ReadPDF(t.Context(), extracttest.PDF(true, "")); err != nil {
+		t.Fatalf("ReadPDF: %v", err)
+	}
+	testbin.CheckChildEnv(t, dump)
+}
+
 func TestSubprocessCarriesThePartialReadReport(t *testing.T) {
 	got, err := subprocess(t).ReadPDF(t.Context(), pagesWithUnreadable(10, 0))
 	if err != nil {

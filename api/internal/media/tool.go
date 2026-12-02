@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/childenv"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/limit"
 )
@@ -499,7 +500,7 @@ func (t Tool) run(ctx context.Context, timeout time.Duration, maxStdout int, com
 	stderr := &stderrLog{}
 	args := append(limit.Limits{MaxMemory: t.MaxMemory, MaxFileBytes: t.MaxBytes}.Args(), command...)
 	cmd := exec.CommandContext(runCtx, t.Limit, args...) //nolint:gosec
-	cmd.Env = append(append(append(os.Environ(), "MALLOC_ARENA_MAX=2"), env...), t.Env...)
+	cmd.Env = childenv.Minimal(append(append([]string{"MALLOC_ARENA_MAX=2"}, env...), t.Env...)...)
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
