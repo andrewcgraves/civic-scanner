@@ -31,7 +31,7 @@ func realStore(t *testing.T) storage.Store {
 		Region:          "auto",
 		Bucket:          os.Getenv("STORAGE_BUCKET"),
 		AccessKeyID:     os.Getenv("STORAGE_ACCESS_KEY_ID"),
-		SecretAccessKey: os.Getenv("STORAGE_SECRET_ACCESS_KEY"),
+		SecretAccessKey: config.NewSecret(os.Getenv("STORAGE_SECRET_ACCESS_KEY")),
 		PathStyle:       os.Getenv("STORAGE_PATH_STYLE") == "true",
 	})
 	if err != nil {
@@ -198,7 +198,7 @@ func TestIntegrationMissingBucketIsPermanent(t *testing.T) {
 		Region:          "auto",
 		Bucket:          "no-such-bucket-" + uuid.NewString(),
 		AccessKeyID:     "k",
-		SecretAccessKey: "s",
+		SecretAccessKey: config.NewSecret("s"),
 		PathStyle:       true,
 	})
 	if err != nil {

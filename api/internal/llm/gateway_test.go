@@ -18,7 +18,7 @@ import (
 
 func gatewayConfig(url string) config.LLM {
 	return config.LLM{
-		APIKey:       "test-key",
+		APIKey:       config.NewSecret("test-key"),
 		BaseURL:      url + "/v1",
 		RoutineModel: "vendor/cheap",
 		StrongModel:  "vendor/strong",
@@ -426,7 +426,7 @@ func TestCompleteWithoutAPIKeyReturnsNotConfigured(t *testing.T) {
 	var bodies []map[string]any
 	srv := recordingServer(t, &bodies)
 	cfg := gatewayConfig(srv.URL)
-	cfg.APIKey = ""
+	cfg.APIKey = config.Secret{}
 
 	_, err := llm.New(cfg).Complete(t.Context(), llm.Request{Tier: llm.TierRoutine, User: "u"})
 

@@ -12,7 +12,7 @@ type Fetch struct {
 	Timeout          time.Duration
 	MaxBytes         int64
 	MaxRedirects     int
-	FirecrawlAPIKey  string
+	FirecrawlAPIKey  Secret
 	FirecrawlBaseURL string
 	FirecrawlTimeout time.Duration
 }
@@ -39,7 +39,7 @@ func loadFetch() (Fetch, error) {
 		Timeout:          timeout,
 		MaxBytes:         maxBytes,
 		MaxRedirects:     int(maxRedirects),
-		FirecrawlAPIKey:  os.Getenv("FIRECRAWL_API_KEY"),
+		FirecrawlAPIKey:  NewSecret(os.Getenv("FIRECRAWL_API_KEY")),
 		FirecrawlBaseURL: envOr("FIRECRAWL_BASE_URL", "https://api.firecrawl.dev"),
 		FirecrawlTimeout: firecrawlTimeout,
 	}, nil

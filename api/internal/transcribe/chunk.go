@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
 const (
@@ -59,7 +61,7 @@ type uploader interface {
 
 type chunker struct {
 	upload        uploader
-	apiKey        string
+	apiKey        config.Secret
 	splitter      Splitter
 	chunkLength   time.Duration
 	chunkOverlap  time.Duration
@@ -74,7 +76,7 @@ func (c *chunker) Transcribe(ctx context.Context, audioPath string) (Transcript,
 }
 
 func (c *chunker) TranscribeWith(ctx context.Context, audioPath string, opts Options) (Transcript, error) {
-	if c.apiKey == "" {
+	if !c.apiKey.IsSet() {
 		return Transcript{}, ErrNotConfigured
 	}
 	info, err := os.Stat(audioPath)

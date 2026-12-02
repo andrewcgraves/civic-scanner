@@ -48,7 +48,7 @@ func (b *lockedBuffer) String() string {
 }
 
 func postHogConfig(host string) config.FeatureFlags {
-	return config.FeatureFlags{PostHogKey: testPostHogKey, PostHogHost: host, PostHogTimeout: time.Second}
+	return config.FeatureFlags{PostHogKey: config.NewSecret(testPostHogKey), PostHogHost: host, PostHogTimeout: time.Second}
 }
 
 func fakePostHogResponse(t *testing.T, resp flagsResponse) *httptest.Server {

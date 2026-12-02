@@ -17,7 +17,7 @@ import (
 
 func firecrawlConfig(baseURL string) config.Fetch {
 	return config.Fetch{
-		FirecrawlAPIKey:  "fc-key",
+		FirecrawlAPIKey:  config.NewSecret("fc-key"),
 		FirecrawlBaseURL: baseURL,
 		FirecrawlTimeout: 5 * time.Second,
 		MaxBytes:         1 << 20,
@@ -35,7 +35,7 @@ func firecrawlServer(t *testing.T, status int, body string) *httptest.Server {
 
 func TestFirecrawlWithoutKeyIsNotConfigured(t *testing.T) {
 	cfg := firecrawlConfig("http://unused.test")
-	cfg.FirecrawlAPIKey = ""
+	cfg.FirecrawlAPIKey = config.Secret{}
 	_, err := fetch.NewFirecrawl(cfg).Fetch(context.Background(), fetch.Request{URL: "https://agency.test/agenda"})
 	if !errors.Is(err, fetch.ErrNotConfigured) {
 		t.Fatalf("err = %v, want ErrNotConfigured", err)

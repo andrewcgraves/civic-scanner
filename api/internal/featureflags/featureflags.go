@@ -40,7 +40,7 @@ func Anonymous(ctx context.Context) context.Context {
 }
 
 func newProvider(cfg config.FeatureFlags, logger *slog.Logger) (openfeature.FeatureProvider, error) {
-	if cfg.PostHogKey != "" {
+	if cfg.PostHogKey.IsSet() {
 		return newPostHogProvider(cfg, logger)
 	}
 	return newStaticProvider(cfg.On), nil

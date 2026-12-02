@@ -34,7 +34,7 @@ const plainReply = `{
 func gatewayConfig(origin string) config.Transcription {
 	return config.Transcription{
 		Provider:          config.TranscriptionGateway,
-		APIKey:            "vck-test",
+		APIKey:            config.NewSecret("vck-test"),
 		BaseURL:           origin,
 		Model:             "elevenlabs/scribe-v2",
 		Timeout:           5 * time.Second,
@@ -277,7 +277,7 @@ func TestGatewayNotConfiguredMakesNoRequest(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	defer srv.Close()
 	cfg := gatewayConfig(srv.URL)
-	cfg.APIKey = ""
+	cfg.APIKey = config.Secret{}
 
 	_, err := transcribe.New(cfg).Transcribe(t.Context(), audioFile(t, "x"))
 

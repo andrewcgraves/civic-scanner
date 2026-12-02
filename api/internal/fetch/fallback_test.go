@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 )
@@ -89,7 +90,7 @@ func TestNewFallsBackToFirecrawlWhenSiteBlocksPlainHTTP(t *testing.T) {
 	defer firecrawl.Close()
 
 	cfg := plainConfig()
-	cfg.FirecrawlAPIKey = "fc-key"
+	cfg.FirecrawlAPIKey = config.NewSecret("fc-key")
 	cfg.FirecrawlBaseURL = firecrawl.URL
 	cfg.FirecrawlTimeout = cfg.Timeout
 

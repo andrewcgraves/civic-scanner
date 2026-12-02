@@ -48,7 +48,7 @@ func TestLoadLLMExistingGatewayDeploymentIsUnchanged(t *testing.T) {
 	}
 	want := LLM{
 		Provider:     LLMGateway,
-		APIKey:       "vck-123",
+		APIKey:       NewSecret("vck-123"),
 		BaseURL:      "https://ai-gateway.vercel.sh/v1",
 		RoutineModel: "anthropic/claude-haiku-5.5",
 		StrongModel:  "anthropic/claude-sonnet-5.5",
@@ -73,7 +73,7 @@ func TestLoadLLMOverrides(t *testing.T) {
 	}
 	want := LLM{
 		Provider:     LLMGateway,
-		APIKey:       "key-123",
+		APIKey:       NewSecret("key-123"),
 		BaseURL:      "http://gateway.test/v1",
 		RoutineModel: "openai/gpt-cheap",
 		StrongModel:  "openai/gpt-big",
@@ -92,7 +92,7 @@ func TestLoadLLMGatewayIgnoresTheAnthropicKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.LLM.Provider != LLMGateway || cfg.LLM.APIKey != "" {
+	if cfg.LLM.Provider != LLMGateway || cfg.LLM.APIKey.IsSet() {
 		t.Errorf("LLM = %+v, want the gateway without a key", cfg.LLM)
 	}
 }
@@ -110,7 +110,7 @@ func TestLoadLLMAnthropicDefaults(t *testing.T) {
 	}
 	want := LLM{
 		Provider:     LLMAnthropic,
-		APIKey:       key,
+		APIKey:       NewSecret(key),
 		BaseURL:      "https://api.anthropic.com",
 		RoutineModel: "claude-haiku-5-5",
 		StrongModel:  "claude-sonnet-5-5",
@@ -131,7 +131,7 @@ func TestLoadLLMAnthropicWithoutKeyStartsUnconfigured(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.LLM.Provider != LLMAnthropic || cfg.LLM.APIKey != "" {
+	if cfg.LLM.Provider != LLMAnthropic || cfg.LLM.APIKey.IsSet() {
 		t.Errorf("LLM = %+v, want the anthropic provider without a key", cfg.LLM)
 	}
 }
@@ -153,7 +153,7 @@ func TestLoadLLMAnthropicOverrides(t *testing.T) {
 	}
 	want := LLM{
 		Provider:     LLMAnthropic,
-		APIKey:       key,
+		APIKey:       NewSecret(key),
 		BaseURL:      "http://anthropic.test:8080",
 		RoutineModel: "claude-haiku-4-5",
 		StrongModel:  "claude-opus-5-5",

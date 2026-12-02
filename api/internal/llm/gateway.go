@@ -129,7 +129,7 @@ func modelFor(cfg config.LLM, tier Tier) (string, error) {
 }
 
 func (g *gateway) Complete(ctx context.Context, req Request) (Response, error) {
-	if g.cfg.APIKey == "" {
+	if !g.cfg.APIKey.IsSet() {
 		return Response{}, ErrNotConfigured
 	}
 	model, err := modelFor(g.cfg, req.Tier)
@@ -149,7 +149,7 @@ func (g *gateway) Complete(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
-	httpReq.Header.Set("Authorization", "Bearer "+g.cfg.APIKey)
+	httpReq.Header.Set("Authorization", "Bearer "+g.cfg.APIKey.Reveal())
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	httpResp, err := g.http.Do(httpReq)

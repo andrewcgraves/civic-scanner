@@ -111,7 +111,7 @@ func TestChunkStitchingKeepsEveryWordOnceAcrossBoundaries(t *testing.T) {
 	srv := silenceSegmentingModel(t, &edgeSegments)
 	defer srv.Close()
 	cfg := config.Transcription{
-		Provider: config.TranscriptionGateway, APIKey: "k", BaseURL: srv.URL, Model: "m",
+		Provider: config.TranscriptionGateway, APIKey: config.NewSecret("k"), BaseURL: srv.URL, Model: "m",
 		Timeout: time.Minute, DirectUploadBytes: 1024, MaxChunkBytes: 32 << 20,
 	}
 	client, ok := transcribe.New(cfg, transcribe.WithSplitter(NewSplitter(realTool(t)))).(transcribe.Resumable)

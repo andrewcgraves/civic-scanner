@@ -58,7 +58,7 @@ func serverReplying(t *testing.T, status int) config.Storage {
 		Region:          "auto",
 		Bucket:          "audio",
 		AccessKeyID:     "key",
-		SecretAccessKey: "secret",
+		SecretAccessKey: config.NewSecret("secret"),
 		PathStyle:       true,
 	}
 }
@@ -106,7 +106,7 @@ func TestErrorsAreClassified(t *testing.T) {
 
 func TestUnreachableEndpointIsRetryable(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
-	cfg := config.Storage{Endpoint: srv.URL, Region: "auto", Bucket: "audio", AccessKeyID: "k", SecretAccessKey: "s", PathStyle: true}
+	cfg := config.Storage{Endpoint: srv.URL, Region: "auto", Bucket: "audio", AccessKeyID: "k", SecretAccessKey: config.NewSecret("s"), PathStyle: true}
 	srv.Close()
 	store, err := storage.New(cfg)
 	if err != nil {

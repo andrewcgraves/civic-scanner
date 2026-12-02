@@ -13,7 +13,7 @@ const TranscriptionGateway = "gateway"
 
 type Transcription struct {
 	Provider          string
-	APIKey            string
+	APIKey            Secret
 	BaseURL           string
 	Model             string
 	Timeout           time.Duration
@@ -65,7 +65,7 @@ func loadGatewayTranscription(cfg *Transcription) error {
 			return fmt.Errorf("TRANSCRIPTION_PROVIDER_OPTIONS: must be a JSON object: %w", err)
 		}
 	}
-	cfg.APIKey = os.Getenv("AI_GATEWAY_API_KEY")
+	cfg.APIKey = NewSecret(os.Getenv("AI_GATEWAY_API_KEY"))
 	cfg.BaseURL = u.Scheme + "://" + u.Host
 	cfg.Model = envOr("TRANSCRIPTION_MODEL", "elevenlabs/scribe-v2")
 	cfg.DirectUploadBytes = direct

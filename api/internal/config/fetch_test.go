@@ -62,7 +62,7 @@ func TestLoadFetchOverrides(t *testing.T) {
 		Timeout:          10 * time.Second,
 		MaxBytes:         1000,
 		MaxRedirects:     2,
-		FirecrawlAPIKey:  "fc-123",
+		FirecrawlAPIKey:  NewSecret("fc-123"),
 		FirecrawlBaseURL: "http://firecrawl.test",
 		FirecrawlTimeout: 2 * time.Minute,
 	}

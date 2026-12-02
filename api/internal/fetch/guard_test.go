@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 )
 
@@ -154,7 +155,7 @@ func TestNewRefusalDoesNotFallBackToFirecrawl(t *testing.T) {
 	}))
 	defer firecrawl.Close()
 	cfg := plainConfig()
-	cfg.FirecrawlAPIKey = "fc-key"
+	cfg.FirecrawlAPIKey = config.NewSecret("fc-key")
 	cfg.FirecrawlBaseURL = firecrawl.URL
 	cfg.FirecrawlTimeout = cfg.Timeout
 

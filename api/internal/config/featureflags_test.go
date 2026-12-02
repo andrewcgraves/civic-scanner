@@ -21,7 +21,7 @@ func TestLoadFeatureFlags(t *testing.T) {
 	if want := []string{"new-search", "digest-emails"}; !slices.Equal(cfg.FeatureFlags.On, want) {
 		t.Errorf("On = %q, want %q", cfg.FeatureFlags.On, want)
 	}
-	if cfg.FeatureFlags.PostHogKey != "phc_test" || cfg.FeatureFlags.PostHogHost != "https://eu.i.posthog.com" {
+	if cfg.FeatureFlags.PostHogKey.Reveal() != "phc_test" || cfg.FeatureFlags.PostHogHost != "https://eu.i.posthog.com" {
 		t.Errorf("unexpected PostHog config: %+v", cfg.FeatureFlags)
 	}
 	if cfg.FeatureFlags.PostHogCacheTTL != 45*time.Second {
@@ -44,7 +44,7 @@ func TestLoadFeatureFlagsUnset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if len(cfg.FeatureFlags.On) != 0 || cfg.FeatureFlags.PostHogKey != "" || cfg.FeatureFlags.PostHogHost != "" {
+	if len(cfg.FeatureFlags.On) != 0 || cfg.FeatureFlags.PostHogKey.IsSet() || cfg.FeatureFlags.PostHogHost != "" {
 		t.Errorf("expected empty feature flag config, got %+v", cfg.FeatureFlags)
 	}
 	if cfg.FeatureFlags.PostHogCacheTTL != 30*time.Second {
