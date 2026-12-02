@@ -126,7 +126,7 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 	}
 	f.setPlan(store.PlanPaid)
 
-	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{5}, config.WebhookSecretKeyBytes))))
+	sealer, err := webhooks.NewSealer(deliveryKey(5), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +155,10 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 		Logger:    slog.New(slog.NewJSONHandler(f.logs, nil)),
 	}
 	return f
+}
+
+func deliveryKey(fill byte) config.Secret {
+	return config.NewSecret(string(bytes.Repeat([]byte{fill}, config.WebhookSecretKeyBytes)))
 }
 
 func (f *deliveryFixture) exec(sql string, args ...any) {
@@ -510,6 +514,30 @@ func TestDeliverChecksTheAddressBeforeSending(t *testing.T) {
 		}
 		if strings.Contains(f.logs.String(), tc.url) {
 			t.Errorf("%s: the URL was logged", tc.url)
+		}
+	}
+}
+
+func TestASecretSealedWithThePreviousKeyStillSends(t *testing.T) {
+	f := newDeliveryFixture(t)
+	rotated, err := webhooks.NewSealer(deliveryKey(6), deliveryKey(5))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.d.Sealer = rotated
+	if got := f.deliver(1, false); got.Kind != webhooks.Sent {
+		t.Fatalf("real send: %+v", got)
+	}
+	if _, err := f.d.Test(t.Context(), f.sub, store.EventAgendaPublished); err != nil {
+		t.Fatal(err)
+	}
+	sent := f.sender.sent()
+	if len(sent) != 2 {
+		t.Fatalf("requests = %d", len(sent))
+	}
+	for _, req := range sent {
+		if req.Secret.Reveal() != f.secret.Reveal() {
+			t.Errorf("request signed with the wrong secret: %+v", req)
 		}
 	}
 }

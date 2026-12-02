@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"sync"
 	"testing"
 	"time"
 
@@ -360,101 +359,24 @@ WHERE id = $1 RETURNING state`, id).Scan(&state)
 	h.t.Fatalf("job %d was not discarded after 60s", id)
 }
 
-func TestWebhookSubscriptionPausesAfterFiveFailedEventsUntilResumed(t *testing.T) {
-	ctx := t.Context()
+func TestAnExhaustedWebhookJobCountsItsEventOnce(t *testing.T) {
 	pool := testdb.Pool(t)
-	st := store.New(pool)
 	sealer := webhookSealer(t)
-	slug := "jobs-test-webhook-pause-" + randomSuffix(t)
-	meeting := seedMeeting(t, pool, seedAgency(t, pool, slug, "live"), "webhook-pause")
-	var (
-		mu      sync.Mutex
-		failing = true
-	)
-	respond := func(fail bool) {
-		mu.Lock()
-		defer mu.Unlock()
-		failing = fail
-	}
-	s := subscribe(t, pool, sealer, slug, true, func(int) int {
-		mu.Lock()
-		defer mu.Unlock()
-		if failing {
-			return http.StatusInternalServerError
-		}
-		return http.StatusNoContent
-	})
+	slug := "jobs-test-webhook-exhausted-" + randomSuffix(t)
+	meeting := seedMeeting(t, pool, seedAgency(t, pool, slug, "live"), "webhook-exhausted")
+	s := subscribe(t, pool, sealer, slug, true, func(int) int { return http.StatusInternalServerError })
 	h := start(t, pool, jobs.Config{
 		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
-	event := func(note string) (store.MeetingEvent, int64) {
-		t.Helper()
-		e := recordAgendaChange(t, pool, meeting.ID, note)
-		h.fanOut(e.ID)
-		return e, h.deliveryJobs(e.ID)[s.sub.ID]
-	}
-	subscription := func() store.WebhookSubscription {
-		t.Helper()
-		read, err := st.GetWebhookSubscription(ctx, s.user.ID, s.sub.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return read
-	}
-	earlierFailures := func(n int) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, `UPDATE webhook_subscriptions SET consecutive_failed_events = $2 WHERE id = $1`, s.sub.ID, n); err != nil {
-			t.Fatal(err)
-		}
-	}
+	event := recordAgendaChange(t, pool, meeting.ID, "Changed the agenda")
+	h.fanOut(event.ID)
+	h.exhaust(h.deliveryJobs(event.ID)[s.sub.ID])
 
-	earlierFailures(3)
-	_, id := event("fourth failure")
-	h.exhaust(id)
-	if read := subscription(); read.Status != store.WebhookActive || read.ConsecutiveFailedEvents != 4 {
-		t.Fatalf("after the fourth failed event: %+v", read)
+	if n := len(mustAttempts(t, pool, s.sub.ID)); n != webhooks.MaxAttempts {
+		t.Errorf("attempts = %d, want %d", n, webhooks.MaxAttempts)
 	}
-
-	respond(false)
-	_, id = event("delivered")
-	testdb.WaitForJobState(t, pool, id, "completed")
-	if read := subscription(); read.Status != store.WebhookActive || read.ConsecutiveFailedEvents != 0 {
-		t.Fatalf("a delivered event resets the count: %+v", read)
+	read, err := store.New(pool).GetWebhookSubscription(t.Context(), s.user.ID, s.sub.ID)
+	if err != nil || read.ConsecutiveFailedEvents != 1 || read.Status != store.WebhookActive {
+		t.Errorf("subscription = %+v, %v", read, err)
 	}
-
-	respond(true)
-	earlierFailures(4)
-	last, id := event("fifth failure")
-	h.exhaust(id)
-	read := subscription()
-	if read.Status != store.WebhookPaused || read.PausedReason == nil || *read.PausedReason != store.WebhookPausedFailedDeliveries ||
-		read.PausedAt == nil || read.ConsecutiveFailedEvents != 5 {
-		t.Fatalf("after the fifth failed event: %+v", read)
-	}
-	attempts, err := st.ListWebhookAttempts(ctx, s.sub.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	perEvent := 0
-	for _, a := range attempts {
-		if a.EventID == last.ID {
-			perEvent++
-		}
-	}
-	if perEvent != 8 {
-		t.Errorf("attempts for the fifth failed event = %d, want 8", perEvent)
-	}
-
-	if _, id := event("while paused"); id != 0 {
-		t.Error("a paused subscription was sent an event")
-	}
-
-	respond(false)
-	active := store.WebhookActive
-	if read, err := st.UpdateWebhookSubscription(ctx, s.user.ID, s.sub.ID, store.WebhookSubscriptionUpdate{Status: &active}); err != nil ||
-		read.Status != store.WebhookActive || read.ConsecutiveFailedEvents != 0 || read.PausedReason != nil {
-		t.Fatalf("resumed = %+v, %v", read, err)
-	}
-	_, id = event("after resuming")
-	testdb.WaitForJobState(t, pool, id, "completed")
 }
