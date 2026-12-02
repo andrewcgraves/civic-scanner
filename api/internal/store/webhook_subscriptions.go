@@ -294,3 +294,31 @@ func (s *Store) WebhookSubscriptionSecret(ctx context.Context, id uuid.UUID) ([]
 	}
 	return sealed, nil
 }
+
+type SealedWebhookSecret struct {
+	SubscriptionID uuid.UUID
+	Ciphertext     []byte
+}
+
+func (s *Store) SealedWebhookSecrets(ctx context.Context) ([]SealedWebhookSecret, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, secret_ciphertext FROM webhook_subscriptions ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("list webhook secrets: %w", err)
+	}
+	secrets, err := pgx.CollectRows(rows, pgx.RowToStructByPos[SealedWebhookSecret])
+	if err != nil {
+		return nil, fmt.Errorf("list webhook secrets: %w", err)
+	}
+	return secrets, nil
+}
+
+func (s *Store) ReplaceSealedWebhookSecret(ctx context.Context, id uuid.UUID, old, ciphertext []byte) (bool, error) {
+	if len(ciphertext) == 0 {
+		return false, fmt.Errorf("replace webhook secret: %w", ErrInvalidWebhookSubscription)
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE webhook_subscriptions SET secret_ciphertext = $3 WHERE id = $1 AND secret_ciphertext = $2`, id, old, ciphertext)
+	if err != nil {
+		return false, fmt.Errorf("replace webhook secret: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}

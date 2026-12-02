@@ -1,4 +1,4 @@
-pg_version = "17.0"
+pg_version = "18.0"
 
 assume_in_transaction = true
 

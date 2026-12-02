@@ -24,6 +24,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -62,7 +63,7 @@ type meServer struct {
 
 func newMeServer(t *testing.T, flagOn bool) meServer {
 	t.Helper()
-	return newAuthServer(t, func(_ context.Context, flag string) bool { return flagOn && flag == httpapi.FlagAccounts })
+	return newAuthServer(t, func(_ context.Context, flag string) bool { return flagOn && flag == featureflags.Accounts })
 }
 
 func newAuthServer(t *testing.T, flags func(context.Context, string) bool, opts ...httpapi.HandlerOption) meServer {

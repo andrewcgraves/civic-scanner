@@ -76,12 +76,17 @@ type TextExtractor interface {
 	Text(ctx context.Context, req extract.Request) (extract.Result, error)
 }
 
+type agendaStore interface {
+	LatestAgendaVersion(ctx context.Context, meetingID uuid.UUID) (store.AgendaVersion, error)
+	AddAgendaVersionTx(ctx context.Context, tx pgx.Tx, in store.AgendaVersionInput) (store.AgendaVersion, bool, error)
+}
+
 type ProcessAgendaWorker struct {
 	river.WorkerDefaults[ProcessAgendaArgs]
 
 	logger    *slog.Logger
 	pool      *pgxpool.Pool
-	store     *store.Store
+	store     agendaStore
 	fetcher   fetch.Fetcher
 	fallback  fetch.Fetcher
 	extractor TextExtractor
@@ -105,11 +110,15 @@ func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAg
 		return river.JobCancel(ErrNoFetcher)
 	}
 
-	text, resp, err := w.read(ctx, logger, w.fetcher, args.AgendaURL)
+	validators, err := w.storedValidators(ctx, args)
+	if err != nil {
+		return err
+	}
+	text, resp, err := w.read(ctx, logger, w.fetcher, fetch.Request{URL: args.AgendaURL, Validators: validators})
 	if errors.Is(err, extract.ErrBlocked) && w.fallback != nil {
 		logger.WarnContext(ctx, "agenda blocked, trying the fallback fetcher", "error", err)
 		var fallbackErr error
-		text, resp, fallbackErr = w.read(ctx, logger, w.fallback, args.AgendaURL)
+		text, resp, fallbackErr = w.read(ctx, logger, w.fallback, fetch.Request{URL: args.AgendaURL})
 		if !errors.Is(fallbackErr, fetch.ErrNotConfigured) {
 			err = fallbackErr
 		}
@@ -117,10 +126,14 @@ func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAg
 	if err != nil {
 		return agendaError(args.AgendaURL, err)
 	}
+	if resp.NotModified() {
+		logger.InfoContext(ctx, "agenda skipped: not modified", "skipped_unchanged", true)
+		return nil
+	}
 
 	detectChanges := w.enabled(ctx, FlagAgendaChanges)
 	hash := store.HashContent(text)
-	version, created, err := w.addVersion(ctx, args, text, hash, detectChanges)
+	version, created, err := w.addVersion(ctx, args, text, hash, resp.Validators, detectChanges)
 	if errors.Is(err, store.ErrNotFound) {
 		return river.JobCancel(err)
 	}
@@ -137,12 +150,29 @@ func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAg
 	return nil
 }
 
-func (w *ProcessAgendaWorker) read(ctx context.Context, logger *slog.Logger, fetcher fetch.Fetcher, agendaURL string) (string, fetch.Response, error) {
-	resp, err := fetcher.Fetch(ctx, fetch.Request{URL: agendaURL})
+func (w *ProcessAgendaWorker) storedValidators(ctx context.Context, args ProcessAgendaArgs) (fetch.Validators, error) {
+	latest, err := w.store.LatestAgendaVersion(ctx, args.MeetingID)
+	if errors.Is(err, store.ErrNotFound) {
+		return fetch.Validators{}, nil
+	}
+	if err != nil {
+		return fetch.Validators{}, err
+	}
+	if latest.SourceURL != args.AgendaURL {
+		return fetch.Validators{}, nil
+	}
+	return fetch.Validators{ETag: latest.ETag, LastModified: latest.LastModified}, nil
+}
+
+func (w *ProcessAgendaWorker) read(ctx context.Context, logger *slog.Logger, fetcher fetch.Fetcher, req fetch.Request) (string, fetch.Response, error) {
+	resp, err := fetcher.Fetch(ctx, req)
 	if err != nil {
 		return "", resp, fmt.Errorf("fetch agenda: %w", err)
 	}
-	result, err := w.extractor.Text(ctx, extract.Request{ContentType: resp.ContentType, Body: resp.Body, ExpectPDF: expectsPDF(agendaURL)})
+	if resp.NotModified() {
+		return "", resp, nil
+	}
+	result, err := w.extractor.Text(ctx, extract.Request{ContentType: resp.ContentType, Body: resp.Body, ExpectPDF: expectsPDF(req.URL)})
 	if err != nil {
 		logger.InfoContext(ctx, "agenda text not extracted", "content_type", resp.ContentType, "bytes", len(resp.Body), "error", err)
 		return "", resp, fmt.Errorf("extract agenda: %w", err)
@@ -173,16 +203,18 @@ func expectsPDF(agendaURL string) bool {
 	return err == nil && strings.HasSuffix(strings.ToLower(u.Path), ".pdf")
 }
 
-func (w *ProcessAgendaWorker) addVersion(ctx context.Context, args ProcessAgendaArgs, text string, hash store.ContentHash, detectChanges bool) (store.AgendaVersion, bool, error) {
+func (w *ProcessAgendaWorker) addVersion(ctx context.Context, args ProcessAgendaArgs, text string, hash store.ContentHash, validators fetch.Validators, detectChanges bool) (store.AgendaVersion, bool, error) {
 	var (
 		version store.AgendaVersion
 		created bool
 	)
 	in := store.AgendaVersionInput{
-		MeetingID:   args.MeetingID,
-		SourceURL:   args.AgendaURL,
-		Text:        text,
-		ContentHash: hash,
+		MeetingID:    args.MeetingID,
+		SourceURL:    args.AgendaURL,
+		Text:         text,
+		ContentHash:  hash,
+		ETag:         validators.ETag,
+		LastModified: validators.LastModified,
 	}
 	if detectChanges {
 		in.Equivalent = func(latest string) bool { return agendadiff.Equivalent(ctx, latest, text) }

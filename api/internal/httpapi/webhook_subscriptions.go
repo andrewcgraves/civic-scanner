@@ -11,14 +11,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
 const (
-	FlagWebhookSubscriptions    = "webhook-subscriptions"
-	FlagDirectedPrompts         = "webhook-directed-prompts"
 	webhookSubscriptionsPattern = "/v1/webhook-subscriptions"
 	webhookSubscriptionPattern  = "/v1/webhook-subscriptions/{id}"
 	maxWebhookBodyBytes         = 64 << 10
@@ -29,7 +28,6 @@ var (
 	webhookNotFound       = v1.WebhookSubscriptionNotFoundJSONResponse{Body: v1.Error{Code: "not_found", Message: "not found"}}
 	webhookExists         = v1.WebhookSubscriptionExistsJSONResponse{Body: v1.Error{Code: "already_subscribed", Message: "you already have a subscription to this agency at this URL"}}
 	webhookLimit          = v1.WebhookSubscriptionLimitJSONResponse{Body: v1.Error{Code: "subscription_limit_reached", Message: fmt.Sprintf("you can have at most %d webhook subscriptions", store.MaxWebhookSubscriptionsPerUser)}}
-	webhookPaymentNeeded  = v1.PaymentRequiredJSONResponse{Body: paymentRequired}
 	webhookNeedsTemplate  = invalidWebhook("template_required", "a custom subscription needs a template")
 )
 
@@ -72,7 +70,7 @@ func webhookPayloadVersion(version *v1.WebhookPayloadVersion) (string, *v1.Inval
 	return "", &bad
 }
 
-func (h *Handler) webhookPrompt(ctx context.Context, raw *string) (*string, *v1.InvalidWebhookSubscriptionJSONResponse) {
+func webhookPrompt(directed entitlement.Verdict, raw *string) (*string, *v1.InvalidWebhookSubscriptionJSONResponse) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -80,7 +78,7 @@ func (h *Handler) webhookPrompt(ctx context.Context, raw *string) (*string, *v1.
 	if prompt == "" {
 		return &prompt, nil
 	}
-	if !h.enabled(ctx, FlagDirectedPrompts) {
+	if !directed.Allowed() {
 		bad := invalidWebhook("prompts_unavailable", "directed prompts are not available on this account yet")
 		return nil, &bad
 	}
@@ -170,17 +168,17 @@ func apiWebhookWithSecret(s store.WebhookSubscription, secret string) v1.Webhook
 func (h *Handler) webhookBodyError(w http.ResponseWriter, r *http.Request, err error) {
 	ctx := r.Context()
 	w.Header().Set("Cache-Control", "no-store")
-	if user, gateErr := h.requirePaid(ctx, FlagWebhookSubscriptions); gateErr != nil {
-		h.refusePaid(ctx, w, "WebhookSubscriptionBody", user, gateErr)
+	if e, gateErr := h.requireEntitled(ctx); gateErr != nil {
+		h.refuseEntitlement(ctx, w, "WebhookSubscriptionBody", e.user, gateErr)
 		return
 	}
 	invalidBody(w, r, err)
 }
 
 func (h *Handler) ListWebhookSubscriptions(ctx context.Context, _ v1.ListWebhookSubscriptionsRequestObject) (v1.ListWebhookSubscriptionsResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.ListWebhookSubscriptions402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	subs, err := h.store.ListWebhookSubscriptions(ctx, user.ID)
 	if err != nil {
@@ -195,9 +193,9 @@ func (h *Handler) ListWebhookSubscriptions(ctx context.Context, _ v1.ListWebhook
 }
 
 func (h *Handler) CreateWebhookSubscription(ctx context.Context, req v1.CreateWebhookSubscriptionRequestObject) (v1.CreateWebhookSubscriptionResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.CreateWebhookSubscription402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, decision, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if req.Body == nil {
 		return v1.CreateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: invalidWebhook("invalid_body", "the body must be a JSON object")}, nil
@@ -224,7 +222,7 @@ func (h *Handler) CreateWebhookSubscription(ctx context.Context, req v1.CreateWe
 	if format == store.WebhookFormatCustom && req.Body.Template == nil {
 		return v1.CreateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: webhookNeedsTemplate}, nil
 	}
-	prompt, bad := h.webhookPrompt(ctx, req.Body.Prompt)
+	prompt, bad := webhookPrompt(decision.Directed, req.Body.Prompt)
 	if bad != nil {
 		return v1.CreateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: *bad}, nil
 	}
@@ -265,9 +263,9 @@ func (h *Handler) CreateWebhookSubscription(ctx context.Context, req v1.CreateWe
 }
 
 func (h *Handler) GetWebhookSubscription(ctx context.Context, req v1.GetWebhookSubscriptionRequestObject) (v1.GetWebhookSubscriptionResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.GetWebhookSubscription402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	sub, err := h.store.GetWebhookSubscription(ctx, user.ID, req.Id)
 	switch {
@@ -281,9 +279,9 @@ func (h *Handler) GetWebhookSubscription(ctx context.Context, req v1.GetWebhookS
 }
 
 func (h *Handler) UpdateWebhookSubscription(ctx context.Context, req v1.UpdateWebhookSubscriptionRequestObject) (v1.UpdateWebhookSubscriptionResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.UpdateWebhookSubscription402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, decision, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if req.Body == nil {
 		return v1.UpdateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: invalidWebhook("invalid_body", "the body must be a JSON object")}, nil
@@ -323,7 +321,7 @@ func (h *Handler) UpdateWebhookSubscription(ctx context.Context, req v1.UpdateWe
 		}
 		update.Status = &status
 	}
-	prompt, bad := h.webhookPrompt(ctx, req.Body.Prompt)
+	prompt, bad := webhookPrompt(decision.Directed, req.Body.Prompt)
 	if bad != nil {
 		return v1.UpdateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: *bad}, nil
 	}
@@ -368,11 +366,11 @@ func (h *Handler) UpdateWebhookSubscription(ctx context.Context, req v1.UpdateWe
 }
 
 func (h *Handler) DeleteWebhookSubscription(ctx context.Context, req v1.DeleteWebhookSubscriptionRequestObject) (v1.DeleteWebhookSubscriptionResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.DeleteWebhookSubscription402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
-	err := h.store.DeleteWebhookSubscription(ctx, user.ID, req.Id)
+	err = h.store.DeleteWebhookSubscription(ctx, user.ID, req.Id)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.DeleteWebhookSubscription404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
@@ -385,9 +383,9 @@ func (h *Handler) DeleteWebhookSubscription(ctx context.Context, req v1.DeleteWe
 }
 
 func (h *Handler) RotateWebhookSubscriptionSecret(ctx context.Context, req v1.RotateWebhookSubscriptionSecretRequestObject) (v1.RotateWebhookSubscriptionSecretResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.RotateWebhookSubscriptionSecret402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if !h.webhookSealer.Configured() {
 		return v1.RotateWebhookSubscriptionSecret503JSONResponse{WebhooksUnavailableJSONResponse: webhooksNotConfigured}, nil

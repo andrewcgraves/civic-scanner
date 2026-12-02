@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
@@ -67,7 +69,7 @@ func (s *fakeWebhookSender) sent() []webhooks.Request {
 	return append([]webhooks.Request(nil), s.requests...)
 }
 
-var bothWebhookFlags = webhookFlags(FlagAccounts, FlagWebhookSubscriptions)
+var bothWebhookFlags = webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions)
 
 type testClock struct {
 	mu  sync.Mutex
