@@ -15,6 +15,7 @@ type Config struct {
 	LLM         LLM
 	Storage     Storage
 	Fetch       Fetch
+	Migration   Migration
 
 	FeatureFlags  FeatureFlags
 	Transcription Transcription
@@ -50,6 +51,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.Fetch, err = loadFetch(); err != nil {
+		return Config{}, err
+	}
+	if cfg.Migration, err = loadMigration(); err != nil {
 		return Config{}, err
 	}
 	if cfg.Transcription, err = loadTranscription(); err != nil {

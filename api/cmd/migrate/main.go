@@ -40,7 +40,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer pool.Close()
 
-	if err := migrations.Up(ctx, pool, logger); err != nil {
+	if err := migrations.Up(ctx, pool, cfg.Migration, logger); err != nil {
 		return err
 	}
 	logger.InfoContext(ctx, "migrations up to date")

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
 func TestUpFailsWhenDatabaseUnreachable(t *testing.T) {
@@ -15,7 +17,7 @@ func TestUpFailsWhenDatabaseUnreachable(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	err = Up(t.Context(), pool, slog.New(slog.DiscardHandler))
+	err = Up(t.Context(), pool, config.Migration{}, slog.New(slog.DiscardHandler))
 	if err == nil || !strings.HasPrefix(err.Error(), "acquire lock connection:") {
 		t.Fatalf("err = %v, want acquire lock connection error", err)
 	}

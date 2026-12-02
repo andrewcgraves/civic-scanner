@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
 	"github.com/andrewcgraves/civic-scanner/api/migrations"
 )
@@ -15,7 +16,7 @@ func TestUpIsIdempotent(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
 
-	if err := migrations.Up(ctx, pool, slog.New(slog.DiscardHandler)); err != nil {
+	if err := migrations.Up(ctx, pool, config.Migration{}, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatalf("second Up: %v", err)
 	}
 
