@@ -49,6 +49,7 @@ describe("AccountMenu", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("asks the server for the session without caching", async () => {
@@ -134,9 +135,66 @@ describe("AccountMenu", () => {
     await renderMenu();
     const button = screen.getByRole("button", { name: "Account" });
     fireEvent.click(button);
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
 
     fireEvent.blur(screen.getByRole("button", { name: "Sign out" }));
 
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("stays open when a tap moves focus nowhere, as Safari does", async () => {
+    stubSession(() =>
+      Promise.resolve(Response.json({ signedIn: true, email: null })),
+    );
+    await renderMenu();
+    const button = screen.getByRole("button", { name: "Account" });
+    fireEvent.click(button);
+    const dashboard = screen.getByRole("link", { name: "Dashboard" });
+
+    fireEvent.pointerDown(dashboard);
+    fireEvent.blur(dashboard, { relatedTarget: null });
+
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
+  });
+
+  it("closes from the button after Safari drops focus on the tap", async () => {
+    stubSession(() =>
+      Promise.resolve(Response.json({ signedIn: true, email: null })),
+    );
+    await renderMenu();
+    const button = screen.getByRole("button", { name: "Account" });
+    fireEvent.click(button);
+
+    fireEvent.pointerDown(button);
+    fireEvent.blur(screen.getByRole("link", { name: "Dashboard" }), {
+      relatedTarget: null,
+    });
+    fireEvent.click(button);
+
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes after a menu link is chosen", async () => {
+    stubSession(() =>
+      Promise.resolve(Response.json({ signedIn: true, email: null })),
+    );
+    render(
+      <FlagsProvider on={["billing"]}>
+        <AccountMenu />
+      </FlagsProvider>,
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const button = screen.getByRole("button", { name: "Account" });
+
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("link", { name: "Billing" }));
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 

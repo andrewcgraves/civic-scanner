@@ -9,6 +9,9 @@ import { loadSessionState } from "@/lib/auth/load-session";
 import type { SessionState } from "@/lib/auth/session-state";
 import { useFlag } from "@/lib/flags/client";
 
+const MENU_ITEM =
+  "block px-4 py-2.5 text-ink hover:bg-surface-muted focus-visible:bg-surface-muted";
+
 function SignedInMenu({
   email,
   admin,
@@ -39,12 +42,19 @@ function SignedInMenu({
     };
   }, [open]);
 
+  const close = () => {
+    setOpen(false);
+  };
+
   return (
     <div
       ref={containerRef}
       className="relative"
       onBlur={(event) => {
-        if (!containerRef.current?.contains(event.relatedTarget)) {
+        const next = event.relatedTarget;
+        const focusMovedOut =
+          next !== null && !containerRef.current?.contains(next);
+        if (focusMovedOut || !document.hasFocus()) {
           setOpen(false);
         }
       }}
@@ -63,43 +73,45 @@ function SignedInMenu({
         onClick={() => {
           setOpen((wasOpen) => !wasOpen);
         }}
-        className="underline"
+        className="-my-3 inline-flex items-center gap-1 py-3 font-medium text-ink-muted hover:text-ink aria-expanded:text-ink"
       >
-        {email ?? "Account"}
+        <span className="max-w-48 truncate sm:max-w-xs">
+          {email ?? "Account"}
+        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
+        </svg>
       </button>
       <div
         id={menuId}
         hidden={!open}
-        className="absolute right-0 z-10 mt-2 space-y-2 rounded-md border border-line bg-surface p-3 shadow"
+        className="absolute right-0 z-20 mt-3 w-56 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface py-1 shadow-lg"
       >
-        <p>
-          <Link
-            ref={dashboardRef}
-            href="/dashboard"
-            className="whitespace-nowrap underline"
-          >
-            Dashboard
-          </Link>
-        </p>
+        <Link
+          ref={dashboardRef}
+          href="/dashboard"
+          onClick={close}
+          className={MENU_ITEM}
+        >
+          Dashboard
+        </Link>
         {billing ? (
-          <p>
-            <Link href="/billing" className="whitespace-nowrap underline">
-              Billing
-            </Link>
-          </p>
+          <Link href="/billing" onClick={close} className={MENU_ITEM}>
+            Billing
+          </Link>
         ) : null}
         {admin ? (
-          <p>
-            <a
-              href="/admin/agency-submissions"
-              className="whitespace-nowrap underline"
-            >
-              Review agencies
-            </a>
-          </p>
+          <a href="/admin/agency-submissions" className={MENU_ITEM}>
+            Review agencies
+          </a>
         ) : null}
-        <form action={signOutAction}>
-          <button type="submit" className="whitespace-nowrap underline">
+        <form action={signOutAction} className="mt-1 border-t border-line pt-1">
+          <button type="submit" className={`${MENU_ITEM} w-full text-left`}>
             Sign out
           </button>
         </form>
