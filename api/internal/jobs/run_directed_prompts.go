@@ -14,39 +14,34 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
 )
 
 const (
-	FlagDirectedPrompts        = "webhook-directed-prompts"
 	directedPromptAttempts     = 5
 	directedUnconfiguredSnooze = 10 * time.Minute
 )
 
 var errUnsupportedDirectedEvent = errors.New("event has no text to read")
 
-func directedAllowed(ctx context.Context, enabled func(context.Context, string) bool, workOSUserID string) bool {
-	return webhooksAllowed(ctx, enabled, workOSUserID) && enabled(featureflags.WithIdentity(ctx, workOSUserID), FlagDirectedPrompts)
-}
-
-type RunPaidPromptsArgs struct {
+type RunDirectedPromptsArgs struct {
 	SubscriptionID uuid.UUID `json:"subscription_id"`
 	EventID        uuid.UUID `json:"event_id"`
 }
 
-func (RunPaidPromptsArgs) Kind() string { return "run_paid_prompts" }
+func (RunDirectedPromptsArgs) Kind() string { return "run_paid_prompts" }
 
-func (RunPaidPromptsArgs) InsertOpts() river.InsertOpts {
+func (RunDirectedPromptsArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{
 		MaxAttempts: directedPromptAttempts,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByQueue: true},
 	}
 }
 
-type paidPromptStore interface {
+type directedPromptStore interface {
 	WebhookDelivery(ctx context.Context, subscriptionID, eventID uuid.UUID) (store.WebhookDelivery, error)
 	GetAgendaVersion(ctx context.Context, versionID uuid.UUID) (store.AgendaVersion, error)
 	GetTranscriptByID(ctx context.Context, transcriptID uuid.UUID) (store.Transcript, error)
@@ -54,23 +49,23 @@ type paidPromptStore interface {
 	RecordDirectedRunTx(ctx context.Context, tx pgx.Tx, in store.DirectedRunInput) (store.DirectedRun, error)
 }
 
-type RunPaidPromptsWorker struct {
-	river.WorkerDefaults[RunPaidPromptsArgs]
+type RunDirectedPromptsWorker struct {
+	river.WorkerDefaults[RunDirectedPromptsArgs]
 
 	logger       *slog.Logger
 	pool         *pgxpool.Pool
-	store        paidPromptStore
+	store        directedPromptStore
 	llm          llm.Client
 	llmTimeout   time.Duration
 	enabled      func(context.Context, string) bool
 	deliverQueue string
 }
 
-func (w *RunPaidPromptsWorker) Timeout(*river.Job[RunPaidPromptsArgs]) time.Duration {
+func (w *RunDirectedPromptsWorker) Timeout(*river.Job[RunDirectedPromptsArgs]) time.Duration {
 	return w.llmTimeout + summarizeTimeoutMargin
 }
 
-func (w *RunPaidPromptsWorker) Work(ctx context.Context, job *river.Job[RunPaidPromptsArgs]) error {
+func (w *RunDirectedPromptsWorker) Work(ctx context.Context, job *river.Job[RunDirectedPromptsArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "subscription_id", job.Args.SubscriptionID, "event_id", job.Args.EventID, "attempt", job.Attempt)
 	d, err := w.store.WebhookDelivery(ctx, job.Args.SubscriptionID, job.Args.EventID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -81,21 +76,22 @@ func (w *RunPaidPromptsWorker) Work(ctx context.Context, job *river.Job[RunPaidP
 		return err
 	}
 	logger = logger.With("user_id", d.UserID, "event_type", string(d.Event.Type))
+	entitled := entitlement.Decide(ctx, w.enabled, entitlement.Subject{WorkOSUserID: d.WorkOSUserID, Plan: d.Plan})
 	switch {
 	case d.Status != store.WebhookActive:
 		logger.InfoContext(ctx, "directed prompt not run", "reason", "paused")
 		return nil
-	case !planAllows(ctx, w.enabled, d.WorkOSUserID, d.Paid):
+	case !entitled.Plan.IsPaid():
 		logger.InfoContext(ctx, "directed prompt not run", "reason", "free_plan")
 		return nil
-	case !webhooksAllowed(ctx, w.enabled, d.WorkOSUserID):
+	case !entitled.Webhooks.Allowed():
 		logger.InfoContext(ctx, "directed prompt not run", "reason", "flag_off")
 		return nil
 	case d.Prompt == nil:
 		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "no_prompt")
 		return w.deliver(ctx, nil, d)
-	case !directedAllowed(ctx, w.enabled, d.WorkOSUserID):
-		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "directed_flag_off", "flag", FlagDirectedPrompts)
+	case !entitled.Directed.Allowed():
+		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "directed_flag_off", "flag", entitlement.FlagDirectedPrompts)
 		return w.deliver(ctx, nil, d)
 	case d.DirectedOutcome != nil && *d.DirectedOutcome == store.DirectedRelevant:
 		logger.InfoContext(ctx, "directed prompt already run", "outcome", string(*d.DirectedOutcome))
@@ -166,7 +162,7 @@ func (w *RunPaidPromptsWorker) Work(ctx context.Context, job *river.Job[RunPaidP
 	return nil
 }
 
-func (w *RunPaidPromptsWorker) failed(ctx context.Context, logger *slog.Logger, job *river.Job[RunPaidPromptsArgs], d store.WebhookDelivery, run store.DirectedRunInput, err error, attrs []any) error {
+func (w *RunDirectedPromptsWorker) failed(ctx context.Context, logger *slog.Logger, job *river.Job[RunDirectedPromptsArgs], d store.WebhookDelivery, run store.DirectedRunInput, err error, attrs []any) error {
 	attrs = append(attrs, "error", err)
 	final := !llm.IsRetryable(err) || job.Attempt >= job.MaxAttempts
 	if !final {
@@ -184,7 +180,7 @@ func (w *RunPaidPromptsWorker) failed(ctx context.Context, logger *slog.Logger, 
 	return river.JobCancel(fmt.Errorf("run paid prompts: %w", err))
 }
 
-func (w *RunPaidPromptsWorker) recordAndDeliver(ctx context.Context, d store.WebhookDelivery, run store.DirectedRunInput) error {
+func (w *RunDirectedPromptsWorker) recordAndDeliver(ctx context.Context, d store.WebhookDelivery, run store.DirectedRunInput) error {
 	return pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
 		if _, err := w.store.RecordDirectedRunTx(ctx, tx, run); err != nil {
 			return err
@@ -193,7 +189,7 @@ func (w *RunPaidPromptsWorker) recordAndDeliver(ctx context.Context, d store.Web
 	})
 }
 
-func (w *RunPaidPromptsWorker) sourceText(ctx context.Context, e store.MeetingEvent) (summarize.DirectedSource, string, error) {
+func (w *RunDirectedPromptsWorker) sourceText(ctx context.Context, e store.MeetingEvent) (summarize.DirectedSource, string, error) {
 	switch e.Type {
 	case store.EventAgendaPublished, store.EventAgendaChanged:
 		var p store.AgendaEventPayload
@@ -213,7 +209,7 @@ func (w *RunPaidPromptsWorker) sourceText(ctx context.Context, e store.MeetingEv
 	return "", "", fmt.Errorf("%w: type %q", errUnsupportedDirectedEvent, e.Type)
 }
 
-func (w *RunPaidPromptsWorker) deliver(ctx context.Context, tx pgx.Tx, d store.WebhookDelivery) error {
+func (w *RunDirectedPromptsWorker) deliver(ctx context.Context, tx pgx.Tx, d store.WebhookDelivery) error {
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
 	if err != nil {
 		return err

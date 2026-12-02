@@ -34,7 +34,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	logger := config.NewLogger(cfg)
 
-	pool, err := store.Open(ctx, cfg.DatabaseURL)
+	pool, err := store.Open(ctx, cfg.DatabaseURL, config.MigrateDatabaseMaxConns)
 	if err != nil {
 		return err
 	}

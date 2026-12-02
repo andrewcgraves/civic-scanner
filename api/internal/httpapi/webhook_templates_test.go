@@ -220,14 +220,6 @@ func TestPreviewWebhookTemplateRefuses(t *testing.T) {
 	}
 }
 
-func TestPreviewWebhookTemplateFailsClosedWithoutThePaidGate(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	resp, err := env.h.PreviewWebhookTemplate(t.Context(), v1.PreviewWebhookTemplateRequestObject{Body: &v1.WebhookTemplatePreviewInput{Template: "{}"}})
-	if _, ok := resp.(v1.PreviewWebhookTemplate402JSONResponse); err != nil || !ok {
-		t.Errorf("response %T, %v", resp, err)
-	}
-}
-
 func TestSendWebhookTestRendersACustomTemplate(t *testing.T) {
 	env, sub, sender, _ := newTestSendEnv(t)
 	template := `{"content":"{{event.label}}: {{meeting.title}}","id":"{{event.id}}","test":"{{event.test}}"}`

@@ -10,6 +10,8 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
+const Accounts = "accounts"
+
 func Init(ctx context.Context, cfg config.FeatureFlags, logger *slog.Logger) (func(), error) {
 	provider, err := newProvider(cfg, logger)
 	if err != nil {

@@ -69,7 +69,11 @@ func run(ctx context.Context) error {
 		logger.WarnContext(ctx, "WorkOS is not configured, signed-in endpoints will refuse requests")
 	}
 
-	pool, err := store.Open(ctx, cfg.DatabaseURL)
+	maxConns, err := config.DatabaseMaxConns(config.APIDatabaseMaxConns)
+	if err != nil {
+		return err
+	}
+	pool, err := store.Open(ctx, cfg.DatabaseURL, maxConns)
 	if err != nil {
 		return err
 	}
@@ -87,7 +91,7 @@ func run(ctx context.Context) error {
 
 	var sealer *webhooks.Sealer
 	if cfg.Webhooks.Configured() {
-		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey); err != nil {
+		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey, cfg.Webhooks.PreviousKey); err != nil {
 			return err
 		}
 		logger.InfoContext(ctx, "webhook secrets configured")
@@ -117,7 +121,7 @@ func run(ctx context.Context) error {
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
-	logger.InfoContext(ctx, "api listening", "addr", srv.Addr, "version", version)
+	logger.InfoContext(ctx, "api listening", "addr", srv.Addr, "version", version, "db_max_conns", pool.Config().MaxConns)
 
 	select {
 	case err := <-serveErr:

@@ -67,7 +67,7 @@ Merging to `main` deploys:
 - **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). Each runs `/app/migrate up` before deploying and waits for CI.
 - **Web on Vercel** (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
 
-Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
+Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
 
 ## Operations
 
@@ -77,6 +77,8 @@ Run an agency check now instead of waiting for the daily one:
 railway ssh --service civic-scanner-worker -- /app/worker check-agency la-metro
 railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 ```
+
+**Rotating the webhook key.** On `civic-scanner`, move the old `WEBHOOK_SECRET_KEY` to `WEBHOOK_SECRET_KEY_PREVIOUS` and set a new key. Once both services have redeployed, run `railway ssh --service civic-scanner-worker -- /app/worker reseal-webhook-secrets`, then remove `WEBHOOK_SECRET_KEY_PREVIOUS` when it exits 0.
 
 **Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`) to the `paid-plan-granted` flag in PostHog.
 

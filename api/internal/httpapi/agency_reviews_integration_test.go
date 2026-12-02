@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -23,7 +24,7 @@ func TestAgencyReviewAgainstPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
 	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{httpapi.FlagAccounts, httpapi.FlagAgencySubmissions}, flag)
+		return slices.Contains([]string{featureflags.Accounts, httpapi.FlagAgencySubmissions}, flag)
 	}
 	s := newAuthServer(t, flags)
 	t.Cleanup(func() {
