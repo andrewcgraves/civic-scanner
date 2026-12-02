@@ -25,7 +25,7 @@ func (fakeSender) Send(context.Context, webhooks.Request) webhooks.Result { retu
 
 func testWebhookSealer(t *testing.T) *webhooks.Sealer {
 	t.Helper()
-	s, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))))
+	s, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}

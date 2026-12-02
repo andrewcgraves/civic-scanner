@@ -43,6 +43,7 @@ export default defineRailway(() => {
       STRIPE_SECRET_KEY: preserve(),
       STRIPE_WEBHOOK_SECRET: preserve(),
       WEBHOOK_SECRET_KEY: preserve(),
+      WEBHOOK_SECRET_KEY_PREVIOUS: preserve(),
       POSTHOG_API_KEY: preserve(),
     },
   });
@@ -81,6 +82,7 @@ export default defineRailway(() => {
       AI_GATEWAY_API_KEY: preserve(),
       FIRECRAWL_API_KEY: preserve(),
       WEBHOOK_SECRET_KEY: "${{civic-scanner.WEBHOOK_SECRET_KEY}}",
+      WEBHOOK_SECRET_KEY_PREVIOUS: "${{civic-scanner.WEBHOOK_SECRET_KEY_PREVIOUS}}",
       STORAGE_ENDPOINT: "${{audio.ENDPOINT}}",
       STORAGE_REGION: "${{audio.REGION}}",
       STORAGE_BUCKET: "${{audio.BUCKET}}",

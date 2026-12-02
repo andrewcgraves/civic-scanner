@@ -14,8 +14,8 @@ import (
 
 func TestBinaryStopsOnSIGTERM(t *testing.T) {
 	testdb.Pool(t)
-	cmd := testbin.Command(t, testbin.Build(t), []string{"DATABASE_URL=" + testdb.URL(t), "LOG_LEVEL=info"})
-	started := testbin.WatchStdout(cmd, `"msg":"worker started"`)
+	cmd := testbin.Command(t, testbin.Build(t), []string{"DATABASE_URL=" + testdb.URL(t), "LOG_LEVEL=info", "DATABASE_MAX_CONNS=7"})
+	started := testbin.WatchStdout(cmd, `"db_max_conns":7`)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	done := testbin.Start(t, cmd)

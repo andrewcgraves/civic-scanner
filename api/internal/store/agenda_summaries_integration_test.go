@@ -137,7 +137,7 @@ VALUES ('summarize_agenda_store_test', jsonb_build_object('agenda_version_id', $
 
 func TestAgendaSummaryReadsFailOnClosedPool(t *testing.T) {
 	ctx := t.Context()
-	pool, err := store.Open(ctx, testdb.URL(t))
+	pool, err := store.Open(ctx, testdb.URL(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
