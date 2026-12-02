@@ -369,7 +369,7 @@ export interface paths {
     };
     /**
      * List a webhook subscription's deliveries
-     * @description The delivery log of one of the signed-in user's subscriptions: one entry per meeting event the subscription was sent, with every attempt at sending it. Entries are newest first by their first attempt, ties broken by event id, and go back as far as attempts are kept. Pages are keyset-paginated: pass `nextCursor` from one page as `cursor` to get the next. A delivery first tried between requests never causes another to be skipped or repeated; a retry of a listed delivery adds an attempt to it without moving it. A delivery appears once its first attempt is stored; one still waiting for its first attempt is not listed. Test sends are not listed. Another user's subscription is a 404, the same as one that does not exist. The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
+     * @description The delivery log of one of the signed-in user's subscriptions: one entry per meeting event the subscription was sent, with every attempt at sending it. Entries are newest first by their first attempt, ties broken by event id, and go back as far as attempts are kept. Pages are keyset-paginated: pass `nextCursor` from one page as `cursor` to get the next. A delivery first tried between requests never causes another to be skipped or repeated; a retry of a listed delivery adds an attempt to it without moving it. A delivery appears once its first attempt is stored; one still waiting for its first attempt is not listed. Tests sent with `POST /webhook-subscriptions/{id}/test` are listed among them with `test: true`, their sample event and their one attempt, under the id the test was queued with. Another user's subscription is a 404, the same as one that does not exist. The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
      */
     get: operations["listWebhookDeliveries"];
     put?: never;
@@ -390,8 +390,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Send a test webhook
-     * @description Sends one sample event to one of the signed-in user's subscriptions now and answers with the result. The request is signed and sent exactly as a real delivery, with the subscription's URL, format, payload version and current secret. A `standard` body has `test: true`; a Discord or Slack message's label starts with `Test: `; a `custom` body is the subscription's template rendered as `previewWebhookTemplate` renders it. The event, meeting, agenda and transcript ids in it are new random ids that exist nowhere else, so each test has its own `webhook-id`. A paused subscription can be tested too. The URL's addresses are checked first, as when saving it; a refused URL is answered 200 with `succeeded: false` and nothing is sent. The receiver's answer, whatever it is, is also a 200 with the result. There are no retries, and test sends are not stored in the delivery log. A user may send at most 10 tests a minute (429). The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
+     * Queue a test webhook
+     * @description Queues one sample event for one of the signed-in user's subscriptions and answers 202 at once with the test's id. A worker then signs and sends it exactly as a real delivery, with the subscription's URL, format, payload version and current secret at that moment. A `standard` body has `test: true`; a Discord or Slack message's label starts with `Test: `; a `custom` body is the subscription's template rendered as `previewWebhookTemplate` renders it. The test's id is the event's id, sent as `webhook-id`; the meeting, agenda and transcript ids in it are new random ids that exist nowhere else. A paused subscription can be tested too. The URL's addresses are checked before sending, as when saving it; a refused URL is recorded as a failure and nothing is sent. Each test is tried once, is never retried and never counts toward pausing the subscription. Its result appears in `listWebhookDeliveries` with `test: true` under the id answered here; poll that list for it. A user may queue at most 10 tests a minute across all their subscriptions (429). The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
      */
     post: operations["sendWebhookTest"];
     delete?: never;
@@ -729,11 +729,13 @@ export interface components {
     WebhookDelivery: {
       /**
        * Format: uuid
-       * @description The event's id, sent as `webhook-id` and as the payload's `id`.
+       * @description The event's id, sent as `webhook-id` and as the payload's `id`. For a test, the id `sendWebhookTest` answered with.
        */
       eventId: string;
       type: components["schemas"]["WebhookEventType"];
       meeting: components["schemas"]["WebhookMeeting"];
+      /** @description `true` for a test sent with `sendWebhookTest`, whose meeting is the sample one sent and has a single attempt. */
+      test: boolean;
       /** @description Whether any attempt was answered with a 2xx. */
       succeeded: boolean;
       /** Format: date-time */
@@ -763,26 +765,13 @@ export interface components {
     WebhookTestInput: {
       type?: components["schemas"]["WebhookEventType"];
     };
-    WebhookTestResult: {
+    WebhookTestQueued: {
       /**
        * Format: uuid
-       * @description The test event's id, sent as `webhook-id` and as the payload's `id`.
+       * @description The test's id: the event's id, sent as `webhook-id` and as the payload's `id`, and its `eventId` in the delivery log.
        */
       id: string;
       type: components["schemas"]["WebhookEventType"];
-      /**
-       * Format: date-time
-       * @description When the test was signed, the `webhook-timestamp` sent.
-       */
-      sentAt: string;
-      /** @description Whether the receiver answered with a 2xx. */
-      succeeded: boolean;
-      /** @description The receiver's HTTP status. Null when there was no answer. */
-      statusCode: number | null;
-      /** @description How long the request took, in milliseconds. 0 when nothing was sent. */
-      durationMs: number;
-      /** @description Why the test failed without an answer: the URL's addresses were refused, the request timed out or could not connect. Plain text. Null for an HTTP answer, which `statusCode` describes. */
-      error: string | null;
     };
     PendingAgencySubmissionList: {
       submissions: components["schemas"]["PendingAgencySubmission"][];
@@ -1160,7 +1149,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user has sent 10 tests in the last minute. `code` is `test_limit_reached`; `Retry-After` says when the next one is allowed. */
+    /** @description The user has queued 10 tests in the last minute. `code` is `test_limit_reached`; `Retry-After` says when the next one is allowed. */
     WebhookTestLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
@@ -1172,7 +1161,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description A signing secret cannot be made or used right now. `code` is `webhooks_not_configured` when the API has no key to store secrets with or cannot send tests, or `auth_not_configured` or `auth_unavailable` when the token cannot be checked (see `AuthUnavailable`). */
+    /** @description A signing secret cannot be made or used right now. `code` is `webhooks_not_configured` when the API has no key to store secrets with or cannot queue tests, or `auth_not_configured` or `auth_unavailable` when the token cannot be checked (see `AuthUnavailable`). */
     WebhooksUnavailable: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
@@ -2052,14 +2041,14 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The test was attempted; the result says how it went. */
-      200: {
+      /** @description The test is queued. */
+      202: {
         headers: {
           "Cache-Control": components["headers"]["NoStore"];
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["WebhookTestResult"];
+          "application/json": components["schemas"]["WebhookTestQueued"];
         };
       };
       400: components["responses"]["InvalidWebhookSubscription"];

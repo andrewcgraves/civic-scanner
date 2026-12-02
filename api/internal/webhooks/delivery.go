@@ -3,6 +3,7 @@ package webhooks
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -22,7 +23,10 @@ const (
 	unconfiguredWait   = 10 * time.Minute
 )
 
-var errUnreadableSecret = errors.New("the signing secret cannot be read; rotate the secret")
+var (
+	errUnreadableSecret = errors.New("the signing secret cannot be read; rotate the secret")
+	errUnsignedTest     = errors.New("the test could not be signed; try again later")
+)
 
 func RetryDelay(failures int, jitter float64) time.Duration {
 	delay := retryBase
@@ -163,26 +167,49 @@ func (d *Delivery) Deliver(ctx context.Context, a Attempt) Outcome {
 	}
 }
 
-func (d *Delivery) Test(ctx context.Context, sub store.WebhookSubscription, eventType store.EventType) (TestSend, error) {
-	sealed, err := d.Store.WebhookSubscriptionSecret(ctx, sub.ID)
+func (d *Delivery) Test(ctx context.Context, id uuid.UUID) (TestSend, error) {
+	logger := d.Logger.With("test_id", id)
+	queued, err := d.Store.QueuedWebhookTest(ctx, id)
 	if err != nil {
 		return TestSend{}, err
 	}
+	sub := queued.Subscription
+	logger = logger.With("subscription_id", sub.ID, "user_id", sub.UserID, "event_type", string(queued.EventType))
 	at := d.Now()
-	event, err := SampleEvent(eventType, sub.AgencySlug, sub.AgencyName, at)
+	event, err := SampleEvent(queued.EventType, sub.AgencySlug, sub.AgencyName, at)
 	if err != nil {
 		return TestSend{}, err
 	}
+	event.ID = id
 	event.PageURL = AgencyPage(d.WebURL, sub.AgencySlug)
 	if sub.Prompt != nil {
 		event.Message = SampleMessage
 	}
-	result, err := d.send(ctx, endpoint{
-		subscriptionID: sub.ID, url: sub.URL, format: sub.Format, version: sub.PayloadVersion, template: sub.Template, sealed: sealed,
-	}, event, at)
-	if err != nil {
-		return TestSend{}, err
+	var result Result
+	if d.Configured() {
+		result, err = d.send(ctx, endpoint{
+			subscriptionID: sub.ID, url: sub.URL, format: sub.Format, version: sub.PayloadVersion, template: sub.Template, sealed: queued.SecretCiphertext,
+		}, event, at)
+		if err != nil {
+			result = Result{Err: err}
+		}
+	} else {
+		logger.WarnContext(ctx, "webhook test not sent: WEBHOOK_SECRET_KEY is not configured on the worker")
+		result = Result{Err: errUnsignedTest}
 	}
+	if err := d.Store.RecordWebhookTestResult(context.WithoutCancel(ctx), store.WebhookTestResult{
+		ID:         id,
+		Meeting:    event.Meeting,
+		StartedAt:  at,
+		Duration:   result.Duration,
+		StatusCode: result.StatusCode,
+		Error:      result.Problem(),
+		Succeeded:  result.Succeeded(),
+	}); err != nil {
+		return TestSend{}, fmt.Errorf("record webhook test: %w", err)
+	}
+	logger.InfoContext(ctx, "webhook test recorded", "succeeded", result.Succeeded(), "status_code", result.StatusCode,
+		"duration_ms", result.Duration.Milliseconds())
 	return TestSend{Event: event, SentAt: at, Result: result}, nil
 }
 

@@ -58,6 +58,15 @@ func TestWebhookArgs(t *testing.T) {
 	if got := (&DeliverWebhookWorker{}).Timeout(nil); got != webhookDeliverTimeout {
 		t.Errorf("Timeout = %v", got)
 	}
+	if kind := (DeliverWebhookTestArgs{}).Kind(); kind != "deliver_webhook_test" {
+		t.Errorf("test Kind() = %q", kind)
+	}
+	if opts := (DeliverWebhookTestArgs{}).InsertOpts(); opts.MaxAttempts != 1 || opts.Queue != WebhookQueue {
+		t.Errorf("test InsertOpts() = %+v", opts)
+	}
+	if got := (&DeliverWebhookTestWorker{}).Timeout(nil); got != webhookDeliverTimeout {
+		t.Errorf("test Timeout = %v", got)
+	}
 }
 
 func TestDeliverWebhookOutcomesBecomeRiverResults(t *testing.T) {

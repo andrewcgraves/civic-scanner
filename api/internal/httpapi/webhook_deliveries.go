@@ -6,68 +6,24 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"sync"
 	"time"
-
-	"github.com/google/uuid"
 
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
-	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
 const (
-	webhookTestPattern      = "/v1/webhook-subscriptions/{id}/test"
-	maxWebhookTestsPerUser  = 10
-	webhookTestWindow       = time.Minute
-	webhookTestLimiterSweep = 1024
+	webhookTestPattern     = "/v1/webhook-subscriptions/{id}/test"
+	maxWebhookTestsPerUser = 10
+	webhookTestWindow      = time.Minute
 )
 
-type WebhookTester interface {
-	Configured() bool
-	Test(ctx context.Context, sub store.WebhookSubscription, eventType store.EventType) (webhooks.TestSend, error)
-}
-
-func WithWebhookTester(t WebhookTester) HandlerOption {
-	return func(h *Handler) { h.webhookTester = t }
+func WithWebhookTestQueue(q store.WebhookTestQueue) HandlerOption {
+	return func(h *Handler) { h.webhookTestQueue = q }
 }
 
 func WithClock(now func() time.Time) HandlerOption {
 	return func(h *Handler) { h.now = now }
-}
-
-type webhookTestLimiter struct {
-	mu   sync.Mutex
-	sent map[uuid.UUID][]time.Time
-}
-
-func newWebhookTestLimiter() *webhookTestLimiter {
-	return &webhookTestLimiter{sent: make(map[uuid.UUID][]time.Time)}
-}
-
-func (l *webhookTestLimiter) allow(userID uuid.UUID, now time.Time) (time.Duration, bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	cutoff := now.Add(-webhookTestWindow)
-	if len(l.sent) >= webhookTestLimiterSweep {
-		for id, times := range l.sent {
-			if len(times) == 0 || !times[len(times)-1].After(cutoff) {
-				delete(l.sent, id)
-			}
-		}
-	}
-	recent := l.sent[userID][:0]
-	for _, t := range l.sent[userID] {
-		if t.After(cutoff) {
-			recent = append(recent, t)
-		}
-	}
-	if len(recent) >= maxWebhookTestsPerUser {
-		l.sent[userID] = recent
-		return recent[0].Sub(cutoff), false
-	}
-	l.sent[userID] = append(recent, now)
-	return 0, true
 }
 
 func retryAfterSeconds(wait time.Duration) int {
@@ -98,6 +54,7 @@ func apiWebhookDelivery(d store.WebhookDeliveryLogEntry) v1.WebhookDelivery {
 		EventId:        d.EventID,
 		Type:           v1.WebhookEventType(d.EventType),
 		Meeting:        meeting,
+		Test:           d.Test,
 		Succeeded:      d.Succeeded,
 		FirstAttemptAt: d.FirstAttemptAt.UTC(),
 		LastAttemptAt:  d.LastAttemptAt.UTC(),
@@ -159,54 +116,32 @@ func (h *Handler) SendWebhookTest(ctx context.Context, req v1.SendWebhookTestReq
 				"type must be agenda_published, agenda_changed or transcript_ready")}, nil
 		}
 	}
-	if h.webhookTester == nil || !h.webhookTester.Configured() {
+	if !h.webhookSealer.Configured() || h.webhookTestQueue == nil {
 		return v1.SendWebhookTest503JSONResponse{WebhooksUnavailableJSONResponse: webhooksNotConfigured}, nil
 	}
-	sub, err := h.store.GetWebhookSubscription(ctx, user.ID, req.Id)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		return v1.SendWebhookTest404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
-	case err != nil:
-		h.logger.ErrorContext(ctx, "get webhook subscription failed", "error", err, "user_id", user.ID)
-		return v1.SendWebhookTestdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
-	}
-	if wait, allowed := h.webhookTests.allow(user.ID, h.now()); !allowed {
-		retryAfter := retryAfterSeconds(wait)
-		h.logger.InfoContext(ctx, "webhook test refused", "reason", "rate_limited", "user_id", user.ID, "subscription_id", sub.ID)
+	id, err := h.store.QueueWebhookTest(ctx, store.WebhookTestRequest{
+		UserID:         user.ID,
+		SubscriptionID: req.Id,
+		EventType:      eventType,
+		Limit:          maxWebhookTestsPerUser,
+		Window:         webhookTestWindow,
+		Queue:          h.webhookTestQueue,
+	})
+	if limited, ok := errors.AsType[*store.WebhookTestLimitError](err); ok {
+		retryAfter := retryAfterSeconds(limited.RetryAfter)
+		h.logger.InfoContext(ctx, "webhook test refused", "reason", "rate_limited", "user_id", user.ID, "subscription_id", req.Id)
 		return v1.SendWebhookTest429JSONResponse{WebhookTestLimitJSONResponse: v1.WebhookTestLimitJSONResponse{
 			Body:    v1.Error{Code: "test_limit_reached", Message: fmt.Sprintf("you can send at most %d test webhooks a minute", maxWebhookTestsPerUser)},
 			Headers: v1.WebhookTestLimitResponseHeaders{RetryAfter: &retryAfter},
 		}}, nil
 	}
-	sent, err := h.webhookTester.Test(ctx, sub, eventType)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.SendWebhookTest404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
 	case err != nil:
-		h.logger.ErrorContext(ctx, "webhook test failed", "error", err, "user_id", user.ID, "subscription_id", sub.ID)
+		h.logger.ErrorContext(ctx, "queue webhook test failed", "error", err, "user_id", user.ID, "subscription_id", req.Id)
 		return v1.SendWebhookTestdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	h.logger.InfoContext(ctx, "webhook test sent", "subscription_id", sub.ID, "user_id", user.ID, "event_type", string(eventType),
-		"succeeded", sent.Result.Succeeded(), "status_code", sent.Result.StatusCode, "duration_ms", sent.Result.Duration.Milliseconds())
-	return v1.SendWebhookTest200JSONResponse{Body: apiWebhookTestResult(sent)}, nil
-}
-
-func apiWebhookTestResult(sent webhooks.TestSend) v1.WebhookTestResult {
-	result := sent.Result
-	out := v1.WebhookTestResult{
-		Id:         sent.Event.ID,
-		Type:       v1.WebhookEventType(sent.Event.Type),
-		SentAt:     sent.SentAt.UTC().Truncate(time.Second),
-		Succeeded:  result.Succeeded(),
-		DurationMs: int(max(result.Duration.Milliseconds(), 0)),
-	}
-	if result.StatusCode != 0 {
-		status := result.StatusCode
-		out.StatusCode = &status
-	}
-	if result.Err != nil {
-		problem := result.Err.Error()
-		out.Error = &problem
-	}
-	return out
+	h.logger.InfoContext(ctx, "webhook test queued", "test_id", id, "subscription_id", req.Id, "user_id", user.ID, "event_type", string(eventType))
+	return v1.SendWebhookTest202JSONResponse{Body: v1.WebhookTestQueued{Id: id, Type: v1.WebhookEventType(eventType)}}, nil
 }

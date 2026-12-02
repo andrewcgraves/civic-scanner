@@ -240,6 +240,55 @@ func (w *DeliverWebhookWorker) Work(ctx context.Context, job *river.Job[DeliverW
 	}))
 }
 
+type DeliverWebhookTestArgs struct {
+	TestID uuid.UUID `json:"test_id"`
+}
+
+func (DeliverWebhookTestArgs) Kind() string { return "deliver_webhook_test" }
+
+func (DeliverWebhookTestArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: WebhookQueue, MaxAttempts: 1}
+}
+
+type EnqueueWebhookTest struct {
+	Client Inserter
+	Queue  string
+}
+
+func (e EnqueueWebhookTest) WebhookTestQueued(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	queue := e.Queue
+	if queue == "" {
+		queue = WebhookQueue
+	}
+	if _, err := e.Client.InsertTx(ctx, tx, DeliverWebhookTestArgs{TestID: id}, &river.InsertOpts{Queue: queue}); err != nil {
+		return fmt.Errorf("enqueue webhook test: %w", err)
+	}
+	return nil
+}
+
+type DeliverWebhookTestWorker struct {
+	river.WorkerDefaults[DeliverWebhookTestArgs]
+
+	logger   *slog.Logger
+	delivery *webhooks.Delivery
+}
+
+func (w *DeliverWebhookTestWorker) Timeout(*river.Job[DeliverWebhookTestArgs]) time.Duration {
+	return webhookDeliverTimeout
+}
+
+func (w *DeliverWebhookTestWorker) Work(ctx context.Context, job *river.Job[DeliverWebhookTestArgs]) error {
+	_, err := w.delivery.Test(ctx, job.Args.TestID)
+	if errors.Is(err, store.ErrNotFound) {
+		w.logger.InfoContext(ctx, "webhook test not sent", "reason", string(webhooks.SubscriptionGone), "job_id", job.ID, "test_id", job.Args.TestID)
+		return nil
+	}
+	if err != nil {
+		return river.JobCancel(fmt.Errorf("webhook test %s: %w", job.Args.TestID, err))
+	}
+	return nil
+}
+
 func riverResult(o webhooks.Outcome) error {
 	switch o.Kind {
 	case webhooks.Retryable:

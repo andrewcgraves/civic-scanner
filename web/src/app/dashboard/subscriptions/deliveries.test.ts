@@ -14,6 +14,8 @@ import {
   problem,
   readCursor,
   readRetryAfter,
+  testOutcome,
+  type Delivery,
 } from "./deliveries";
 
 const ID = "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10";
@@ -99,5 +101,50 @@ describe("formatting", () => {
     expect(attemptCount(8)).toBe("8 attempts");
     expect(failureStreak(1)).toBe("The last event failed to deliver");
     expect(failureStreak(3)).toBe("The last 3 events failed to deliver");
+  });
+});
+
+describe("testOutcome", () => {
+  const TEST_ID = "5b1c7d2e-0000-4000-8000-000000000001";
+  const attempt = {
+    attempt: 1,
+    startedAt: "2026-11-20T18:14:00Z",
+    durationMs: 182,
+    statusCode: 204,
+    error: null,
+    succeeded: true,
+  };
+  function logged(eventId: string, test: boolean): Delivery {
+    return {
+      eventId,
+      type: "agenda_published",
+      meeting: {
+        id: "22222222-0000-4000-8000-000000000001",
+        title: "Sample meeting for a test webhook",
+        startsAt: "2026-11-27T18:00:00Z",
+      },
+      test,
+      succeeded: true,
+      firstAttemptAt: attempt.startedAt,
+      lastAttemptAt: attempt.startedAt,
+      attempts: [attempt],
+    };
+  }
+
+  it("finds the test's attempt in the log", () => {
+    expect(
+      testOutcome([logged(ID, true), logged(TEST_ID, true)], TEST_ID),
+    ).toEqual({ kind: "sent", attempt });
+  });
+
+  it("keeps waiting until the test is logged", () => {
+    expect(testOutcome([], TEST_ID)).toEqual({
+      kind: "queued",
+      testId: TEST_ID,
+    });
+    expect(testOutcome([logged(TEST_ID, false)], TEST_ID)).toEqual({
+      kind: "queued",
+      testId: TEST_ID,
+    });
   });
 });

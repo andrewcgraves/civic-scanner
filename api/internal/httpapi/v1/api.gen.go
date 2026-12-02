@@ -603,7 +603,7 @@ type WebhookDelivery struct {
 	// Attempts Every stored attempt, in the order they were made.
 	Attempts []WebhookDeliveryAttempt `json:"attempts"`
 
-	// EventId The event's id, sent as `webhook-id` and as the payload's `id`.
+	// EventId The event's id, sent as `webhook-id` and as the payload's `id`. For a test, the id `sendWebhookTest` answered with.
 	EventId        openapi_types.UUID `json:"eventId"`
 	FirstAttemptAt time.Time          `json:"firstAttemptAt"`
 	LastAttemptAt  time.Time          `json:"lastAttemptAt"`
@@ -611,6 +611,9 @@ type WebhookDelivery struct {
 
 	// Succeeded Whether any attempt was answered with a 2xx.
 	Succeeded bool `json:"succeeded"`
+
+	// Test `true` for a test sent with `sendWebhookTest`, whose meeting is the sample one sent and has a single attempt.
+	Test bool `json:"test"`
 
 	// Type What happened to the meeting. `agenda_published`: its first agenda was found. `agenda_changed`: a later agenda differs from the one before. `transcript_ready`: a recording's transcript and its summary are ready. New types may be added; receivers must ignore types they do not know.
 	Type WebhookEventType `json:"type"`
@@ -877,25 +880,10 @@ type WebhookTestInput struct {
 	Type *WebhookEventType `json:"type,omitempty"`
 }
 
-// WebhookTestResult defines model for WebhookTestResult.
-type WebhookTestResult struct {
-	// DurationMs How long the request took, in milliseconds. 0 when nothing was sent.
-	DurationMs int `json:"durationMs"`
-
-	// Error Why the test failed without an answer: the URL's addresses were refused, the request timed out or could not connect. Plain text. Null for an HTTP answer, which `statusCode` describes.
-	Error *string `json:"error"`
-
-	// Id The test event's id, sent as `webhook-id` and as the payload's `id`.
+// WebhookTestQueued defines model for WebhookTestQueued.
+type WebhookTestQueued struct {
+	// Id The test's id: the event's id, sent as `webhook-id` and as the payload's `id`, and its `eventId` in the delivery log.
 	Id openapi_types.UUID `json:"id"`
-
-	// SentAt When the test was signed, the `webhook-timestamp` sent.
-	SentAt time.Time `json:"sentAt"`
-
-	// StatusCode The receiver's HTTP status. Null when there was no answer.
-	StatusCode *int `json:"statusCode"`
-
-	// Succeeded Whether the receiver answered with a 2xx.
-	Succeeded bool `json:"succeeded"`
 
 	// Type What happened to the meeting. `agenda_published`: its first agenda was found. `agenda_changed`: a later agenda differs from the one before. `transcript_ready`: a recording's transcript and its summary are ready. New types may be added; receivers must ignore types they do not know.
 	Type WebhookEventType `json:"type"`
@@ -1216,7 +1204,7 @@ type ServerInterface interface {
 	// RotateWebhookSubscriptionSecret Rotate a webhook subscription's signing secret
 	// (POST /webhook-subscriptions/{id}/secret)
 	RotateWebhookSubscriptionSecret(w http.ResponseWriter, r *http.Request, id WebhookSubscriptionId)
-	// SendWebhookTest Send a test webhook
+	// SendWebhookTest Queue a test webhook
 	// (POST /webhook-subscriptions/{id}/test)
 	SendWebhookTest(w http.ResponseWriter, r *http.Request, id WebhookSubscriptionId)
 	// PreviewWebhookTemplate Render a custom webhook template against a sample event
@@ -1360,7 +1348,7 @@ func (_ Unimplemented) RotateWebhookSubscriptionSecret(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SendWebhookTest Send a test webhook
+// SendWebhookTest Queue a test webhook
 // (POST /webhook-subscriptions/{id}/test)
 func (_ Unimplemented) SendWebhookTest(w http.ResponseWriter, r *http.Request, id WebhookSubscriptionId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -5238,16 +5226,16 @@ type SendWebhookTestResponseObject interface {
 	VisitSendWebhookTestResponse(w http.ResponseWriter) error
 }
 
-type SendWebhookTest200ResponseHeaders struct {
+type SendWebhookTest202ResponseHeaders struct {
 	CacheControl *string
 }
 
-type SendWebhookTest200JSONResponse struct {
-	Body    WebhookTestResult
-	Headers SendWebhookTest200ResponseHeaders
+type SendWebhookTest202JSONResponse struct {
+	Body    WebhookTestQueued
+	Headers SendWebhookTest202ResponseHeaders
 }
 
-func (response SendWebhookTest200JSONResponse) VisitSendWebhookTestResponse(w http.ResponseWriter) error {
+func (response SendWebhookTest202JSONResponse) VisitSendWebhookTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5257,7 +5245,7 @@ func (response SendWebhookTest200JSONResponse) VisitSendWebhookTestResponse(w ht
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
-	w.WriteHeader(200)
+	w.WriteHeader(202)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5632,7 +5620,7 @@ type StrictServerInterface interface {
 	// RotateWebhookSubscriptionSecret Rotate a webhook subscription's signing secret
 	// (POST /webhook-subscriptions/{id}/secret)
 	RotateWebhookSubscriptionSecret(ctx context.Context, request RotateWebhookSubscriptionSecretRequestObject) (RotateWebhookSubscriptionSecretResponseObject, error)
-	// SendWebhookTest Send a test webhook
+	// SendWebhookTest Queue a test webhook
 	// (POST /webhook-subscriptions/{id}/test)
 	SendWebhookTest(ctx context.Context, request SendWebhookTestRequestObject) (SendWebhookTestResponseObject, error)
 	// PreviewWebhookTemplate Render a custom webhook template against a sample event

@@ -37,6 +37,7 @@ type Store interface {
 	RotateWebhookSubscriptionSecret(ctx context.Context, userID, id uuid.UUID, ciphertext []byte) (store.WebhookSubscription, error)
 	DeleteWebhookSubscription(ctx context.Context, userID, id uuid.UUID) error
 	ListWebhookDeliveries(ctx context.Context, userID, subscriptionID uuid.UUID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error)
+	QueueWebhookTest(ctx context.Context, in store.WebhookTestRequest) (uuid.UUID, error)
 }
 
 type Handler struct {
@@ -51,8 +52,7 @@ type Handler struct {
 
 	webhookSealer    *webhooks.Sealer
 	webhookAddresses webhooks.AddressCheck
-	webhookTester    WebhookTester
-	webhookTests     *webhookTestLimiter
+	webhookTestQueue store.WebhookTestQueue
 	now              func() time.Time
 
 	stripeEvents       StripeEventReceiver
@@ -76,7 +76,7 @@ func WithSubmissionFollowUp(f store.SubmissionFollowUp) HandlerOption {
 func NewHandler(s Store, logger *slog.Logger, version string, opts ...HandlerOption) *Handler {
 	h := &Handler{
 		store: s, logger: logger, version: version, auth: &auth.Verifier{}, enabled: featureflags.Enabled, feeds: newFeedCache(), billing: &billing.Service{}, stripeEvents: &billing.Webhook{},
-		webhookTests: newWebhookTestLimiter(), now: time.Now,
+		now: time.Now,
 	}
 	for _, opt := range opts {
 		opt(h)

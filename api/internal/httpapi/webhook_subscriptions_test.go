@@ -37,6 +37,9 @@ type webhookCalls struct {
 	deliveries     store.WebhookDeliveryPage
 	deliveriesErr  error
 	deliveryParams []store.ListWebhookDeliveriesParams
+
+	queued   []store.WebhookTestRequest
+	queueErr error
 }
 
 func (c *webhookCalls) find(userID, id uuid.UUID) (int, error) {

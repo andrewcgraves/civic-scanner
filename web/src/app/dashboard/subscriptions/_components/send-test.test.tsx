@@ -1,35 +1,71 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { TestResult, TestState } from "../deliveries";
+import {
+  TEST_POLLS,
+  TEST_POLL_INTERVAL_MS,
+  type DeliveryAttempt,
+  type TestState,
+} from "../deliveries";
 
 const mocks = vi.hoisted(() => {
   const idle = (): TestState => ({ kind: "idle" });
-  return { next: idle(), calls: [] as Record<string, unknown>[] };
+  return {
+    next: idle(),
+    calls: [] as Record<string, unknown>[],
+    reads: [] as [string, string][],
+    logged: [] as TestState[],
+    router: { refresh: vi.fn() },
+  };
 });
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => mocks.router,
+}));
 
 vi.mock("../actions", () => ({
   sendTest: (_previous: TestState, formData: FormData) => {
     mocks.calls.push(Object.fromEntries(formData));
     return Promise.resolve(mocks.next);
   },
+  readTest: (id: string, testId: string) => {
+    mocks.reads.push([id, testId]);
+    return Promise.resolve(mocks.logged.shift() ?? { kind: "queued", testId });
+  },
 }));
 
 const { SendTest } = await import("./send-test");
 
 const ID = "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10";
+const TEST_ID = "5b1c7d2e-0000-4000-8000-000000000001";
 
-function result(overrides: Partial<TestResult> = {}): TestResult {
+function attempt(overrides: Partial<DeliveryAttempt> = {}): DeliveryAttempt {
   return {
-    id: "5b1c7d2e-0000-4000-8000-000000000001",
-    type: "agenda_published",
-    sentAt: "2026-11-20T18:14:00Z",
+    attempt: 1,
+    startedAt: "2026-11-20T18:14:00Z",
     succeeded: true,
     statusCode: 200,
     durationMs: 182,
     error: null,
     ...overrides,
   };
+}
+
+async function poll() {
+  await act(async () => {
+    vi.advanceTimersByTime(TEST_POLL_INTERVAL_MS);
+    await Promise.resolve();
+  });
+}
+
+async function sendAndLog(logged: TestState) {
+  vi.useFakeTimers();
+  mocks.next = { kind: "queued", testId: TEST_ID };
+  mocks.logged = [{ kind: "queued", testId: TEST_ID }, logged];
+  render(<SendTest id={ID} />);
+  await send();
+  await poll();
+  await poll();
 }
 
 async function send() {
@@ -43,6 +79,9 @@ describe("SendTest", () => {
   beforeEach(() => {
     mocks.next = { kind: "idle" };
     mocks.calls = [];
+    mocks.reads = [];
+    mocks.logged = [];
+    mocks.router.refresh.mockClear();
   });
 
   afterEach(() => {
@@ -64,27 +103,62 @@ describe("SendTest", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it("shows a delivered test", async () => {
-    mocks.next = { kind: "sent", result: result() };
+  it("shows a queued test until the log has its result", async () => {
+    vi.useFakeTimers();
+    mocks.next = { kind: "queued", testId: TEST_ID };
+    mocks.logged = [
+      { kind: "queued", testId: TEST_ID },
+      { kind: "sent", attempt: attempt() },
+    ];
     render(<SendTest id={ID} />);
 
     await send();
 
+    expect(screen.getByRole("status")).toHaveTextContent("Test queued");
+    expect(mocks.reads).toEqual([]);
+
+    await poll();
+    expect(mocks.reads).toEqual([[ID, TEST_ID]]);
+    expect(screen.getByRole("status")).toHaveTextContent("Test queued");
+    expect(mocks.router.refresh).not.toHaveBeenCalled();
+
+    await poll();
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Test delivered");
     expect(status).toHaveTextContent(
       /Your endpoint answered 200 in 182 ms\. Sent Fri, Nov 20, 2026, 10:14.AM PST\./,
     );
+    expect(mocks.router.refresh).toHaveBeenCalledOnce();
+
+    await poll();
+    expect(mocks.reads).toHaveLength(2);
   });
 
-  it("shows a test the endpoint refused", async () => {
-    mocks.next = {
-      kind: "sent",
-      result: result({ succeeded: false, statusCode: 500, durationMs: 1204 }),
-    };
+  it("stops waiting for a test that is not logged in time", async () => {
+    vi.useFakeTimers();
+    mocks.next = { kind: "queued", testId: TEST_ID };
     render(<SendTest id={ID} />);
 
     await send();
+    for (let i = 0; i < TEST_POLLS; i++) {
+      await poll();
+    }
+
+    expect(mocks.reads).toHaveLength(TEST_POLLS);
+    expect(screen.getByRole("status")).toHaveTextContent("Test still queued");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Its result will appear under Recent deliveries once it is sent.",
+    );
+    await poll();
+    expect(mocks.reads).toHaveLength(TEST_POLLS);
+    expect(mocks.router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("shows a test the endpoint refused", async () => {
+    await sendAndLog({
+      kind: "sent",
+      attempt: attempt({ succeeded: false, statusCode: 500, durationMs: 1204 }),
+    });
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Test not delivered");
@@ -94,23 +168,30 @@ describe("SendTest", () => {
   });
 
   it.each<[string | null, string]>([
-    ["connection refused", "No answer: connection refused."],
+    [
+      "the test could not be signed; try again later",
+      "No answer: the test could not be signed; try again later.",
+    ],
     [null, "There was no answer."],
   ])("shows a test without an answer (%j)", async (error, text) => {
-    mocks.next = {
+    await sendAndLog({
       kind: "sent",
-      result: result({
+      attempt: attempt({
         succeeded: false,
         statusCode: null,
         durationMs: 0,
         error,
       }),
-    };
-    render(<SendTest id={ID} />);
-
-    await send();
+    });
 
     expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+
+  it("explains a subscription that went away while the test waited", async () => {
+    await sendAndLog({ kind: "gone" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/no longer exists/);
+    expect(mocks.router.refresh).not.toHaveBeenCalled();
   });
 
   it("waits out the test limit before allowing another", async () => {

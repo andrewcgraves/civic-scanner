@@ -38,6 +38,7 @@ vi.mock("@/lib/auth/api", () => ({
         });
       };
     const client = {
+      GET: record("GET"),
       POST: record("POST"),
       PATCH: record("PATCH"),
       DELETE: record("DELETE"),
@@ -52,6 +53,7 @@ const {
   deleteSubscription,
   pauseSubscription,
   previewTemplate,
+  readTest,
   resumeSubscription,
   rotateSecret,
   sendTest,
@@ -629,19 +631,14 @@ describe("sendTest", () => {
   const RESULT = {
     id: "5b1c7d2e-0000-4000-8000-000000000001",
     type: "agenda_changed",
-    sentAt: "2026-11-20T18:14:00Z",
-    succeeded: true,
-    statusCode: 200,
-    durationMs: 182,
-    error: null,
   };
 
-  it("sends the chosen event type and hands back the result", async () => {
+  it("queues the chosen event type and hands back the test's id", async () => {
     mocks.result = { status: "ok", data: RESULT };
 
     expect(
       await sendTest(IDLE_TEST, form({ id: ID, type: "agenda_changed" })),
-    ).toEqual({ kind: "sent", result: RESULT });
+    ).toEqual({ kind: "queued", testId: RESULT.id });
     expect(mocks.calls).toEqual([
       {
         method: "POST",
@@ -705,6 +702,89 @@ describe("sendTest", () => {
     mocks.result = { status: "signed-out" };
 
     await expect(sendTest(IDLE_TEST, form({ id: ID }))).rejects.toThrow(
+      "NEXT_REDIRECT /auth/sign-in",
+    );
+  });
+});
+
+describe("readTest", () => {
+  const TEST_ID = "5b1c7d2e-0000-4000-8000-000000000001";
+  const ATTEMPT = {
+    attempt: 1,
+    startedAt: "2026-11-20T18:14:00Z",
+    durationMs: 182,
+    statusCode: 500,
+    error: null,
+    succeeded: false,
+  };
+  const LOGGED = {
+    eventId: TEST_ID,
+    type: "agenda_published",
+    meeting: {
+      id: "22222222-0000-4000-8000-000000000001",
+      title: "Sample meeting for a test webhook",
+      startsAt: "2026-11-27T18:00:00Z",
+    },
+    test: true,
+    succeeded: false,
+    firstAttemptAt: ATTEMPT.startedAt,
+    lastAttemptAt: ATTEMPT.startedAt,
+    attempts: [ATTEMPT],
+  };
+
+  it("reads the newest page of the log for the test's result", async () => {
+    mocks.result = {
+      status: "ok",
+      data: { deliveries: [LOGGED], nextCursor: null },
+    };
+
+    expect(await readTest(ID, TEST_ID)).toEqual({
+      kind: "sent",
+      attempt: ATTEMPT,
+    });
+    expect(mocks.calls).toEqual([
+      {
+        method: "GET",
+        path: "/webhook-subscriptions/{id}/deliveries",
+        init: { params: { path: { id: ID }, query: { limit: 20 } } },
+      },
+    ]);
+  });
+
+  it("keeps waiting while the test is not logged or the API is down", async () => {
+    mocks.result = { status: "ok", data: { deliveries: [], nextCursor: null } };
+    expect(await readTest(ID, TEST_ID)).toEqual({
+      kind: "queued",
+      testId: TEST_ID,
+    });
+    mocks.result = { status: "unavailable" };
+    expect(await readTest(ID, TEST_ID)).toEqual({
+      kind: "queued",
+      testId: TEST_ID,
+    });
+  });
+
+  it.each<[UserApiResult<unknown>, string]>([
+    [{ status: "not-found" }, "gone"],
+    [{ status: "payment-required" }, "upgrade"],
+  ])("maps %j to %s", async (result, kind) => {
+    mocks.result = result;
+
+    expect(await readTest(ID, TEST_ID)).toEqual({ kind });
+  });
+
+  it("is gone for bad ids or when subscriptions are off", async () => {
+    expect(await readTest("x", TEST_ID)).toEqual({ kind: "gone" });
+    expect(await readTest(ID, "x")).toEqual({ kind: "gone" });
+    mocks.enabled = false;
+    expect(await readTest(ID, TEST_ID)).toEqual({ kind: "gone" });
+    expect(mocks.calls).toEqual([]);
+  });
+
+  it("sends a signed-out user to sign in", async () => {
+    mocks.result = { status: "signed-out" };
+
+    await expect(readTest(ID, TEST_ID)).rejects.toThrow(
       "NEXT_REDIRECT /auth/sign-in",
     );
   });

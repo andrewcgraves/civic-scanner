@@ -258,6 +258,10 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		delivery: delivery,
 		clock:    cfg.Clock,
 	})
+	river.AddWorker(workers, &DeliverWebhookTestWorker{
+		logger:   logger,
+		delivery: delivery,
+	})
 	river.AddWorker(workers, &ScreenAgencyWorker{
 		logger:   logger,
 		store:    st,

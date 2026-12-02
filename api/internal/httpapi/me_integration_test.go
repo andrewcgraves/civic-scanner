@@ -55,10 +55,11 @@ func signedToken(t *testing.T, key *rsa.PrivateKey, kid string, claims map[strin
 }
 
 type meServer struct {
-	url   string
-	key   *rsa.PrivateKey
-	hits  *atomic.Int32
-	users string
+	url      string
+	key      *rsa.PrivateKey
+	hits     *atomic.Int32
+	users    string
+	verifier *auth.Verifier
 }
 
 func newMeServer(t *testing.T, flagOn bool) meServer {
@@ -101,7 +102,7 @@ func newAuthServer(t *testing.T, flags func(context.Context, string) bool, opts 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.WithoutCancel(t.Context()), `DELETE FROM users WHERE workos_user_id = $1`, workosID)
 	})
-	return meServer{url: srv.URL, key: key, hits: &hits, users: workosID}
+	return meServer{url: srv.URL, key: key, hits: &hits, users: workosID, verifier: verifier}
 }
 
 func (s meServer) claims(sub string, exp time.Duration) map[string]any {
