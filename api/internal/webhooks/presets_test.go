@@ -236,3 +236,19 @@ func TestMeetingPage(t *testing.T) {
 		}
 	}
 }
+
+func TestAgencyPage(t *testing.T) {
+	for name, tc := range map[string]struct {
+		base, slug, want string
+	}{
+		"web page":           {"https://civic.example/", "la-metro", "https://civic.example/agencies/la-metro"},
+		"web page with path": {"https://civic.example/app", "la-metro", "https://civic.example/app/agencies/la-metro"},
+		"no web URL":         {"", "la-metro", ""},
+		"no slug":            {"https://civic.example", "", ""},
+		"unsafe web URL":     {"javascript:alert(1)", "la-metro", ""},
+	} {
+		if got := webhooks.AgencyPage(tc.base, tc.slug); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}

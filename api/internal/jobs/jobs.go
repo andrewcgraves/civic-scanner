@@ -19,6 +19,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
+	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
 const (
@@ -220,10 +221,20 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		clock:   cfg.Clock,
 		enabled: cfg.Enabled,
 	})
+	delivery := &webhooks.Delivery{
+		Store:     st,
+		Sealer:    cfg.Webhooks.Sealer,
+		Sender:    cfg.Webhooks.Sender,
+		Addresses: cfg.Webhooks.Addresses,
+		WebURL:    cfg.Webhooks.PublicWebURL,
+		Enabled:   cfg.Enabled,
+		Now:       cfg.Clock.Now,
+		Logger:    logger,
+	}
 	river.AddWorker(workers, &EnqueueWebhookFanOutsWorker{
 		logger:   logger,
 		store:    st,
-		webhooks: cfg.Webhooks,
+		delivery: delivery,
 		queue:    cfg.Queue,
 	})
 	river.AddWorker(workers, &FanOutWebhooksWorker{
@@ -244,11 +255,8 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		deliverQueue: cfg.WebhookQueue,
 	})
 	river.AddWorker(workers, &DeliverWebhookWorker{
-		logger:   logger,
-		store:    st,
-		webhooks: cfg.Webhooks,
+		delivery: delivery,
 		clock:    cfg.Clock,
-		enabled:  cfg.Enabled,
 	})
 	river.AddWorker(workers, &ScreenAgencyWorker{
 		logger:   logger,

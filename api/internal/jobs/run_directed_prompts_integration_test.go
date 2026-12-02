@@ -149,7 +149,7 @@ func TestDirectedPromptSubscriptionsGetATailoredMessageOrNothing(t *testing.T) {
 		Enabled: func(ctx context.Context, flag string) bool {
 			return flag != entitlement.FlagDirectedPrompts || openfeature.TransactionContext(ctx).TargetingKey() != flagOff.user.WorkOSUserID
 		},
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", fares.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", fares.receiver.SenderOptions()...), Addresses: fares.receiver.AddressCheck()},
 	}, slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	event := agendaEvent(t, pool, meeting.ID, injectedAgendaText)
@@ -263,7 +263,7 @@ func TestADirectedPromptThatKeepsFailingFallsBackToTheStandardDelivery(t *testin
 	}}
 	h := start(t, pool, jobs.Config{
 		LLM:      fake,
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 
 	event := agendaEvent(t, pool, meeting.ID, "REGULAR BOARD MEETING\n1. Student fares")

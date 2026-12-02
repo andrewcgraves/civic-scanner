@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -19,22 +18,7 @@ import (
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
-	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks/webhookstest"
 )
-
-func (f fakeStore) WebhookSubscriptionSecret(_ context.Context, id uuid.UUID) ([]byte, error) {
-	if f.webhooks == nil {
-		return nil, errors.New("unexpected WebhookSubscriptionSecret")
-	}
-	if f.webhooks.secretErr != nil {
-		return nil, f.webhooks.secretErr
-	}
-	sealed, ok := f.webhooks.secrets[id]
-	if !ok {
-		return nil, store.ErrNotFound
-	}
-	return sealed, nil
-}
 
 func (f fakeStore) ListWebhookDeliveries(_ context.Context, userID, subscriptionID uuid.UUID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error) {
 	if f.webhooks == nil {
@@ -50,23 +34,37 @@ func (f fakeStore) ListWebhookDeliveries(_ context.Context, userID, subscription
 	return f.webhooks.deliveries, nil
 }
 
-type fakeWebhookSender struct {
-	mu       sync.Mutex
-	requests []webhooks.Request
-	result   webhooks.Result
+type testSendCall struct {
+	sub       store.WebhookSubscription
+	eventType store.EventType
 }
 
-func (s *fakeWebhookSender) Send(_ context.Context, req webhooks.Request) webhooks.Result {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.requests = append(s.requests, req)
-	return s.result
+type fakeWebhookTester struct {
+	mu          sync.Mutex
+	unavailable bool
+	at          time.Time
+	result      webhooks.Result
+	err         error
+	calls       []testSendCall
 }
 
-func (s *fakeWebhookSender) sent() []webhooks.Request {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]webhooks.Request(nil), s.requests...)
+func (f *fakeWebhookTester) Configured() bool { return !f.unavailable }
+
+func (f *fakeWebhookTester) Test(_ context.Context, sub store.WebhookSubscription, eventType store.EventType) (webhooks.TestSend, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, testSendCall{sub: sub, eventType: eventType})
+	if f.err != nil {
+		return webhooks.TestSend{}, f.err
+	}
+	event, err := webhooks.SampleEvent(eventType, sub.AgencySlug, sub.AgencyName, f.at)
+	return webhooks.TestSend{Event: event, SentAt: f.at, Result: f.result}, err
+}
+
+func (f *fakeWebhookTester) sent() []testSendCall {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]testSendCall(nil), f.calls...)
 }
 
 var bothWebhookFlags = webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions)
@@ -86,20 +84,6 @@ func (c *testClock) advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.now = c.now.Add(d)
-}
-
-func sealFor(t *testing.T, env webhookEnv, sub store.WebhookSubscription) string {
-	t.Helper()
-	secret := webhooks.NewSecret()
-	sealed, err := env.sealer.Seal(sub.ID, secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if env.calls.secrets == nil {
-		env.calls.secrets = map[uuid.UUID][]byte{}
-	}
-	env.calls.secrets[sub.ID] = sealed
-	return secret.Reveal()
 }
 
 func decodeTestResult(t *testing.T, rec *httptest.ResponseRecorder) (v1.WebhookTestResult, map[string]any) {
@@ -244,22 +228,27 @@ func TestListWebhookDeliveriesRefusals(t *testing.T) {
 	}
 }
 
-func TestSendWebhookTestSignsAMarkedSampleAsARealDelivery(t *testing.T) {
-	clock := &testClock{now: time.Date(2026, 11, 20, 12, 0, 0, 700_000_000, time.UTC)}
-	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, WithClock(clock.Now))
+func newTestSendEnv(t *testing.T, opts ...HandlerOption) (webhookEnv, store.WebhookSubscription, *fakeWebhookTester, *testClock) {
+	t.Helper()
+	clock := &testClock{now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)}
+	tester := &fakeWebhookTester{at: time.Date(2026, 11, 20, 12, 0, 0, 700_000_000, time.UTC), result: webhooks.Result{StatusCode: http.StatusNoContent, Duration: 42 * time.Millisecond}}
+	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, append([]HandlerOption{WithClock(clock.Now), WithWebhookTester(tester)}, opts...)...)
 	sub := env.add(t, env.user.ID)
-	secret := sealFor(t, env, sub)
-	receiver := webhookstest.NewReceiver(t, secret, func(int) int { return http.StatusAccepted })
-	env.calls.subs[0].URL = receiver.URL()
-	env.h.webhookSender = webhooks.NewSender("civic-scanner-test", receiver.SenderOptions()...)
-	env.h.webhookAddresses = webhooks.AddressCheck{Allow: netip.Addr.IsLoopback}
+	return env, sub, tester, clock
+}
 
-	rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions/"+sub.ID.String()+"/test", "Bearer good", "")
+func testPath(id uuid.UUID) string { return "/v1/webhook-subscriptions/" + id.String() + "/test" }
+
+func TestSendWebhookTestAnswersWithTheResult(t *testing.T) {
+	env, sub, tester, _ := newTestSendEnv(t)
+	tester.result = webhooks.Result{StatusCode: http.StatusAccepted, Duration: 42 * time.Millisecond}
+	rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", "")
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, Cache-Control %q, body %s", rec.Code, rec.Header().Get("Cache-Control"), rec.Body)
 	}
 	result, raw := decodeTestResult(t, rec)
-	if !result.Succeeded || result.StatusCode == nil || *result.StatusCode != http.StatusAccepted || result.Error != nil || result.Type != v1.WebhookAgendaPublished {
+	if !result.Succeeded || result.StatusCode == nil || *result.StatusCode != http.StatusAccepted || result.Error != nil ||
+		result.Type != v1.WebhookAgendaPublished || result.DurationMs != 42 {
 		t.Errorf("result = %+v", result)
 	}
 	if !result.SentAt.Equal(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)) {
@@ -268,45 +257,17 @@ func TestSendWebhookTestSignsAMarkedSampleAsARealDelivery(t *testing.T) {
 	if v, ok := raw["error"]; !ok || v != nil {
 		t.Errorf("error is not an explicit null: %v", raw)
 	}
-
-	deliveries := receiver.Deliveries()
-	if len(deliveries) != 1 {
-		t.Fatalf("receiver got %d requests", len(deliveries))
+	calls := tester.sent()
+	if len(calls) != 1 || calls[0].sub.ID != sub.ID || calls[0].sub.URL != sub.URL {
+		t.Fatalf("calls = %+v", calls)
 	}
-	got := deliveries[0]
-	if got.VerifyErr != nil || !got.Timestamp.Equal(result.SentAt) || got.Header.Get("webhook-id") != result.Id.String() {
-		t.Errorf("delivery = %+v, verify %v", got.Header, got.VerifyErr)
-	}
-	if got.Header.Get("Content-Type") != "application/json" || got.Header.Get("User-Agent") != "civic-scanner-test" {
-		t.Errorf("headers = %v", got.Header)
-	}
-	var body v1.WebhookEventV1
-	if err := json.Unmarshal(got.Body, &body); err != nil {
-		t.Fatal(err)
-	}
-	if body.Test == nil || !*body.Test || body.Id != result.Id || body.Type != v1.WebhookAgendaPublished || body.Agency.Slug != "la-metro" ||
-		body.Agency.Name != "LA Metro" || body.Agenda == nil || body.Meeting.Title != webhooks.SampleMeetingTitle {
-		t.Errorf("body = %s", got.Body)
-	}
-	if strings.Contains(env.logs.String(), receiver.URL()) || strings.Contains(env.logs.String(), secret) {
-		t.Errorf("the URL or the secret was logged: %s", env.logs)
+	if strings.Contains(env.logs.String(), sub.URL) {
+		t.Errorf("the URL was logged: %s", env.logs)
 	}
 	if !strings.Contains(env.logs.String(), `"msg":"webhook test sent"`) {
 		t.Errorf("no log line: %s", env.logs)
 	}
 }
-
-func newTestSendEnv(t *testing.T, opts ...HandlerOption) (webhookEnv, store.WebhookSubscription, *fakeWebhookSender, *testClock) {
-	t.Helper()
-	clock := &testClock{now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)}
-	sender := &fakeWebhookSender{result: webhooks.Result{StatusCode: http.StatusNoContent, Duration: 42 * time.Millisecond}}
-	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, append([]HandlerOption{WithClock(clock.Now), WithWebhookSender(sender)}, opts...)...)
-	sub := env.add(t, env.user.ID)
-	sealFor(t, env, sub)
-	return env, sub, sender, clock
-}
-
-func testPath(id uuid.UUID) string { return "/v1/webhook-subscriptions/" + id.String() + "/test" }
 
 func TestSendWebhookTestOfEachType(t *testing.T) {
 	for _, tc := range []struct {
@@ -320,46 +281,24 @@ func TestSendWebhookTestOfEachType(t *testing.T) {
 		{`{"type":"agenda_changed"}`, v1.WebhookAgendaChanged},
 		{`{"type":"transcript_ready","other":1}`, v1.WebhookTranscriptReady},
 	} {
-		env, sub, sender, _ := newTestSendEnv(t)
+		env, sub, tester, _ := newTestSendEnv(t)
 		rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", tc.body)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%q: status %d, body %s", tc.body, rec.Code, rec.Body)
 		}
 		result, _ := decodeTestResult(t, rec)
-		sent := sender.sent()
-		if result.Type != tc.want || len(sent) != 1 || !result.Succeeded || result.DurationMs != 42 {
-			t.Fatalf("%q: result %+v, %d sent", tc.body, result, len(sent))
+		calls := tester.sent()
+		if result.Type != tc.want || len(calls) != 1 || calls[0].eventType != store.EventType(tc.want) {
+			t.Errorf("%q: result %+v, calls %+v", tc.body, result, calls)
 		}
-		var body v1.WebhookEventV1
-		if err := json.Unmarshal(sent[0].Body, &body); err != nil {
-			t.Fatal(err)
-		}
-		if body.Type != tc.want || body.Test == nil || !*body.Test || sent[0].ID != result.Id.String() || sent[0].URL != sub.URL {
-			t.Errorf("%q: sent %+v, body %s", tc.body, sent[0], sent[0].Body)
-		}
-		if sent[0].Secret.Reveal() == "" || !sent[0].At.Equal(result.SentAt) {
-			t.Errorf("%q: secret or time missing: %+v", tc.body, sent[0])
-		}
-	}
-}
-
-func TestSendWebhookTestGivesEachTestItsOwnID(t *testing.T) {
-	env, sub, sender, _ := newTestSendEnv(t)
-	for range 2 {
-		if rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", ""); rec.Code != http.StatusOK {
-			t.Fatalf("status %d, body %s", rec.Code, rec.Body)
-		}
-	}
-	if sent := sender.sent(); len(sent) != 2 || sent[0].ID == sent[1].ID {
-		t.Errorf("sent = %+v", sent)
 	}
 }
 
 func TestSendWebhookTestToAPausedSubscription(t *testing.T) {
-	env, sub, sender, _ := newTestSendEnv(t)
+	env, sub, tester, _ := newTestSendEnv(t)
 	env.calls.subs[0].Status = store.WebhookPaused
-	if rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", ""); rec.Code != http.StatusOK || len(sender.sent()) != 1 {
-		t.Errorf("status %d, body %s, %d sent", rec.Code, rec.Body, len(sender.sent()))
+	if rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", ""); rec.Code != http.StatusOK || len(tester.sent()) != 1 {
+		t.Errorf("status %d, body %s, %d sent", rec.Code, rec.Body, len(tester.sent()))
 	}
 	if env.calls.subs[0].Status != store.WebhookPaused || len(env.calls.updates) != 0 {
 		t.Errorf("the subscription changed: %+v", env.calls)
@@ -369,37 +308,26 @@ func TestSendWebhookTestToAPausedSubscription(t *testing.T) {
 func TestSendWebhookTestReportsFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		url       string
 		result    webhooks.Result
-		sealed    []byte
-		sends     int
 		status    *int
 		errorText string
 		duration  int
 	}{
-		{"receiver error", "", webhooks.Result{StatusCode: 500, Duration: 30 * time.Millisecond}, nil, 1, ptr(500), "", 30},
-		{"redirect", "", webhooks.Result{StatusCode: 302, Duration: time.Millisecond}, nil, 1, ptr(302), "", 1},
-		{"timeout", "", webhooks.Result{Err: errors.New("the endpoint did not answer in time: context deadline exceeded"), Duration: 15 * time.Second}, nil, 1, nil, "the endpoint did not answer in time: context deadline exceeded", 15000},
-		{"private address", "https://internal.example.com/hook", webhooks.Result{}, nil, 0, nil, "the URL's host resolves to an address that is not on the public internet", 0},
-		{"private literal", "https://10.1.2.3/hook", webhooks.Result{}, nil, 0, nil, "the URL's host must be a public internet address, not a private, loopback, link-local or reserved one", 0},
-		{"unresolvable", "https://missing.example.com/hook", webhooks.Result{}, nil, 0, nil, "the URL's host name could not be resolved to an address; check it and try again", 0},
-		{"unreadable secret", "", webhooks.Result{}, []byte("not sealed"), 0, nil, "the signing secret cannot be read; rotate the secret", 0},
+		{"receiver error", webhooks.Result{StatusCode: 500, Duration: 30 * time.Millisecond}, ptr(500), "", 30},
+		{"redirect", webhooks.Result{StatusCode: 302, Duration: time.Millisecond}, ptr(302), "", 1},
+		{"timeout", webhooks.Result{Err: errors.New("the endpoint did not answer in time: context deadline exceeded"), Duration: 15 * time.Second}, nil, "the endpoint did not answer in time: context deadline exceeded", 15000},
+		{"refused", webhooks.Result{Err: errors.New("the URL's host resolves to an address that is not on the public internet")}, nil, "the URL's host resolves to an address that is not on the public internet", 0},
+		{"negative duration", webhooks.Result{Err: errors.New("boom"), Duration: -time.Second}, nil, "boom", 0},
 	} {
-		env, sub, sender, _ := newTestSendEnv(t)
-		sender.result = tc.result
-		if tc.url != "" {
-			env.calls.subs[0].URL = tc.url
-		}
-		if tc.sealed != nil {
-			env.calls.secrets[sub.ID] = tc.sealed
-		}
+		env, sub, tester, _ := newTestSendEnv(t)
+		tester.result = tc.result
 		rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", "")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: status %d, body %s", tc.name, rec.Code, rec.Body)
 		}
 		result, raw := decodeTestResult(t, rec)
-		if result.Succeeded || len(sender.sent()) != tc.sends || result.DurationMs != tc.duration {
-			t.Errorf("%s: result %+v, %d sent", tc.name, result, len(sender.sent()))
+		if result.Succeeded || result.DurationMs != tc.duration {
+			t.Errorf("%s: result %+v", tc.name, result)
 		}
 		if (result.StatusCode == nil) != (tc.status == nil) || (tc.status != nil && *result.StatusCode != *tc.status) {
 			t.Errorf("%s: statusCode = %v", tc.name, raw["statusCode"])
@@ -407,16 +335,13 @@ func TestSendWebhookTestReportsFailures(t *testing.T) {
 		if (tc.errorText == "") != (result.Error == nil) || (result.Error != nil && *result.Error != tc.errorText) {
 			t.Errorf("%s: error = %v", tc.name, raw["error"])
 		}
-		if tc.url != "" && strings.Contains(env.logs.String(), tc.url) {
-			t.Errorf("%s: the URL was logged", tc.name)
-		}
 	}
 }
 
 func TestSendWebhookTestRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		setup  func(env webhookEnv, sub *store.WebhookSubscription)
+		setup  func(env webhookEnv, sub *store.WebhookSubscription, tester *fakeWebhookTester)
 		opts   []HandlerOption
 		body   string
 		status int
@@ -425,24 +350,31 @@ func TestSendWebhookTestRefusals(t *testing.T) {
 		{"unknown type", nil, nil, `{"type":"meeting_cancelled"}`, http.StatusBadRequest, "invalid_event_type"},
 		{"empty type", nil, nil, `{"type":""}`, http.StatusBadRequest, "invalid_event_type"},
 		{"not an object", nil, nil, `[1]`, http.StatusBadRequest, "invalid_body"},
-		{"no sealer", nil, []HandlerOption{WithWebhookSealer(nil)}, "", http.StatusServiceUnavailable, "webhooks_not_configured"},
-		{"no sender", nil, []HandlerOption{WithWebhookSender(nil)}, "", http.StatusServiceUnavailable, "webhooks_not_configured"},
-		{"another user's", func(env webhookEnv, _ *store.WebhookSubscription) { env.calls.subs[0].UserID = uuid.New() }, nil, "", http.StatusNotFound, "not_found"},
-		{"unknown id", func(_ webhookEnv, sub *store.WebhookSubscription) { sub.ID = uuid.New() }, nil, "", http.StatusNotFound, "not_found"},
-		{"lookup error", func(env webhookEnv, _ *store.WebhookSubscription) { env.calls.err = errors.New("boom") }, nil, "", http.StatusInternalServerError, "internal_error"},
-		{"secret gone", func(env webhookEnv, sub *store.WebhookSubscription) { delete(env.calls.secrets, sub.ID) }, nil, "", http.StatusNotFound, "not_found"},
-		{"secret error", func(env webhookEnv, _ *store.WebhookSubscription) { env.calls.secretErr = errors.New("boom") }, nil, "", http.StatusInternalServerError, "internal_error"},
-		{"unknown payload version", func(env webhookEnv, _ *store.WebhookSubscription) { env.calls.subs[0].PayloadVersion = "v9" }, nil, "", http.StatusInternalServerError, "internal_error"},
+		{"no tester", nil, []HandlerOption{WithWebhookTester(nil)}, "", http.StatusServiceUnavailable, "webhooks_not_configured"},
+		{"not configured", func(_ webhookEnv, _ *store.WebhookSubscription, tester *fakeWebhookTester) { tester.unavailable = true }, nil, "", http.StatusServiceUnavailable, "webhooks_not_configured"},
+		{"another user's", func(env webhookEnv, _ *store.WebhookSubscription, _ *fakeWebhookTester) {
+			env.calls.subs[0].UserID = uuid.New()
+		}, nil, "", http.StatusNotFound, "not_found"},
+		{"unknown id", func(_ webhookEnv, sub *store.WebhookSubscription, _ *fakeWebhookTester) { sub.ID = uuid.New() }, nil, "", http.StatusNotFound, "not_found"},
+		{"lookup error", func(env webhookEnv, _ *store.WebhookSubscription, _ *fakeWebhookTester) {
+			env.calls.err = errors.New("boom")
+		}, nil, "", http.StatusInternalServerError, "internal_error"},
+		{"secret gone", func(_ webhookEnv, _ *store.WebhookSubscription, tester *fakeWebhookTester) {
+			tester.err = store.ErrNotFound
+		}, nil, "", http.StatusNotFound, "not_found"},
+		{"test error", func(_ webhookEnv, _ *store.WebhookSubscription, tester *fakeWebhookTester) {
+			tester.err = webhooks.ErrUnsupportedVersion
+		}, nil, "", http.StatusInternalServerError, "internal_error"},
 	} {
-		env, sub, sender, _ := newTestSendEnv(t, tc.opts...)
+		env, sub, tester, _ := newTestSendEnv(t, tc.opts...)
 		if tc.setup != nil {
-			tc.setup(env, &sub)
+			tc.setup(env, &sub, tester)
 		}
 		rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", tc.body)
 		if rec.Code != tc.status || decodeError(t, rec).Code != tc.code || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s: status %d, body %s, Cache-Control %q; want %d %s", tc.name, rec.Code, rec.Body, rec.Header().Get("Cache-Control"), tc.status, tc.code)
 		}
-		if len(sender.sent()) != 0 {
+		if tester.err == nil && len(tester.sent()) != 0 {
 			t.Errorf("%s: a test was sent", tc.name)
 		}
 	}
@@ -451,7 +383,6 @@ func TestSendWebhookTestRefusals(t *testing.T) {
 func TestSendWebhookTestIsRateLimitedPerUser(t *testing.T) {
 	env, sub, sender, clock := newTestSendEnv(t)
 	second := env.add(t, env.user.ID)
-	sealFor(t, env, second)
 	for i := range maxWebhookTestsPerUser {
 		target := sub
 		if i%2 == 1 {
@@ -517,23 +448,5 @@ func TestWebhookTestLimiter(t *testing.T) {
 	sweep.allow(alice, now.Add(2*webhookTestWindow))
 	if len(sweep.sent) != 1 {
 		t.Errorf("%d users kept after a sweep", len(sweep.sent))
-	}
-}
-
-func TestSendWebhookTestUsesTheSubscriptionsFormat(t *testing.T) {
-	env, sub, sender, _ := newTestSendEnv(t)
-	env.calls.subs[0].Format = store.WebhookFormatSlack
-	rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", `{"type":"transcript_ready"}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
-	}
-	result, _ := decodeTestResult(t, rec)
-	sent := sender.sent()
-	if len(sent) != 1 || sent[0].ID != result.Id.String() {
-		t.Fatalf("sent = %+v", sent)
-	}
-	var msg webhooks.SlackMessage
-	if err := json.Unmarshal(sent[0].Body, &msg); err != nil || !strings.HasPrefix(msg.Text, "Test: Transcript ready: ") {
-		t.Errorf("body = %s, %v", sent[0].Body, err)
 	}
 }

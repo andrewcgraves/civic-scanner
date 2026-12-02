@@ -219,23 +219,3 @@ func TestPreviewWebhookTemplateRefuses(t *testing.T) {
 		}
 	}
 }
-
-func TestSendWebhookTestRendersACustomTemplate(t *testing.T) {
-	env, sub, sender, _ := newTestSendEnv(t)
-	template := `{"content":"{{event.label}}: {{meeting.title}}","id":"{{event.id}}","test":"{{event.test}}"}`
-	env.calls.subs[0].Format = store.WebhookFormatCustom
-	env.calls.subs[0].Template = &template
-	rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", `{"type":"agenda_changed"}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
-	}
-	result, _ := decodeTestResult(t, rec)
-	sent := sender.sent()
-	if len(sent) != 1 || sent[0].ID != result.Id.String() {
-		t.Fatalf("sent = %+v", sent)
-	}
-	want := `{"content":"Test: Agenda changed: ` + webhooks.SampleMeetingTitle + `","id":"` + result.Id.String() + `","test":"true"}`
-	if string(sent[0].Body) != want {
-		t.Errorf("body\n got %s\nwant %s", sent[0].Body, want)
-	}
-}

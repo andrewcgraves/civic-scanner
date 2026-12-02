@@ -19,7 +19,6 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
-	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
 const ownerFocus = "Student fares on the A Line"
@@ -57,10 +56,22 @@ func (s *fakePromptStore) RecordDirectedRunTx(ctx context.Context, _ pgx.Tx, in 
 
 func directedFixture(t *testing.T) store.WebhookDelivery {
 	t.Helper()
-	d := deliveryFixture(t, testWebhookSealer(t))
+	payload, _ := json.Marshal(store.AgendaEventPayload{AgendaVersionID: uuid.New(), Version: 1})
 	focus := ownerFocus
-	d.Prompt = &focus
-	return d
+	return store.WebhookDelivery{
+		SubscriptionID: uuid.New(),
+		UserID:         uuid.New(),
+		WorkOSUserID:   "user_paid",
+		Plan:           store.PlanPaid,
+		URL:            "https://hooks.example/a",
+		PayloadVersion: "v1",
+		Status:         store.WebhookActive,
+		Prompt:         &focus,
+		Event:          store.MeetingEvent{ID: uuid.New(), Type: store.EventAgendaPublished, Payload: payload, OccurredAt: webhookNow},
+		AgencySlug:     "agency",
+		AgencyName:     "Agency",
+		Meeting:        store.Meeting{ID: uuid.New(), Title: "Board", StartsAt: webhookNow},
+	}
 }
 
 func promptWorker(st *fakePromptStore, client llm.Client, logs *bytes.Buffer) *RunDirectedPromptsWorker {
@@ -229,60 +240,5 @@ func TestRunDirectedPromptsWaitsForTheLLM(t *testing.T) {
 		if len(st.runs) != 0 {
 			t.Errorf("%s: runs = %+v", name, st.runs)
 		}
-	}
-}
-
-func TestDeliverWebhookCarriesTheDirectedMessage(t *testing.T) {
-	sealer := testWebhookSealer(t)
-	d := deliveryFixture(t, sealer)
-	outcome, message := store.DirectedRelevant, "Student fares on the A Line drop to $1 in July."
-	d.DirectedOutcome, d.DirectedMessage = &outcome, &message
-	st := &fakeDeliveryStore{delivery: d}
-	sender := &fakeSender{result: webhooks.Result{StatusCode: http.StatusOK}}
-
-	if err := deliverWorker(t, st, sender, sealer).Work(t.Context(), deliverJob()); err != nil {
-		t.Fatal(err)
-	}
-
-	var body struct {
-		Message *struct {
-			Text   string `json:"text"`
-			Source string `json:"source"`
-		} `json:"message"`
-	}
-	if len(sender.requests) != 1 {
-		t.Fatalf("requests = %d", len(sender.requests))
-	}
-	if err := json.Unmarshal(sender.requests[0].Body, &body); err != nil || body.Message == nil || body.Message.Text != message || body.Message.Source != "directed_prompt" {
-		t.Errorf("body = %s, %v", sender.requests[0].Body, err)
-	}
-}
-
-func TestDeliverWebhookSendsNothingWhenNothingWasRelevant(t *testing.T) {
-	sealer := testWebhookSealer(t)
-	d := deliveryFixture(t, sealer)
-	outcome := store.DirectedNotRelevant
-	d.DirectedOutcome = &outcome
-	st := &fakeDeliveryStore{delivery: d}
-	sender := &fakeSender{}
-
-	if err := deliverWorker(t, st, sender, sealer).Work(t.Context(), deliverJob()); err != nil || len(sender.requests) != 0 || len(st.attempts) != 0 {
-		t.Errorf("Work = %v, requests %d, attempts %d", err, len(sender.requests), len(st.attempts))
-	}
-}
-
-func TestDeliverWebhookAfterAFailedPromptIsStandard(t *testing.T) {
-	sealer := testWebhookSealer(t)
-	d := deliveryFixture(t, sealer)
-	outcome := store.DirectedFailed
-	d.DirectedOutcome = &outcome
-	st := &fakeDeliveryStore{delivery: d}
-	sender := &fakeSender{result: webhooks.Result{StatusCode: http.StatusOK}}
-
-	if err := deliverWorker(t, st, sender, sealer).Work(t.Context(), deliverJob()); err != nil || len(sender.requests) != 1 {
-		t.Fatalf("Work = %v, requests %d", err, len(sender.requests))
-	}
-	if bytes.Contains(sender.requests[0].Body, []byte(`"message"`)) {
-		t.Errorf("body = %s", sender.requests[0].Body)
 	}
 }

@@ -82,6 +82,15 @@ func MeetingPage(webURL string, m store.Meeting) string {
 	return ""
 }
 
+func AgencyPage(webURL, slug string) string {
+	if base := strings.TrimRight(webURL, "/"); base != "" && slug != "" {
+		if link := base + "/agencies/" + url.PathEscape(slug); usableLink(link) {
+			return link
+		}
+	}
+	return ""
+}
+
 func usableLink(raw string) bool {
 	if raw == "" || len(raw) > maxLinkBytes || strings.ContainsAny(raw, " \t\r\n<>|") {
 		return false

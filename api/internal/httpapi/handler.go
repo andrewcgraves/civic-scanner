@@ -36,7 +36,6 @@ type Store interface {
 	UpdateWebhookSubscription(ctx context.Context, userID, id uuid.UUID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error)
 	RotateWebhookSubscriptionSecret(ctx context.Context, userID, id uuid.UUID, ciphertext []byte) (store.WebhookSubscription, error)
 	DeleteWebhookSubscription(ctx context.Context, userID, id uuid.UUID) error
-	WebhookSubscriptionSecret(ctx context.Context, id uuid.UUID) ([]byte, error)
 	ListWebhookDeliveries(ctx context.Context, userID, subscriptionID uuid.UUID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error)
 }
 
@@ -52,7 +51,7 @@ type Handler struct {
 
 	webhookSealer    *webhooks.Sealer
 	webhookAddresses webhooks.AddressCheck
-	webhookSender    WebhookSender
+	webhookTester    WebhookTester
 	webhookTests     *webhookTestLimiter
 	now              func() time.Time
 

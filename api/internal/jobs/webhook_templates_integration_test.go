@@ -28,7 +28,7 @@ func TestCustomTemplateIsDeliveredSigned(t *testing.T) {
 	}
 
 	h := start(t, pool, jobs.Config{
-		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...)},
+		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	note := "Added: “Item \"14\"”\nRemoved: 🚆 </script>"
 	event := recordAgendaChange(t, pool, meeting.ID, note)

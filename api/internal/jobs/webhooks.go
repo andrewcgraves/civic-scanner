@@ -20,33 +20,21 @@ import (
 )
 
 const (
-	WebhookQueue              = "webhooks"
-	webhookQueueWorkers       = 10
-	webhookSweepInterval      = time.Minute
-	webhookSweepLimit         = 100
-	webhookSweepLookback      = 1000
-	webhookFanOutAttempts     = 5
-	webhookDeliverAttempts    = 8
-	webhookRetryBase          = time.Minute
-	webhookRetryGrowth        = 4
-	webhookRetryCap           = 9 * time.Hour
-	webhookRetryJitter        = 0.1
-	webhookPauseAfterFailures = 5
-	webhookDeliverTimeout     = webhooks.DefaultRequestTimeout + 15*time.Second
-	webhookUnconfiguredSnooze = 10 * time.Minute
+	WebhookQueue          = "webhooks"
+	webhookQueueWorkers   = 10
+	webhookSweepInterval  = time.Minute
+	webhookSweepLimit     = 100
+	webhookSweepLookback  = 1000
+	webhookFanOutAttempts = 5
+	webhookDeliverTimeout = webhooks.DefaultRequestTimeout + 15*time.Second
 )
 
 type Webhooks struct {
 	Sealer       *webhooks.Sealer
-	Sender       WebhookSender
+	Sender       webhooks.WebhookSender
+	Addresses    webhooks.AddressCheck
 	PublicWebURL string
 }
-
-type WebhookSender interface {
-	Send(ctx context.Context, req webhooks.Request) webhooks.Result
-}
-
-func (w Webhooks) configured() bool { return w.Sealer.Configured() && w.Sender != nil }
 
 type EnqueueWebhookFanOutsArgs struct {
 	Slot time.Time `json:"slot"`
@@ -70,13 +58,13 @@ type EnqueueWebhookFanOutsWorker struct {
 
 	logger   *slog.Logger
 	store    webhookSweepStore
-	webhooks Webhooks
+	delivery *webhooks.Delivery
 	queue    string
 }
 
 func (w *EnqueueWebhookFanOutsWorker) Work(ctx context.Context, job *river.Job[EnqueueWebhookFanOutsArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.webhooks.configured() {
+	if !w.delivery.Configured() {
 		logger.DebugContext(ctx, "webhook events not swept: WEBHOOK_SECRET_KEY is not configured")
 		return nil
 	}
@@ -223,36 +211,16 @@ func (DeliverWebhookArgs) Kind() string { return "deliver_webhook" }
 func (DeliverWebhookArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{
 		Queue:       WebhookQueue,
-		MaxAttempts: webhookDeliverAttempts,
+		MaxAttempts: webhooks.MaxAttempts,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true, ByQueue: true},
 	}
-}
-
-type webhookDeliveryStore interface {
-	WebhookDelivery(ctx context.Context, subscriptionID, eventID uuid.UUID) (store.WebhookDelivery, error)
-	RecordWebhookAttempt(ctx context.Context, in store.WebhookAttemptInput) error
-	RecordWebhookEventFailed(ctx context.Context, subscriptionID uuid.UUID, pauseAfter int) (store.WebhookEventFailure, error)
-	RecordWebhookEventDelivered(ctx context.Context, subscriptionID uuid.UUID) error
-}
-
-func webhookRetryDelay(failures int, jitter float64) time.Duration {
-	delay := webhookRetryBase
-	for i := 1; i < failures && delay < webhookRetryCap; i++ {
-		delay *= webhookRetryGrowth
-	}
-	delay = min(delay, webhookRetryCap)
-	spread := (jitter*2 - 1) * webhookRetryJitter
-	return delay + time.Duration(float64(delay)*spread)
 }
 
 type DeliverWebhookWorker struct {
 	river.WorkerDefaults[DeliverWebhookArgs]
 
-	logger   *slog.Logger
-	store    webhookDeliveryStore
-	webhooks Webhooks
+	delivery *webhooks.Delivery
 	clock    sources.Clock
-	enabled  func(context.Context, string) bool
 }
 
 func (w *DeliverWebhookWorker) Timeout(*river.Job[DeliverWebhookArgs]) time.Duration {
@@ -260,118 +228,27 @@ func (w *DeliverWebhookWorker) Timeout(*river.Job[DeliverWebhookArgs]) time.Dura
 }
 
 func (w *DeliverWebhookWorker) NextRetry(job *river.Job[DeliverWebhookArgs]) time.Time {
-	return w.clock.Now().Add(webhookRetryDelay(len(job.Errors)+1, rand.Float64())) //nolint:gosec
-}
-
-func (w *DeliverWebhookWorker) eventFailed(ctx context.Context, logger *slog.Logger, subscriptionID uuid.UUID) {
-	f, err := w.store.RecordWebhookEventFailed(context.WithoutCancel(ctx), subscriptionID, webhookPauseAfterFailures)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-	case err != nil:
-		logger.ErrorContext(ctx, "failed webhook event not counted", "error", err)
-	case f.Paused:
-		logger.WarnContext(ctx, "webhook subscription paused", "reason", string(store.WebhookPausedFailedDeliveries),
-			"consecutive_failed_events", f.ConsecutiveFailedEvents)
-	default:
-		logger.InfoContext(ctx, "failed webhook event counted", "consecutive_failed_events", f.ConsecutiveFailedEvents,
-			"pause_after", webhookPauseAfterFailures)
-	}
+	return w.clock.Now().Add(webhooks.RetryDelay(len(job.Errors)+1, rand.Float64())) //nolint:gosec
 }
 
 func (w *DeliverWebhookWorker) Work(ctx context.Context, job *river.Job[DeliverWebhookArgs]) error {
-	logger := w.logger.With("job_id", job.ID, "subscription_id", job.Args.SubscriptionID, "event_id", job.Args.EventID, "attempt", job.Attempt)
-	d, err := w.store.WebhookDelivery(ctx, job.Args.SubscriptionID, job.Args.EventID)
-	if errors.Is(err, store.ErrNotFound) {
-		logger.InfoContext(ctx, "webhook not delivered", "reason", "subscription_gone")
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	entitled := entitlement.Decide(ctx, w.enabled, entitlement.Subject{WorkOSUserID: d.WorkOSUserID, Plan: d.Plan})
-	switch {
-	case d.Status != store.WebhookActive:
-		logger.InfoContext(ctx, "webhook not delivered", "reason", "paused")
-		return nil
-	case !entitled.Plan.IsPaid():
-		logger.InfoContext(ctx, "webhook not delivered", "reason", "free_plan", "user_id", d.UserID)
-		return nil
-	case !entitled.Webhooks.Allowed():
-		logger.InfoContext(ctx, "webhook not delivered", "reason", "flag_off", "user_id", d.UserID)
-		return nil
-	case d.DirectedOutcome != nil && *d.DirectedOutcome == store.DirectedNotRelevant:
-		logger.InfoContext(ctx, "webhook not delivered", "reason", "not_relevant", "user_id", d.UserID)
-		return nil
-	case !w.webhooks.configured():
-		logger.WarnContext(ctx, "webhook not delivered yet: WEBHOOK_SECRET_KEY is not configured on the worker")
-		return river.JobSnooze(webhookUnconfiguredSnooze)
-	}
-	message := ""
-	if d.DirectedOutcome != nil && *d.DirectedOutcome == store.DirectedRelevant && d.DirectedMessage != nil {
-		message = *d.DirectedMessage
-	}
-	template := ""
-	if d.Template != nil {
-		template = *d.Template
-	}
-	body, err := webhooks.Body(d.Format, d.PayloadVersion, template, webhooks.Event{
-		ID:         d.Event.ID,
-		Type:       d.Event.Type,
-		Payload:    d.Event.Payload,
-		OccurredAt: d.Event.OccurredAt,
-		AgencySlug: d.AgencySlug,
-		AgencyName: d.AgencyName,
-		Meeting:    d.Meeting,
-		Message:    message,
-		PageURL:    webhooks.MeetingPage(w.webhooks.PublicWebURL, d.Meeting),
-	})
-	if err != nil {
-		return river.JobCancel(err)
-	}
-	started := w.clock.Now()
-	secret, err := w.webhooks.Sealer.Open(d.SubscriptionID, d.SecretCiphertext)
-	var result webhooks.Result
-	if err != nil {
-		result = webhooks.Result{Err: errors.New("the signing secret cannot be read; rotate the secret")}
-	} else {
-		result = w.webhooks.Sender.Send(ctx, webhooks.Request{
-			URL:    d.URL,
-			ID:     d.Event.ID.String(),
-			Body:   body,
-			Secret: secret,
-			At:     started,
-		})
-	}
-	recordErr := w.store.RecordWebhookAttempt(context.WithoutCancel(ctx), store.WebhookAttemptInput{
-		SubscriptionID: d.SubscriptionID,
-		EventID:        d.Event.ID,
-		Attempt:        job.Attempt,
-		StartedAt:      started,
-		Duration:       result.Duration,
-		StatusCode:     result.StatusCode,
-		Error:          result.Problem(),
-		Succeeded:      result.Succeeded(),
-	})
-	if recordErr != nil {
-		logger.ErrorContext(ctx, "webhook attempt not recorded", "error", recordErr)
-	}
-	logger = logger.With("event_type", string(d.Event.Type), "format", string(d.Format), "status_code", result.StatusCode, "duration_ms", result.Duration.Milliseconds())
-	switch {
-	case result.Succeeded():
-		logger.InfoContext(ctx, "webhook delivered")
-		if err := w.store.RecordWebhookEventDelivered(context.WithoutCancel(ctx), d.SubscriptionID); err != nil {
-			logger.ErrorContext(ctx, "failed webhook events not reset", "error", err)
-		}
-		return nil
-	case err != nil, result.Refused():
-		logger.WarnContext(ctx, "webhook delivery cancelled", "problem", result.Problem())
-		w.eventFailed(ctx, logger, d.SubscriptionID)
-		return river.JobCancel(errors.New(result.Problem()))
+	return riverResult(w.delivery.Deliver(ctx, webhooks.Attempt{
+		SubscriptionID: job.Args.SubscriptionID,
+		EventID:        job.Args.EventID,
+		Number:         job.Attempt,
+		Final:          job.Attempt >= job.MaxAttempts,
+	}))
+}
+
+func riverResult(o webhooks.Outcome) error {
+	switch o.Kind {
+	case webhooks.Retryable:
+		return o.Err
+	case webhooks.Final:
+		return river.JobCancel(o.Err)
+	case webhooks.Postponed:
+		return river.JobSnooze(o.Wait)
 	default:
-		logger.WarnContext(ctx, "webhook delivery failed", "problem", result.Problem(), "max_attempts", job.MaxAttempts)
-		if job.Attempt >= job.MaxAttempts {
-			w.eventFailed(ctx, logger, d.SubscriptionID)
-		}
-		return errors.New(result.Problem())
+		return nil
 	}
 }
