@@ -19,6 +19,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -29,7 +30,7 @@ import (
 
 func webhookSealer(t *testing.T) *webhooks.Sealer {
 	t.Helper()
-	s, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{9}, config.WebhookSecretKeyBytes))))
+	s, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{9}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,9 +159,9 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 		Enabled: func(ctx context.Context, flag string) bool {
 			key := openfeature.TransactionContext(ctx).TargetingKey()
 			switch flag {
-			case jobs.FlagWebhookSubscriptions:
+			case entitlement.FlagWebhookSubscriptions:
 				return key != flagOff.user.WorkOSUserID
-			case jobs.FlagPlanGranted:
+			case entitlement.FlagPlanGranted:
 				return key == granted.user.WorkOSUserID
 			}
 			return true

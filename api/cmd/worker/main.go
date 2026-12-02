@@ -48,6 +48,8 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return checkAgency(ctx, args[1:], stdout, stderr, river.QueueDefault)
 	case args[0] == setRoleCommand:
 		return setRole(ctx, args[1:], stdout)
+	case args[0] == resealCommand:
+		return resealWebhookSecrets(ctx, args[1:], stdout)
 	default:
 		return errWorkerUsage
 	}
@@ -69,7 +71,11 @@ func run(ctx context.Context) error {
 	}
 	defer shutdownFlags()
 
-	pool, err := store.Open(ctx, cfg.DatabaseURL)
+	maxConns, err := config.DatabaseMaxConns(config.WorkerDatabaseMaxConns)
+	if err != nil {
+		return err
+	}
+	pool, err := store.Open(ctx, cfg.DatabaseURL, maxConns)
 	if err != nil {
 		return err
 	}
@@ -95,7 +101,7 @@ func run(ctx context.Context) error {
 	}
 	var sealer *webhooks.Sealer
 	if cfg.Webhooks.Configured() {
-		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey); err != nil {
+		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey, cfg.Webhooks.PreviousKey); err != nil {
 			return err
 		}
 	}
@@ -136,7 +142,7 @@ func run(ctx context.Context) error {
 		"pdf_extractor", pdfExtractor.Binary, "agenda_summary_tier", cfg.Summary.AgendaTier, "llm_configured", summarizer != nil, "llm_provider", cfg.LLM.Provider,
 		"audio_limit", audio.Tool.Limit, "ffmpeg", audio.Tool.FFmpeg, "yt_dlp", audio.Tool.YTDLP,
 		"storage_configured", cfg.Storage.Configured(), "transcription_configured", transcriber != nil,
-		"webhooks_configured", sealer != nil)
+		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns)
 	if _, err := os.Stat(pdfExtractor.Binary); err != nil {
 		logger.WarnContext(ctx, "pdf extractor not found: PDF agendas will be cancelled; build it next to the worker or set EXTRACT_PDF_BINARY",
 			"pdf_extractor", pdfExtractor.Binary, "error", err)

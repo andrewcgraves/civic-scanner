@@ -20,7 +20,9 @@ export default defineRailway(() => {
       checkSuites: true,
     }),
     build: {
+      builder: "DOCKERFILE",
       buildEnvironment: "V3",
+      dockerfilePath: "Dockerfile",
       watchPatterns: ["/api/**"],
     },
     preDeploy: "/app/migrate up",
@@ -41,12 +43,8 @@ export default defineRailway(() => {
       STRIPE_SECRET_KEY: preserve(),
       STRIPE_WEBHOOK_SECRET: preserve(),
       WEBHOOK_SECRET_KEY: preserve(),
+      WEBHOOK_SECRET_KEY_PREVIOUS: preserve(),
       POSTHOG_API_KEY: preserve(),
-      STORAGE_ENDPOINT: "${{audio.ENDPOINT}}",
-      STORAGE_REGION: "${{audio.REGION}}",
-      STORAGE_BUCKET: "${{audio.BUCKET}}",
-      STORAGE_ACCESS_KEY_ID: "${{audio.ACCESS_KEY_ID}}",
-      STORAGE_SECRET_ACCESS_KEY: "${{audio.SECRET_ACCESS_KEY}}",
     },
   });
 
@@ -84,6 +82,7 @@ export default defineRailway(() => {
       AI_GATEWAY_API_KEY: preserve(),
       FIRECRAWL_API_KEY: preserve(),
       WEBHOOK_SECRET_KEY: "${{civic-scanner.WEBHOOK_SECRET_KEY}}",
+      WEBHOOK_SECRET_KEY_PREVIOUS: "${{civic-scanner.WEBHOOK_SECRET_KEY_PREVIOUS}}",
       STORAGE_ENDPOINT: "${{audio.ENDPOINT}}",
       STORAGE_REGION: "${{audio.REGION}}",
       STORAGE_BUCKET: "${{audio.BUCKET}}",
@@ -92,7 +91,7 @@ export default defineRailway(() => {
     },
   });
 
-  return project("reliable-flow", {
+  return project("civic-scanner", {
     variables: { managed: true },
     resources: [api, worker, db, dbVolume, audio],
   });

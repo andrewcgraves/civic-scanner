@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -56,7 +57,7 @@ func (h *Handler) billingCall(ctx context.Context, name string, call func(contex
 	case err != nil:
 		return billingResult{outcome: billingUnavailable, body: authUnavailable.Body}
 	}
-	if !h.enabled(ctx, FlagAccounts) || !h.enabled(ctx, FlagBilling) {
+	if !h.enabled(ctx, featureflags.Accounts) || !h.enabled(ctx, FlagBilling) {
 		return billingResult{outcome: billingNotFound}
 	}
 	if !h.billing.Configured() {

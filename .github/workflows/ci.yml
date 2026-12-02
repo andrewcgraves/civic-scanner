@@ -141,7 +141,7 @@ jobs:
         working-directory: api
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_DB: civic
           POSTGRES_USER: civic
@@ -245,7 +245,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_DB: civic
           POSTGRES_USER: civic

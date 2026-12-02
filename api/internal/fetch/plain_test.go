@@ -275,3 +275,83 @@ func TestPlainRejectsBadURLs(t *testing.T) {
 		}
 	}
 }
+
+func agendaServer(t *testing.T, etag string, modified time.Time) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if etag != "" {
+			w.Header().Set("ETag", etag)
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		http.ServeContent(w, r, "agenda.pdf", modified, strings.NewReader("%PDF-1.4 agenda"))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestPlainReturnsTheValidatorsOfAPage(t *testing.T) {
+	modified := time.Date(2026, 11, 20, 8, 30, 0, 0, time.UTC)
+	srv := agendaServer(t, `"v1"`, modified)
+	got, err := localPlain(plainConfig()).Fetch(context.Background(), fetch.Request{URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	want := fetch.Validators{ETag: `"v1"`, LastModified: modified.Format(http.TimeFormat)}
+	if got.Status != 200 || got.NotModified() || got.Validators != want {
+		t.Errorf("response = %+v, want 200 with %+v", got, want)
+	}
+}
+
+func TestPlainReturnsNotModifiedForAMatchingConditionalRequest(t *testing.T) {
+	modified := time.Date(2026, 11, 20, 8, 30, 0, 0, time.UTC)
+	cases := map[string]struct {
+		etag       string
+		validators fetch.Validators
+	}{
+		"etag":          {`"v1"`, fetch.Validators{ETag: `"v1"`}},
+		"weak etag":     {`W/"v1"`, fetch.Validators{ETag: `W/"v1"`}},
+		"last modified": {"", fetch.Validators{LastModified: modified.Format(http.TimeFormat)}},
+		"both":          {`"v1"`, fetch.Validators{ETag: `"v1"`, LastModified: modified.Format(http.TimeFormat)}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := agendaServer(t, tc.etag, modified)
+			got, err := localPlain(plainConfig()).Fetch(context.Background(), fetch.Request{URL: srv.URL, Validators: tc.validators})
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			if !got.NotModified() || len(got.Body) != 0 || got.FinalURL != srv.URL {
+				t.Errorf("response = %+v, want 304 with no body", got)
+			}
+		})
+	}
+}
+
+func TestPlainDownloadsAgainWhenTheValidatorsNoLongerMatch(t *testing.T) {
+	modified := time.Date(2026, 11, 20, 8, 30, 0, 0, time.UTC)
+	srv := agendaServer(t, `"v2"`, modified)
+	got, err := localPlain(plainConfig()).Fetch(context.Background(), fetch.Request{URL: srv.URL, Validators: fetch.Validators{ETag: `"v1"`}})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if got.Status != 200 || string(got.Body) != "%PDF-1.4 agenda" || got.Validators.ETag != `"v2"` {
+		t.Errorf("response = %+v, want the new page with its etag", got)
+	}
+}
+
+func TestPlainTreatsAnUnaskedNotModifiedAsAnError(t *testing.T) {
+	var conditional []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conditional = append(conditional, r.Header.Get("If-None-Match")+r.Header.Get("If-Modified-Since"))
+		w.WriteHeader(http.StatusNotModified)
+	}))
+	defer srv.Close()
+	_, err := localPlain(plainConfig()).Fetch(context.Background(), fetch.Request{URL: srv.URL})
+	var fe *fetch.Error
+	if !errors.As(err, &fe) || fe.StatusCode != http.StatusNotModified {
+		t.Errorf("err = %v, want a 304 status error for an unconditional request", err)
+	}
+	if len(conditional) != 1 || conditional[0] != "" {
+		t.Errorf("conditional headers = %q, want none", conditional)
+	}
+}

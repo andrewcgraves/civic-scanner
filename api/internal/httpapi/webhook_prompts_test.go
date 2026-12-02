@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -14,7 +16,7 @@ const secretFocus = "Fare changes on the A Line, especially for students"
 
 func directedEnv(t *testing.T) webhookEnv {
 	t.Helper()
-	return newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions, FlagDirectedPrompts))
+	return newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions, entitlement.FlagDirectedPrompts))
 }
 
 func TestCreateWebhookSubscriptionWithAPrompt(t *testing.T) {
@@ -76,11 +78,11 @@ func TestWebhookPromptIsRefused(t *testing.T) {
 		{"too long", nil, long, "prompt_too_long"},
 		{"control character", nil, "fares\x07", "invalid_prompt"},
 		{"nul", nil, "fares\x00", "invalid_prompt"},
-		{"flag off", []string{FlagAccounts, FlagWebhookSubscriptions}, secretFocus, "prompts_unavailable"},
+		{"flag off", []string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, secretFocus, "prompts_unavailable"},
 	} {
 		flags := tc.flags
 		if flags == nil {
-			flags = []string{FlagAccounts, FlagWebhookSubscriptions, FlagDirectedPrompts}
+			flags = []string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions, entitlement.FlagDirectedPrompts}
 		}
 		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(flags...))
 		mine := env.add(t, env.user.ID)
@@ -128,7 +130,7 @@ func TestUpdateWebhookSubscriptionPrompt(t *testing.T) {
 		t.Errorf("clear update = %+v", u)
 	}
 
-	off := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	off := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	theirs := off.add(t, off.user.ID)
 	if rec := off.do(t, http.MethodPatch, "/v1/webhook-subscriptions/"+theirs.ID.String(), "Bearer good", `{"prompt":" "}`); rec.Code != http.StatusOK {
 		t.Errorf("clearing with the flag off: status %d, body %s", rec.Code, rec.Body)

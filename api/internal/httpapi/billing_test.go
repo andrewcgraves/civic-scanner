@@ -14,6 +14,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -44,7 +45,7 @@ func (f *fakeBiller) OpenPortal(_ context.Context, user store.User) (string, err
 
 func billingFlags(accounts, billingOn bool) func(context.Context, string) bool {
 	return func(_ context.Context, flag string) bool {
-		return (flag == FlagAccounts && accounts) || (flag == FlagBilling && billingOn)
+		return (flag == featureflags.Accounts && accounts) || (flag == FlagBilling && billingOn)
 	}
 }
 

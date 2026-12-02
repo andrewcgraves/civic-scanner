@@ -22,7 +22,7 @@ func TestBinaryExitsWithErrorOnBadConfig(t *testing.T) {
 
 func TestBinaryHelpExitsZero(t *testing.T) {
 	bin := testbin.Build(t)
-	for args, want := range map[string]string{"--help": workerHelp, "check-agency -h": checkHelp, "set-role --help": setRoleHelp} {
+	for args, want := range map[string]string{"--help": workerHelp, "check-agency -h": checkHelp, "set-role --help": setRoleHelp, "reseal-webhook-secrets help": resealHelp} {
 		cmd := testbin.Command(t, bin, []string{"DATABASE_URL="}, strings.Fields(args)...)
 		var stdout, stderr strings.Builder
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -42,7 +42,9 @@ func TestBinaryCheckAgencyExitsWithAnError(t *testing.T) {
 	}{
 		"missing DATABASE_URL":          {[]string{"check-agency", "la-metro"}, "worker: DATABASE_URL is required\n"},
 		"no target":                     {[]string{"check-agency"}, "worker: usage: worker check-agency (<agency-slug> | --all)\n"},
-		"unknown command":               {[]string{"run"}, "worker: usage: worker [check-agency (<agency-slug> | --all) | set-role (<user-id> | <email>) (user | admin)]\n"},
+		"unknown command":               {[]string{"run"}, "worker: usage: worker [check-agency (<agency-slug> | --all) | set-role (<user-id> | <email>) (user | admin) | reseal-webhook-secrets]\n"},
+		"reseal with an argument":       {[]string{"reseal-webhook-secrets", "--all"}, "worker: usage: worker reseal-webhook-secrets\n"},
+		"reseal without DATABASE_URL":   {[]string{"reseal-webhook-secrets"}, "worker: DATABASE_URL is required\n"},
 		"set-role without DATABASE_URL": {[]string{"set-role", "ada@example.com", "admin"}, "worker: DATABASE_URL is required\n"},
 		"set-role with a bad role":      {[]string{"set-role", "ada@example.com", "root"}, "worker: usage: worker set-role (<user-id> | <email>) (user | admin): invalid role: \"root\", want \"user\" or \"admin\"\n"},
 	}

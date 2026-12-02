@@ -11,12 +11,21 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 )
 
 var discard = slog.New(slog.DiscardHandler)
+
+func TestWorkerPoolCoversQueueConcurrency(t *testing.T) {
+	const riverInternalConns = 5
+	want := defaultQueueWorkers + audioQueueWorkers + webhookQueueWorkers + riverInternalConns
+	if config.WorkerDatabaseMaxConns < want {
+		t.Errorf("worker pool = %d connections, want at least %d", config.WorkerDatabaseMaxConns, want)
+	}
+}
 
 func flag(on bool) func(context.Context, string) bool {
 	return func(_ context.Context, name string) bool { return on && name == FlagCheckAgencies }

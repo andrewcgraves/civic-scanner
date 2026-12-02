@@ -18,6 +18,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
@@ -194,7 +196,7 @@ func withResolver(r webhookResolver) HandlerOption {
 
 func testWebhookSealer(t *testing.T) *webhooks.Sealer {
 	t.Helper()
-	s, err := webhooks.NewSealer(config.NewSecret(strings.Repeat("k", config.WebhookSecretKeyBytes)))
+	s, err := webhooks.NewSealer(config.NewSecret(strings.Repeat("k", config.WebhookSecretKeyBytes)), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +279,7 @@ func webhookRoutes(id uuid.UUID) []webhookRoute {
 }
 
 func TestWebhookRoutesAreGated(t *testing.T) {
-	both := webhookFlags(FlagAccounts, FlagWebhookSubscriptions)
+	both := webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions)
 	for _, tc := range []struct {
 		name          string
 		plan          store.Plan
@@ -289,8 +291,8 @@ func TestWebhookRoutesAreGated(t *testing.T) {
 	}{
 		{"no token", store.PlanPaid, both, "", http.StatusUnauthorized, "unauthorized", false},
 		{"bad token", store.PlanPaid, both, "Bearer nope", http.StatusUnauthorized, "unauthorized", false},
-		{"accounts off", store.PlanPaid, webhookFlags(FlagWebhookSubscriptions), "Bearer good", http.StatusNotFound, "not_found", false},
-		{"webhooks off", store.PlanPaid, webhookFlags(FlagAccounts), "Bearer good", http.StatusNotFound, "not_found", false},
+		{"accounts off", store.PlanPaid, webhookFlags(entitlement.FlagWebhookSubscriptions), "Bearer good", http.StatusNotFound, "not_found", false},
+		{"webhooks off", store.PlanPaid, webhookFlags(featureflags.Accounts), "Bearer good", http.StatusNotFound, "not_found", true},
 		{"free plan", store.PlanFree, both, "Bearer good", http.StatusPaymentRequired, "payment_required", true},
 	} {
 		env := newWebhookEnv(t, tc.plan, tc.flags)
@@ -314,7 +316,7 @@ func TestWebhookRoutesAreGated(t *testing.T) {
 }
 
 func TestWebhookMalformedBodiesAreGatedFirst(t *testing.T) {
-	both := webhookFlags(FlagAccounts, FlagWebhookSubscriptions)
+	both := webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions)
 	for _, tc := range []struct {
 		name          string
 		plan          store.Plan
@@ -324,7 +326,7 @@ func TestWebhookMalformedBodiesAreGatedFirst(t *testing.T) {
 		code          string
 	}{
 		{"no token", store.PlanPaid, both, "", http.StatusUnauthorized, "unauthorized"},
-		{"flag off", store.PlanPaid, webhookFlags(FlagAccounts), "Bearer good", http.StatusNotFound, "not_found"},
+		{"flag off", store.PlanPaid, webhookFlags(featureflags.Accounts), "Bearer good", http.StatusNotFound, "not_found"},
 		{"free plan", store.PlanFree, both, "Bearer good", http.StatusPaymentRequired, "payment_required"},
 		{"paid", store.PlanPaid, both, "Bearer good", http.StatusBadRequest, "invalid_body"},
 	} {
@@ -360,7 +362,7 @@ func decodeWebhookWithSecret(t *testing.T, rec *httptest.ResponseRecorder) (v1.W
 }
 
 func TestCreateWebhookSubscription(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions", "Bearer good",
 		`{"agency":" la-metro ","url":" HTTPS://Hooks.Example.com/In?Token=AbC ","unknown":true}`)
 	if rec.Code != http.StatusCreated || rec.Header().Get("Cache-Control") != "no-store" {
@@ -415,7 +417,7 @@ func TestCreateWebhookSubscription(t *testing.T) {
 
 func TestCreateWebhookSubscriptionWithAPreset(t *testing.T) {
 	for _, format := range []v1.WebhookFormat{v1.WebhookFormatDiscord, v1.WebhookFormatSlack, v1.WebhookFormatStandard} {
-		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 		rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions", "Bearer good",
 			`{"agency":"la-metro","url":"https://hooks.example.com/x","format":"`+string(format)+`"}`)
 		if rec.Code != http.StatusCreated || len(env.calls.created) != 1 || env.calls.created[0].Format != store.WebhookFormat(format) {
@@ -454,7 +456,7 @@ func TestCreateWebhookSubscriptionRefuses(t *testing.T) {
 		{"limit", `{"agency":"la-metro","url":"https://hooks.example.com"}`, store.ErrWebhookSubscriptionLimit, http.StatusTooManyRequests, "subscription_limit_reached", true},
 		{"database", `{"agency":"la-metro","url":"https://hooks.example.com"}`, errors.New("database down"), http.StatusInternalServerError, "internal_error", true},
 	} {
-		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 		env.calls.err = tc.storeErr
 		rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions", "Bearer good", tc.body)
 		if rec.Code != tc.status || decodeError(t, rec).Code != tc.code || rec.Header().Get("Cache-Control") != "no-store" {
@@ -482,7 +484,7 @@ func TestCreateWebhookSubscriptionRefusesNonPublicEndpoints(t *testing.T) {
 		"https://metadata.example.com/hook": "not_public",
 		"https://missing.example.com/hook":  "unresolvable_host",
 	} {
-		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 		rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions", "Bearer good", `{"agency":"la-metro","url":"`+url+`?token=SeCrEt"}`)
 		problem := decodeError(t, rec)
 		if rec.Code != http.StatusBadRequest || problem.Code != code || problem.Message == "" || rec.Header().Get("Cache-Control") != "no-store" {
@@ -499,7 +501,7 @@ func TestCreateWebhookSubscriptionRefusesNonPublicEndpoints(t *testing.T) {
 
 func TestCreateWebhookSubscriptionChecksTheAddressAfterTheBody(t *testing.T) {
 	var asked []string
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions), withResolver(webhookResolver{asked: &asked}))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions), withResolver(webhookResolver{asked: &asked}))
 	for _, body := range []string{
 		`{"agency":"","url":"https://hooks.example.com"}`,
 		`{"agency":"la-metro","url":"http://hooks.example.com"}`,
@@ -522,7 +524,7 @@ func TestCreateWebhookSubscriptionChecksTheAddressAfterTheBody(t *testing.T) {
 
 func TestUpdateWebhookSubscriptionChecksOnlyANewURL(t *testing.T) {
 	var asked []string
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions), withResolver(webhookResolver{asked: &asked, answers: map[string][]string{"hooks.example.com": {"10.0.0.9"}}}))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions), withResolver(webhookResolver{asked: &asked, answers: map[string][]string{"hooks.example.com": {"10.0.0.9"}}}))
 	mine := env.add(t, env.user.ID)
 	path := "/v1/webhook-subscriptions/" + mine.ID.String()
 
@@ -544,7 +546,7 @@ func TestUpdateWebhookSubscriptionChecksOnlyANewURL(t *testing.T) {
 }
 
 func TestWebhookSecretsNeedAKey(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions), WithWebhookSealer(nil))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions), WithWebhookSealer(nil))
 	sub := env.add(t, env.user.ID)
 	for _, route := range []webhookRoute{webhookRoutes(sub.ID)[1], webhookRoutes(sub.ID)[5]} {
 		rec := env.do(t, route.method, route.path, "Bearer good", route.body)
@@ -563,7 +565,7 @@ func TestWebhookSecretsNeedAKey(t *testing.T) {
 }
 
 func TestListWebhookSubscriptionsShowsOnlyTheUsersOwn(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	mine := env.add(t, env.user.ID)
 	env.add(t, uuid.New())
 	second := env.add(t, env.user.ID)
@@ -596,7 +598,7 @@ func TestListWebhookSubscriptionsShowsOnlyTheUsersOwn(t *testing.T) {
 }
 
 func TestGetWebhookSubscription(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	mine := env.add(t, env.user.ID)
 	theirs := env.add(t, uuid.New())
 
@@ -621,7 +623,7 @@ func TestGetWebhookSubscription(t *testing.T) {
 }
 
 func TestUpdateWebhookSubscription(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	mine := env.add(t, env.user.ID)
 	path := "/v1/webhook-subscriptions/" + mine.ID.String()
 
@@ -697,7 +699,7 @@ func TestUpdateWebhookSubscription(t *testing.T) {
 }
 
 func TestDeleteWebhookSubscription(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	mine := env.add(t, env.user.ID)
 	theirs := env.add(t, uuid.New())
 
@@ -721,7 +723,7 @@ func TestDeleteWebhookSubscription(t *testing.T) {
 }
 
 func TestRotateWebhookSubscriptionSecret(t *testing.T) {
-	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(FlagAccounts, FlagWebhookSubscriptions))
+	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 	mine := env.add(t, env.user.ID)
 	theirs := env.add(t, uuid.New())
 	path := "/v1/webhook-subscriptions/" + mine.ID.String() + "/secret"
@@ -754,13 +756,13 @@ func TestRotateWebhookSubscriptionSecret(t *testing.T) {
 	}
 }
 
-func TestWebhookHandlersFailClosedWithoutThePaidGate(t *testing.T) {
+func TestWebhookHandlersFailClosedWithoutTheEntitlementGate(t *testing.T) {
 	h := NewHandler(fakeStore{webhooks: &webhookCalls{}}, slog.New(slog.DiscardHandler), "test", WithWebhookSealer(testWebhookSealer(t)))
 	ctx := context.Background()
 	id := uuid.New()
 	body := v1.WebhookSubscriptionInput{Agency: "la-metro", Url: "https://hooks.example.com"}
 	status := v1.WebhookSubscriptionPaused
-	checks := map[string]func() (any, error){
+	for name, call := range map[string]func() (any, error){
 		"list": func() (any, error) {
 			return h.ListWebhookSubscriptions(ctx, v1.ListWebhookSubscriptionsRequestObject{})
 		},
@@ -779,46 +781,38 @@ func TestWebhookHandlersFailClosedWithoutThePaidGate(t *testing.T) {
 		"rotate": func() (any, error) {
 			return h.RotateWebhookSubscriptionSecret(ctx, v1.RotateWebhookSubscriptionSecretRequestObject{Id: id})
 		},
-	}
-	for name, call := range checks {
-		resp, err := call()
-		if err != nil {
-			t.Fatal(err)
-		}
-		rec := httptest.NewRecorder()
-		visit := map[string]func() error{
-			"list": func() error {
-				return resp.(v1.ListWebhookSubscriptionsResponseObject).VisitListWebhookSubscriptionsResponse(rec)
-			},
-			"create": func() error {
-				return resp.(v1.CreateWebhookSubscriptionResponseObject).VisitCreateWebhookSubscriptionResponse(rec)
-			},
-			"get": func() error {
-				return resp.(v1.GetWebhookSubscriptionResponseObject).VisitGetWebhookSubscriptionResponse(rec)
-			},
-			"update": func() error {
-				return resp.(v1.UpdateWebhookSubscriptionResponseObject).VisitUpdateWebhookSubscriptionResponse(rec)
-			},
-			"delete": func() error {
-				return resp.(v1.DeleteWebhookSubscriptionResponseObject).VisitDeleteWebhookSubscriptionResponse(rec)
-			},
-			"rotate": func() error {
-				return resp.(v1.RotateWebhookSubscriptionSecretResponseObject).VisitRotateWebhookSubscriptionSecretResponse(rec)
-			},
-		}[name]
-		if err := visit(); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Code != http.StatusPaymentRequired || decodeError(t, rec).Code != "payment_required" {
-			t.Errorf("%s: status %d, body %s", name, rec.Code, rec.Body)
+		"deliveries": func() (any, error) {
+			return h.ListWebhookDeliveries(ctx, v1.ListWebhookDeliveriesRequestObject{Id: id})
+		},
+		"test": func() (any, error) {
+			return h.SendWebhookTest(ctx, v1.SendWebhookTestRequestObject{Id: id})
+		},
+		"preview": func() (any, error) {
+			return h.PreviewWebhookTemplate(ctx, v1.PreviewWebhookTemplateRequestObject{Body: &v1.WebhookTemplatePreviewInput{Template: "{}"}})
+		},
+	} {
+		if resp, err := call(); !errors.Is(err, errNotEntitled) || resp != nil {
+			t.Errorf("%s: response %T, error %v, want errNotEntitled", name, resp, err)
 		}
 	}
 }
 
-func TestEveryWebhookOperationIsPaidAndFlagged(t *testing.T) {
+func TestAHandlerReachedWithoutTheEntitlementGateAnswers500(t *testing.T) {
+	var logs bytes.Buffer
+	rec := httptest.NewRecorder()
+	responseFailed(slog.New(slog.NewTextHandler(&logs, nil)))(rec, httptest.NewRequest(http.MethodGet, "/v1/webhook-subscriptions", nil), errNotEntitled)
+	if rec.Code != http.StatusInternalServerError || decodeError(t, rec).Code != internalError.Code {
+		t.Errorf("status %d, body %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(logs.String(), errNotEntitled.Error()) {
+		t.Errorf("logs = %s", logs.String())
+	}
+}
+
+func TestEveryWebhookOperationIsBehindTheEntitlementGate(t *testing.T) {
 	for _, op := range []string{"ListWebhookSubscriptions", "CreateWebhookSubscription", "GetWebhookSubscription", "UpdateWebhookSubscription", "DeleteWebhookSubscription", "RotateWebhookSubscriptionSecret", "ListWebhookDeliveries", "SendWebhookTest", "PreviewWebhookTemplate"} {
-		if flag, ok := paidOperations[op]; !ok || flag != FlagWebhookSubscriptions {
-			t.Errorf("%s: paidOperations flag = %q, %v", op, flag, ok)
+		if !entitledOperations[op] {
+			t.Errorf("%s is not behind the entitlement gate", op)
 		}
 	}
 }
