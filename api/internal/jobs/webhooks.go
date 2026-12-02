@@ -13,16 +13,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
 const (
-	FlagWebhookSubscriptions  = "webhook-subscriptions"
-	FlagPlanGranted           = "paid-plan-granted"
-	flagAccounts              = "accounts"
 	WebhookQueue              = "webhooks"
 	webhookQueueWorkers       = 10
 	webhookSweepInterval      = time.Minute
@@ -50,15 +47,6 @@ type WebhookSender interface {
 }
 
 func (w Webhooks) configured() bool { return w.Sealer.Configured() && w.Sender != nil }
-
-func webhooksAllowed(ctx context.Context, enabled func(context.Context, string) bool, workOSUserID string) bool {
-	ctx = featureflags.WithIdentity(ctx, workOSUserID)
-	return enabled(ctx, flagAccounts) && enabled(ctx, FlagWebhookSubscriptions)
-}
-
-func planAllows(ctx context.Context, enabled func(context.Context, string) bool, workOSUserID string, paid bool) bool {
-	return paid || enabled(featureflags.WithIdentity(ctx, workOSUserID), FlagPlanGranted)
-}
 
 type EnqueueWebhookFanOutsArgs struct {
 	Slot time.Time `json:"slot"`
@@ -170,18 +158,16 @@ func (w *FanOutWebhooksWorker) Work(ctx context.Context, job *river.Job[FanOutWe
 	if err != nil {
 		return err
 	}
-	allowed := make(map[string]bool)
-	directed := make(map[string]bool)
+	decided := make(map[string]entitlement.Decision)
 	var targets []store.WebhookTarget
 	for _, t := range fo.Targets {
-		on, seen := allowed[t.WorkOSUserID]
+		entitled, seen := decided[t.WorkOSUserID]
 		if !seen {
-			on = planAllows(ctx, w.enabled, t.WorkOSUserID, t.Paid) && webhooksAllowed(ctx, w.enabled, t.WorkOSUserID)
-			allowed[t.WorkOSUserID] = on
-			directed[t.WorkOSUserID] = on && directedAllowed(ctx, w.enabled, t.WorkOSUserID)
+			entitled = entitlement.Decide(ctx, w.enabled, entitlement.Subject{WorkOSUserID: t.WorkOSUserID, Plan: t.Plan})
+			decided[t.WorkOSUserID] = entitled
 		}
-		if on {
-			t.Directed = t.Directed && directed[t.WorkOSUserID]
+		if entitled.Webhooks.Allowed() {
+			t.Directed = t.Directed && entitled.Directed.Allowed()
 			targets = append(targets, t)
 		}
 	}
@@ -201,7 +187,7 @@ func (w *FanOutWebhooksWorker) Work(ctx context.Context, job *river.Job[FanOutWe
 			if t.Directed {
 				prompts++
 				params = append(params, river.InsertManyParams{
-					Args:       RunPaidPromptsArgs{SubscriptionID: t.SubscriptionID, EventID: fo.EventID},
+					Args:       RunDirectedPromptsArgs{SubscriptionID: t.SubscriptionID, EventID: fo.EventID},
 					InsertOpts: &river.InsertOpts{Queue: w.promptQueue},
 				})
 				continue
@@ -302,14 +288,15 @@ func (w *DeliverWebhookWorker) Work(ctx context.Context, job *river.Job[DeliverW
 	if err != nil {
 		return err
 	}
+	entitled := entitlement.Decide(ctx, w.enabled, entitlement.Subject{WorkOSUserID: d.WorkOSUserID, Plan: d.Plan})
 	switch {
 	case d.Status != store.WebhookActive:
 		logger.InfoContext(ctx, "webhook not delivered", "reason", "paused")
 		return nil
-	case !planAllows(ctx, w.enabled, d.WorkOSUserID, d.Paid):
+	case !entitled.Plan.IsPaid():
 		logger.InfoContext(ctx, "webhook not delivered", "reason", "free_plan", "user_id", d.UserID)
 		return nil
-	case !webhooksAllowed(ctx, w.enabled, d.WorkOSUserID):
+	case !entitled.Webhooks.Allowed():
 		logger.InfoContext(ctx, "webhook not delivered", "reason", "flag_off", "user_id", d.UserID)
 		return nil
 	case d.DirectedOutcome != nil && *d.DirectedOutcome == store.DirectedNotRelevant:

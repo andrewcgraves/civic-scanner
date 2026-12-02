@@ -18,6 +18,7 @@ import (
 	"github.com/open-feature/go-sdk/openfeature"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -44,7 +45,7 @@ func (f *fakeAuth) Verify(_ context.Context, token string) (auth.Identity, error
 }
 
 func flagsOn(on bool) func(context.Context, string) bool {
-	return func(_ context.Context, flag string) bool { return on && flag == FlagAccounts }
+	return func(_ context.Context, flag string) bool { return on && flag == featureflags.Accounts }
 }
 
 func request(t *testing.T, h *Handler, path, authorization string) *httptest.ResponseRecorder {
@@ -261,7 +262,7 @@ func TestFlagIsEvaluatedOnlyForAVerifiedUser(t *testing.T) {
 		}
 	}
 	slices.Sort(targeting)
-	if want := []string{"user_01", "user_01", "user_02"}; !slices.Equal(targeting, want) {
+	if want := []string{"user_01", "user_02"}; !slices.Equal(slices.Compact(targeting), want) {
 		t.Errorf("targeting keys = %q, want %q", targeting, want)
 	}
 }

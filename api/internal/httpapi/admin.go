@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -42,7 +43,7 @@ func (h *Handler) requireAdmin(ctx context.Context) (store.User, error) {
 	if err != nil {
 		return store.User{}, err
 	}
-	if !h.enabled(ctx, FlagAccounts) {
+	if !h.enabled(ctx, featureflags.Accounts) {
 		return store.User{}, errAccountsOff
 	}
 	user, err := h.requireUser(ctx)

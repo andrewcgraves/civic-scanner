@@ -32,16 +32,17 @@ var (
 	errNotMigrated  = errors.New("database is not migrated: run /app/migrate up first; nothing enqueued")
 	errNothingToDo  = errors.New("no live agency has a source adapter; nothing enqueued")
 	errCheckFlagOff = fmt.Errorf("feature flag %s is off or could not be evaluated (see any warnings above on stderr), so the worker would skip the check; nothing enqueued", jobs.FlagCheckAgencies)
-	errWorkerUsage  = errors.New("usage: worker [" + checkAgencyCommand + " (<agency-slug> | " + allAgenciesFlag + ") | " + setRoleCommand + " (<user-id> | <email>) (user | admin)]")
+	errWorkerUsage  = errors.New("usage: worker [" + checkAgencyCommand + " (<agency-slug> | " + allAgenciesFlag + ") | " + setRoleCommand + " (<user-id> | <email>) (user | admin) | " + resealCommand + "]")
 )
 
-const workerHelp = `usage: worker [check-agency (<agency-slug> | --all) | set-role (<user-id> | <email>) (user | admin)]
+const workerHelp = `usage: worker [check-agency (<agency-slug> | --all) | set-role (<user-id> | <email>) (user | admin) | reseal-webhook-secrets]
 
 With no arguments, runs the worker.
 
   check-agency <agency-slug>      enqueue a manual check of one live agency
   check-agency --all              enqueue a manual check of every live agency with a source adapter
   set-role <user> (user | admin)  make a user an admin, or take admin away
+  reseal-webhook-secrets          re-encrypt every webhook signing secret under WEBHOOK_SECRET_KEY
   -h, --help, help                print this help
 `
 

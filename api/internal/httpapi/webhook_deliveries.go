@@ -107,9 +107,9 @@ func apiWebhookDelivery(d store.WebhookDeliveryLogEntry) v1.WebhookDelivery {
 }
 
 func (h *Handler) ListWebhookDeliveries(ctx context.Context, req v1.ListWebhookDeliveriesRequestObject) (v1.ListWebhookDeliveriesResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.ListWebhookDeliveries402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	params := store.ListWebhookDeliveriesParams{}
 	if req.Params.Limit != nil {
@@ -148,9 +148,9 @@ func (h *Handler) ListWebhookDeliveries(ctx context.Context, req v1.ListWebhookD
 }
 
 func (h *Handler) SendWebhookTest(ctx context.Context, req v1.SendWebhookTestRequestObject) (v1.SendWebhookTestResponseObject, error) {
-	user, ok := paidFrom(ctx)
-	if !ok {
-		return v1.SendWebhookTest402JSONResponse{PaymentRequiredJSONResponse: webhookPaymentNeeded}, nil
+	user, _, err := entitledFrom(ctx)
+	if err != nil {
+		return nil, err
 	}
 	eventType := store.EventAgendaPublished
 	if req.Body != nil && req.Body.Type != nil {

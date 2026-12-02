@@ -1,11 +1,24 @@
 package fetch
 
-import "context"
+import (
+	"context"
+	"net/http"
+)
 
 type Request struct {
-	URL      string
-	MaxBytes int64
-	RawHTML  bool
+	URL        string
+	MaxBytes   int64
+	RawHTML    bool
+	Validators Validators
+}
+
+type Validators struct {
+	ETag         string
+	LastModified string
+}
+
+func (v Validators) IsZero() bool {
+	return v == Validators{}
 }
 
 type Response struct {
@@ -13,6 +26,11 @@ type Response struct {
 	ContentType string
 	Body        []byte
 	FinalURL    string
+	Validators  Validators
+}
+
+func (r Response) NotModified() bool {
+	return r.Status == http.StatusNotModified
 }
 
 type Fetcher interface {

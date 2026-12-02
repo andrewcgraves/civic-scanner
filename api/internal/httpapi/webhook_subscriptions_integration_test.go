@@ -18,6 +18,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -71,12 +73,12 @@ var webhookAddresses = httpapi.WithWebhookAddressCheck(webhooks.AddressCheck{Res
 func TestWebhookSubscriptionsAgainstPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
-	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))))
+	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{httpapi.FlagAccounts, httpapi.FlagWebhookSubscriptions}, flag)
+		return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithWebhookSealer(sealer), webhookAddresses)
 	strangerID := "user_integration_" + uuid.NewString()
@@ -215,12 +217,12 @@ func TestWebhookSubscriptionsAgainstPostgres(t *testing.T) {
 func TestWebhookEndpointsMustBePublicAgainstPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
-	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{9}, config.WebhookSecretKeyBytes))))
+	sealer, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{9}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{httpapi.FlagAccounts, httpapi.FlagWebhookSubscriptions}, flag)
+		return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithWebhookSealer(sealer), webhookAddresses)
 	owner := signedToken(t, s.key, "k1", s.claims(s.users, 5*time.Minute))

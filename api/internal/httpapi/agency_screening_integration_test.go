@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
@@ -29,7 +30,7 @@ func TestAgencySubmissionEnqueuesItsScreening(t *testing.T) {
 	}
 	queue := "httpapi_screen_" + uuid.NewString()[:8]
 	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{httpapi.FlagAccounts, httpapi.FlagAgencySubmissions}, flag)
+		return slices.Contains([]string{featureflags.Accounts, httpapi.FlagAgencySubmissions}, flag)
 	}
 	screening := false
 	s := newAuthServer(t, flags, httpapi.WithSubmissionFollowUp(jobs.EnqueueScreenAgency{

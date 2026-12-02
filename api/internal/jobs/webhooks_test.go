@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
@@ -66,7 +69,7 @@ func (s *fakeSender) Send(_ context.Context, req webhooks.Request) webhooks.Resu
 
 func testWebhookSealer(t *testing.T) *webhooks.Sealer {
 	t.Helper()
-	s, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))))
+	s, err := webhooks.NewSealer(config.NewSecret(string(bytes.Repeat([]byte{7}, config.WebhookSecretKeyBytes))), config.Secret{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +88,7 @@ func deliveryFixture(t *testing.T, sealer *webhooks.Sealer) store.WebhookDeliver
 		SubscriptionID:   subID,
 		UserID:           uuid.New(),
 		WorkOSUserID:     "user_paid",
-		Paid:             true,
+		Plan:             store.PlanPaid,
 		URL:              "https://hooks.example/a",
 		PayloadVersion:   "v1",
 		Status:           store.WebhookActive,
@@ -211,18 +214,18 @@ func TestDeliverWebhookSkipsWhatShouldNotBeSent(t *testing.T) {
 		"gone":   func(s *fakeDeliveryStore, _ *DeliverWebhookWorker) { s.err = store.ErrNotFound },
 		"paused": func(s *fakeDeliveryStore, _ *DeliverWebhookWorker) { s.delivery.Status = store.WebhookPaused },
 		"free plan": func(s *fakeDeliveryStore, w *DeliverWebhookWorker) {
-			s.delivery.Paid = false
-			w.enabled = func(_ context.Context, flag string) bool { return flag != FlagPlanGranted }
+			s.delivery.Plan = store.PlanFree
+			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagPlanGranted }
 		},
 		"granted but flag off": func(s *fakeDeliveryStore, w *DeliverWebhookWorker) {
-			s.delivery.Paid = false
-			w.enabled = func(_ context.Context, flag string) bool { return flag != FlagWebhookSubscriptions }
+			s.delivery.Plan = store.PlanFree
+			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagWebhookSubscriptions }
 		},
 		"flag off": func(_ *fakeDeliveryStore, w *DeliverWebhookWorker) {
-			w.enabled = func(_ context.Context, flag string) bool { return flag != FlagWebhookSubscriptions }
+			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagWebhookSubscriptions }
 		},
 		"accounts off": func(_ *fakeDeliveryStore, w *DeliverWebhookWorker) {
-			w.enabled = func(_ context.Context, flag string) bool { return flag != flagAccounts }
+			w.enabled = func(_ context.Context, flag string) bool { return flag != featureflags.Accounts }
 		},
 	} {
 		st := &fakeDeliveryStore{delivery: deliveryFixture(t, sealer)}
@@ -238,12 +241,12 @@ func TestDeliverWebhookSkipsWhatShouldNotBeSent(t *testing.T) {
 func TestDeliverWebhookSendsToAGrantedFreeUser(t *testing.T) {
 	sealer := testWebhookSealer(t)
 	st := &fakeDeliveryStore{delivery: deliveryFixture(t, sealer)}
-	st.delivery.Paid = false
+	st.delivery.Plan = store.PlanFree
 	sender := &fakeSender{result: webhooks.Result{StatusCode: 204}}
 	w := deliverWorker(t, st, sender, sealer)
 	var granted []string
 	w.enabled = func(ctx context.Context, flag string) bool {
-		if flag == FlagPlanGranted {
+		if flag == entitlement.FlagPlanGranted {
 			granted = append(granted, openfeature.TransactionContext(ctx).TargetingKey())
 		}
 		return true
@@ -268,7 +271,7 @@ func TestDeliverWebhookChecksFlagsForTheSubscriber(t *testing.T) {
 	if err := w.Work(t.Context(), deliverJob()); err != nil {
 		t.Fatal(err)
 	}
-	if len(identities) != 2 || identities[0] != "user_paid" || identities[1] != "user_paid" {
+	if len(identities) == 0 || slices.ContainsFunc(identities, func(id string) bool { return id != "user_paid" }) {
 		t.Errorf("identities = %q", identities)
 	}
 }

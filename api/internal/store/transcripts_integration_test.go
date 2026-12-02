@@ -252,7 +252,7 @@ func TestTranscriptTxVariantsRollBackWithCaller(t *testing.T) {
 
 func TestTranscriptReadsAndWritesFailOnClosedPool(t *testing.T) {
 	ctx := t.Context()
-	pool, err := store.Open(ctx, testdb.URL(t))
+	pool, err := store.Open(ctx, testdb.URL(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

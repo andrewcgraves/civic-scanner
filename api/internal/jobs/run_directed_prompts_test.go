@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -62,12 +63,12 @@ func directedFixture(t *testing.T) store.WebhookDelivery {
 	return d
 }
 
-func promptWorker(st *fakePromptStore, client llm.Client, logs *bytes.Buffer) *RunPaidPromptsWorker {
+func promptWorker(st *fakePromptStore, client llm.Client, logs *bytes.Buffer) *RunDirectedPromptsWorker {
 	logger := discard
 	if logs != nil {
 		logger = slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	}
-	return &RunPaidPromptsWorker{
+	return &RunDirectedPromptsWorker{
 		logger:  logger,
 		store:   st,
 		llm:     client,
@@ -75,34 +76,34 @@ func promptWorker(st *fakePromptStore, client llm.Client, logs *bytes.Buffer) *R
 	}
 }
 
-func promptJob(attempt int) *river.Job[RunPaidPromptsArgs] {
-	return &river.Job[RunPaidPromptsArgs]{JobRow: &rivertype.JobRow{ID: 9, Attempt: attempt, MaxAttempts: directedPromptAttempts}}
+func promptJob(attempt int) *river.Job[RunDirectedPromptsArgs] {
+	return &river.Job[RunDirectedPromptsArgs]{JobRow: &rivertype.JobRow{ID: 9, Attempt: attempt, MaxAttempts: directedPromptAttempts}}
 }
 
-func TestRunPaidPromptsArgs(t *testing.T) {
-	if kind := (RunPaidPromptsArgs{}).Kind(); kind != "run_paid_prompts" {
+func TestRunDirectedPromptsArgs(t *testing.T) {
+	if kind := (RunDirectedPromptsArgs{}).Kind(); kind != "run_paid_prompts" {
 		t.Errorf("Kind() = %q", kind)
 	}
-	if opts := (RunPaidPromptsArgs{}).InsertOpts(); opts.MaxAttempts != directedPromptAttempts || !opts.UniqueOpts.ByArgs || !opts.UniqueOpts.ByQueue {
+	if opts := (RunDirectedPromptsArgs{}).InsertOpts(); opts.MaxAttempts != directedPromptAttempts || !opts.UniqueOpts.ByArgs || !opts.UniqueOpts.ByQueue {
 		t.Errorf("InsertOpts() = %+v", opts)
 	}
-	if got := (&RunPaidPromptsWorker{llmTimeout: defaultLLMTimeout}).Timeout(nil); got != defaultLLMTimeout+summarizeTimeoutMargin {
+	if got := (&RunDirectedPromptsWorker{llmTimeout: defaultLLMTimeout}).Timeout(nil); got != defaultLLMTimeout+summarizeTimeoutMargin {
 		t.Errorf("Timeout = %v", got)
 	}
 }
 
-func TestRunPaidPromptsSkipsWhatShouldNotBeRead(t *testing.T) {
-	for name, change := range map[string]func(*fakePromptStore, *RunPaidPromptsWorker){
-		"gone":   func(s *fakePromptStore, _ *RunPaidPromptsWorker) { s.err = store.ErrNotFound },
-		"paused": func(s *fakePromptStore, _ *RunPaidPromptsWorker) { s.delivery.Status = store.WebhookPaused },
-		"free plan": func(s *fakePromptStore, w *RunPaidPromptsWorker) {
-			s.delivery.Paid = false
-			w.enabled = func(_ context.Context, flag string) bool { return flag != FlagPlanGranted }
+func TestRunDirectedPromptsSkipsWhatShouldNotBeRead(t *testing.T) {
+	for name, change := range map[string]func(*fakePromptStore, *RunDirectedPromptsWorker){
+		"gone":   func(s *fakePromptStore, _ *RunDirectedPromptsWorker) { s.err = store.ErrNotFound },
+		"paused": func(s *fakePromptStore, _ *RunDirectedPromptsWorker) { s.delivery.Status = store.WebhookPaused },
+		"free plan": func(s *fakePromptStore, w *RunDirectedPromptsWorker) {
+			s.delivery.Plan = store.PlanFree
+			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagPlanGranted }
 		},
-		"webhooks off": func(_ *fakePromptStore, w *RunPaidPromptsWorker) {
-			w.enabled = func(_ context.Context, flag string) bool { return flag != FlagWebhookSubscriptions }
+		"webhooks off": func(_ *fakePromptStore, w *RunDirectedPromptsWorker) {
+			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagWebhookSubscriptions }
 		},
-		"already not relevant": func(s *fakePromptStore, _ *RunPaidPromptsWorker) {
+		"already not relevant": func(s *fakePromptStore, _ *RunDirectedPromptsWorker) {
 			outcome := store.DirectedNotRelevant
 			s.delivery.DirectedOutcome = &outcome
 		},
@@ -119,7 +120,7 @@ func TestRunPaidPromptsSkipsWhatShouldNotBeRead(t *testing.T) {
 
 const agendaText = "REGULAR BOARD MEETING\n1. Approve the minutes\n2. Adopt the 2027 budget"
 
-func TestRunPaidPromptsStoresNothingRelevantWithItsTokens(t *testing.T) {
+func TestRunDirectedPromptsStoresNothingRelevantWithItsTokens(t *testing.T) {
 	st := &fakePromptStore{delivery: directedFixture(t), agenda: store.AgendaVersion{Text: agendaText}}
 	fake := &llmtest.Fake{Respond: func(llm.Request) (llm.Response, error) {
 		return llm.Response{Text: `{"relevant": false, "message": ""}`, FinishReason: "stop", Model: "anthropic/strong", Usage: llm.Usage{InputTokens: 1200, OutputTokens: 9}}, nil
@@ -146,9 +147,9 @@ func TestRunPaidPromptsStoresNothingRelevantWithItsTokens(t *testing.T) {
 	}
 }
 
-func TestRunPaidPromptsRunsForAGrantedFreeUser(t *testing.T) {
+func TestRunDirectedPromptsRunsForAGrantedFreeUser(t *testing.T) {
 	st := &fakePromptStore{delivery: directedFixture(t), agenda: store.AgendaVersion{Text: agendaText}}
-	st.delivery.Paid = false
+	st.delivery.Plan = store.PlanFree
 	fake := llmtest.Returning(`{"relevant": false, "message": ""}`)
 	if err := promptWorker(st, fake, nil).Work(t.Context(), promptJob(1)); err != nil {
 		t.Fatalf("Work = %v", err)
@@ -158,7 +159,7 @@ func TestRunPaidPromptsRunsForAGrantedFreeUser(t *testing.T) {
 	}
 }
 
-func TestRunPaidPromptsReadsTheTranscriptOfATranscriptEvent(t *testing.T) {
+func TestRunDirectedPromptsReadsTheTranscriptOfATranscriptEvent(t *testing.T) {
 	d := directedFixture(t)
 	d.Event.Type = store.EventTranscriptReady
 	d.Event.Payload, _ = json.Marshal(store.TranscriptEventPayload{TranscriptID: uuid.New(), RecordingID: uuid.New()})
@@ -173,7 +174,7 @@ func TestRunPaidPromptsReadsTheTranscriptOfATranscriptEvent(t *testing.T) {
 	}
 }
 
-func TestRunPaidPromptsWithoutSourceTextCallsNoModel(t *testing.T) {
+func TestRunDirectedPromptsWithoutSourceTextCallsNoModel(t *testing.T) {
 	st := &fakePromptStore{delivery: directedFixture(t), agenda: store.AgendaVersion{Text: " \n "}}
 	fake := llmtest.Returning("never")
 
@@ -185,7 +186,7 @@ func TestRunPaidPromptsWithoutSourceTextCallsNoModel(t *testing.T) {
 	}
 }
 
-func TestRunPaidPromptsCancelsWhenTheSourceIsGone(t *testing.T) {
+func TestRunDirectedPromptsCancelsWhenTheSourceIsGone(t *testing.T) {
 	for name, change := range map[string]func(*fakePromptStore){
 		"agenda gone":   func(s *fakePromptStore) { s.agendaErr = store.ErrNotFound },
 		"unknown event": func(s *fakePromptStore) { s.delivery.Event.Type = "meeting_moved" },
@@ -199,7 +200,7 @@ func TestRunPaidPromptsCancelsWhenTheSourceIsGone(t *testing.T) {
 	}
 }
 
-func TestRunPaidPromptsRetriesAFailureAndRecordsItsTokens(t *testing.T) {
+func TestRunDirectedPromptsRetriesAFailureAndRecordsItsTokens(t *testing.T) {
 	st := &fakePromptStore{delivery: directedFixture(t), agenda: store.AgendaVersion{Text: agendaText}}
 	fake := &llmtest.Fake{Respond: func(llm.Request) (llm.Response, error) {
 		return llm.Response{Text: "Student fares drop.", FinishReason: "stop", Usage: llm.Usage{InputTokens: 700, OutputTokens: 5}}, nil
@@ -215,7 +216,7 @@ func TestRunPaidPromptsRetriesAFailureAndRecordsItsTokens(t *testing.T) {
 	}
 }
 
-func TestRunPaidPromptsWaitsForTheLLM(t *testing.T) {
+func TestRunDirectedPromptsWaitsForTheLLM(t *testing.T) {
 	for name, client := range map[string]llm.Client{
 		"no client":      nil,
 		"not configured": llmtest.Failing(llm.ErrNotConfigured),

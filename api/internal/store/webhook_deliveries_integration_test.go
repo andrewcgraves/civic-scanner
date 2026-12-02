@@ -158,8 +158,8 @@ func TestWebhookFanOutTargetsAreActiveSubscriptionsOfTheEventsAgency(t *testing.
 		t.Fatal(err)
 	}
 	want := []store.WebhookTarget{
-		{SubscriptionID: active.ID, UserID: paidUser.ID, WorkOSUserID: paidUser.WorkOSUserID, Paid: true},
-		{SubscriptionID: free.ID, UserID: freeUser.ID, WorkOSUserID: freeUser.WorkOSUserID},
+		{SubscriptionID: active.ID, UserID: paidUser.ID, WorkOSUserID: paidUser.WorkOSUserID, Plan: store.PlanPaid},
+		{SubscriptionID: free.ID, UserID: freeUser.ID, WorkOSUserID: freeUser.WorkOSUserID, Plan: store.PlanFree},
 	}
 	if fo.EventID != f.event.ID || fo.Sequence != f.event.Sequence || !slices.Equal(fo.Targets, want) {
 		t.Errorf("fan-out = %+v, want targets %+v", fo, want)
@@ -180,7 +180,7 @@ func TestWebhookDeliveryReadsTheSubscriptionAndTheEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.SubscriptionID != sub.ID || d.UserID != user.ID || d.WorkOSUserID != user.WorkOSUserID || !d.Paid ||
+	if d.SubscriptionID != sub.ID || d.UserID != user.ID || d.WorkOSUserID != user.WorkOSUserID || d.Plan != store.PlanPaid ||
 		d.URL != "https://hooks.example/read?token=x" || d.PayloadVersion != "v1" || d.Format != store.WebhookFormatStandard || d.Status != store.WebhookActive ||
 		!strings.HasPrefix(string(d.SecretCiphertext), "sealed-") {
 		t.Errorf("subscription side = %+v", d)

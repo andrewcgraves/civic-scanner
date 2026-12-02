@@ -261,7 +261,7 @@ VALUES ($1, jsonb_build_object('transcript_id', $2::text), 'elsewhere', 'cancell
 
 func TestTranscriptSummaryReadsFailOnClosedPool(t *testing.T) {
 	ctx := t.Context()
-	pool, err := store.Open(ctx, testdb.URL(t))
+	pool, err := store.Open(ctx, testdb.URL(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
