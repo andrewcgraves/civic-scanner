@@ -4,13 +4,14 @@ import { subscriptionPath } from "./state";
 
 export type Delivery = components["schemas"]["WebhookDelivery"];
 export type DeliveryAttempt = components["schemas"]["WebhookDeliveryAttempt"];
-export type TestResult = components["schemas"]["WebhookTestResult"];
 export type EventType = components["schemas"]["WebhookEventType"];
 export type PausedReason =
   components["schemas"]["WebhookSubscriptionPausedReason"];
 
 export const PAUSE_AFTER_FAILED_EVENTS = 5;
 export const DELIVERIES_PAGE_SIZE = 20;
+export const TEST_POLL_INTERVAL_MS = 2000;
+export const TEST_POLLS = 30;
 
 const CURSOR_LIMIT = 1024;
 const PROBLEM_LIMIT = 300;
@@ -41,13 +42,27 @@ export function eventLabel(value: string): string {
 
 export type TestState =
   | { kind: "idle" }
-  | { kind: "sent"; result: TestResult }
+  | { kind: "queued"; testId: string }
+  | { kind: "late" }
+  | { kind: "sent"; attempt: DeliveryAttempt }
   | { kind: "limited"; retryAfter: number }
   | { kind: "gone" }
   | { kind: "upgrade" }
   | { kind: "unavailable" };
 
 export const IDLE_TEST: TestState = { kind: "idle" };
+
+export function testOutcome(
+  deliveries: readonly Delivery[],
+  testId: string,
+): TestState {
+  const attempt = deliveries.find(
+    (delivery) => delivery.test && delivery.eventId === testId,
+  )?.attempts[0];
+  return attempt === undefined
+    ? { kind: "queued", testId }
+    : { kind: "sent", attempt };
+}
 
 export function readRetryAfter(value: string | null): number {
   const trimmed = value?.trim() ?? "";

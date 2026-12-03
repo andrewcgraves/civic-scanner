@@ -1,32 +1,35 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { MeetingTime } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
 
-import { sendTest } from "../actions";
+import { readTest, sendTest } from "../actions";
 import {
   DEFAULT_EVENT_TYPE,
   EVENT_LABELS,
   EVENT_TYPES,
   IDLE_TEST,
+  TEST_POLLS,
+  TEST_POLL_INTERVAL_MS,
   formatDuration,
   problem,
-  type TestResult,
+  type DeliveryAttempt,
   type TestState,
 } from "../deliveries";
 
 import { BUTTON, INPUT } from "./styles";
 
-function Sent({ result }: { result: TestResult }) {
+function Sent({ attempt }: { attempt: DeliveryAttempt }) {
   const sentAt = (
     <>
-      Sent <MeetingTime value={result.sentAt} format="short-datetime" />.
+      Sent <MeetingTime value={attempt.startedAt} format="short-datetime" />.
     </>
   );
-  if (result.succeeded) {
+  if (attempt.succeeded) {
     return (
       <Notice
         title={
@@ -36,12 +39,12 @@ function Sent({ result }: { result: TestResult }) {
           </span>
         }
       >
-        Your endpoint answered {String(result.statusCode)} in{" "}
-        {formatDuration(result.durationMs)}. {sentAt}
+        Your endpoint answered {String(attempt.statusCode)} in{" "}
+        {formatDuration(attempt.durationMs)}. {sentAt}
       </Notice>
     );
   }
-  const why = problem(result.error);
+  const why = problem(attempt.error);
   return (
     <div className="rounded-lg border border-error-line bg-error-surface px-4 py-3 text-error-ink">
       <p className="flex items-center gap-2 font-medium">
@@ -49,14 +52,14 @@ function Sent({ result }: { result: TestResult }) {
         Test not delivered
       </p>
       <p className="mt-1 text-sm">
-        {result.statusCode === null ? (
+        {attempt.statusCode === null ? (
           <>
             {why === undefined ? "There was no answer" : `No answer: ${why}`}.
           </>
         ) : (
           <>
-            Your endpoint answered {String(result.statusCode)} in{" "}
-            {formatDuration(result.durationMs)}. Any 2xx counts as delivered.
+            Your endpoint answered {String(attempt.statusCode)} in{" "}
+            {formatDuration(attempt.durationMs)}. Any 2xx counts as delivered.
           </>
         )}{" "}
         {sentAt}
@@ -67,8 +70,20 @@ function Sent({ result }: { result: TestResult }) {
 
 function Outcome({ state, waiting }: { state: TestState; waiting: boolean }) {
   switch (state.kind) {
+    case "queued":
+      return (
+        <Notice title="Test queued">
+          Waiting for your endpoint to answer. This usually takes a few seconds.
+        </Notice>
+      );
+    case "late":
+      return (
+        <Notice title="Test still queued">
+          Its result will appear under Recent deliveries once it is sent.
+        </Notice>
+      );
     case "sent":
-      return <Sent result={state.result} />;
+      return <Sent attempt={state.attempt} />;
     case "limited":
       return (
         <Notice title="You have sent 10 tests in the last minute">
@@ -104,6 +119,11 @@ function Outcome({ state, waiting }: { state: TestState; waiting: boolean }) {
 export function SendTest({ id }: { id: string }) {
   const [state, send, sending] = useActionState(sendTest, IDLE_TEST);
   const [waited, setWaited] = useState<TestState | null>(null);
+  const [polled, setPolled] = useState<{
+    from: TestState;
+    to: TestState;
+  } | null>(null);
+  const router = useRouter();
   const selectId = useId();
 
   useEffect(() => {
@@ -118,6 +138,40 @@ export function SendTest({ id }: { id: string }) {
     };
   }, [state]);
 
+  useEffect(() => {
+    if (state.kind !== "queued") {
+      return undefined;
+    }
+    let stopped = false;
+    let polls = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      polls += 1;
+      const next = await readTest(id, state.testId).catch(() => state);
+      if (stopped) {
+        return;
+      }
+      if (next.kind !== "queued") {
+        setPolled({ from: state, to: next });
+        if (next.kind === "sent") {
+          router.refresh();
+        }
+        return;
+      }
+      if (polls >= TEST_POLLS) {
+        setPolled({ from: state, to: { kind: "late" } });
+        return;
+      }
+      timer = setTimeout(() => void poll(), TEST_POLL_INTERVAL_MS);
+    };
+    timer = setTimeout(() => void poll(), TEST_POLL_INTERVAL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [id, state, router]);
+
+  const shown = polled?.from === state ? polled.to : state;
   const waiting = state.kind === "limited" && waited !== state;
 
   return (
@@ -152,7 +206,7 @@ export function SendTest({ id }: { id: string }) {
         </button>
       </form>
       <div role="status">
-        <Outcome state={state} waiting={waiting} />
+        <Outcome state={shown} waiting={waiting} />
       </div>
     </div>
   );

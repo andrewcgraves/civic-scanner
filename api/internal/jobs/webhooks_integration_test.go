@@ -359,6 +359,96 @@ WHERE id = $1 RETURNING state`, id).Scan(&state)
 	h.t.Fatalf("job %d was not discarded after 60s", id)
 }
 
+func (h *harness) queueTest(s subscriber) (uuid.UUID, int64) {
+	h.t.Helper()
+	id, err := store.New(h.pool).QueueWebhookTest(h.t.Context(), store.WebhookTestRequest{
+		UserID: s.user.ID, SubscriptionID: s.sub.ID, EventType: store.EventTranscriptReady, Limit: 10, Window: time.Minute,
+		Queue: jobs.EnqueueWebhookTest{Client: h.client, Queue: h.webhookQueue},
+	})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	var job int64
+	if err := h.pool.QueryRow(h.t.Context(), `SELECT id FROM river_job WHERE kind = 'deliver_webhook_test' AND queue = $1 AND args->>'test_id' = $2`,
+		h.webhookQueue, id.String()).Scan(&job); err != nil {
+		h.t.Fatal(err)
+	}
+	return id, job
+}
+
+func loggedTest(t *testing.T, pool *pgxpool.Pool, s subscriber, id uuid.UUID) store.WebhookDeliveryLogEntry {
+	t.Helper()
+	page, err := store.New(pool).ListWebhookDeliveries(t.Context(), s.user.ID, s.sub.ID, store.ListWebhookDeliveriesParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range page.Deliveries {
+		if d.EventID == id && d.Test {
+			return d
+		}
+	}
+	t.Fatalf("test %s is not in the log: %+v", id, page.Deliveries)
+	return store.WebhookDeliveryLogEntry{}
+}
+
+func TestAQueuedWebhookTestIsSentOnceAndLogged(t *testing.T) {
+	pool := testdb.Pool(t)
+	sealer := webhookSealer(t)
+	slug := "jobs-test-webhook-test-" + randomSuffix(t)
+	seedAgency(t, pool, slug, "live")
+	for name, tc := range map[string]struct {
+		status    int
+		succeeded bool
+	}{
+		"delivered": {http.StatusNoContent, true},
+		"failed":    {http.StatusServiceUnavailable, false},
+	} {
+		s := subscribe(t, pool, sealer, slug, true, func(int) int { return tc.status })
+		h := start(t, pool, jobs.Config{
+			Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
+		})
+		id, job := h.queueTest(s)
+		testdb.WaitForJobState(t, pool, job, "completed")
+
+		got := s.receiver.Deliveries()
+		if len(got) != 1 || got[0].VerifyErr != nil || got[0].Header.Get("webhook-id") != id.String() {
+			t.Fatalf("%s: deliveries = %+v", name, got)
+		}
+		var attempts, maxAttempts int
+		if err := pool.QueryRow(t.Context(), `SELECT attempt, max_attempts FROM river_job WHERE id = $1`, job).Scan(&attempts, &maxAttempts); err != nil ||
+			attempts != 1 || maxAttempts != 1 {
+			t.Errorf("%s: job attempt %d of %d, %v", name, attempts, maxAttempts, err)
+		}
+		entry := loggedTest(t, pool, s, id)
+		if entry.Succeeded != tc.succeeded || len(entry.Attempts) != 1 || entry.Attempts[0].StatusCode == nil || *entry.Attempts[0].StatusCode != tc.status {
+			t.Errorf("%s: logged %+v", name, entry)
+		}
+		read, err := store.New(pool).GetWebhookSubscription(t.Context(), s.user.ID, s.sub.ID)
+		if err != nil || read.ConsecutiveFailedEvents != 0 || read.Status != store.WebhookActive {
+			t.Errorf("%s: a test counted toward pausing: %+v, %v", name, read, err)
+		}
+	}
+}
+
+func TestAWebhookTestTheWorkerCannotSignIsRecordedAsFailed(t *testing.T) {
+	pool := testdb.Pool(t)
+	sealer := webhookSealer(t)
+	slug := "jobs-test-webhook-test-unsigned-" + randomSuffix(t)
+	seedAgency(t, pool, slug, "live")
+	s := subscribe(t, pool, sealer, slug, true, nil)
+	h := start(t, pool, jobs.Config{Webhooks: jobs.Webhooks{Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()}})
+	id, job := h.queueTest(s)
+	testdb.WaitForJobState(t, pool, job, "completed")
+
+	if n := len(s.receiver.Deliveries()); n != 0 {
+		t.Errorf("deliveries = %d", n)
+	}
+	entry := loggedTest(t, pool, s, id)
+	if entry.Succeeded || entry.Attempts[0].Error == nil || *entry.Attempts[0].Error != "the test could not be signed; try again later" {
+		t.Errorf("logged %+v", entry)
+	}
+}
+
 func TestAnExhaustedWebhookJobCountsItsEventOnce(t *testing.T) {
 	pool := testdb.Pool(t)
 	sealer := webhookSealer(t)

@@ -87,6 +87,7 @@ const DELIVERY = {
     title: "Board of Directors",
     startsAt: "2026-12-03T18:00:00Z",
   },
+  test: false,
   succeeded: true,
   firstAttemptAt: "2026-11-17T17:38:00Z",
   lastAttemptAt: "2026-11-17T17:38:00Z",

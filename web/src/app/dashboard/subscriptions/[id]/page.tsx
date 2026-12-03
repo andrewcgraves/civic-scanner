@@ -233,13 +233,13 @@ export default async function SubscriptionPage({
       ) : null}
       <Section
         title="Send a test"
-        description={`Sends one sample event, marked as a test, to this URL now, signed with the current secret. Paused subscriptions can be tested too. Tests are not added to the log.${directed ? " A test does not use the directed prompt." : ""}`}
+        description={`Sends one sample event, marked as a test, to this URL, signed with the current secret. Paused subscriptions can be tested too. The result shows here and in the log below.${directed ? " A test does not use the directed prompt." : ""}`}
       >
         <SendTest id={id} />
       </Section>
       <Section
         title="Recent deliveries"
-        description="Newest first. A failed attempt is retried for about a day."
+        description="Newest first. A failed attempt is retried for about a day. A test is sent once and never retried."
         actions={
           <Link href={subscriptionPath(id)} className="link">
             {cursor === undefined ? "Refresh" : "Back to the newest"}

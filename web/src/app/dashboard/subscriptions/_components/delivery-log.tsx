@@ -128,6 +128,11 @@ export function DeliveryLog({
               <Badge tone={delivery.succeeded ? "held" : "cancelled"}>
                 {delivery.succeeded ? "Delivered" : "Failed"}
               </Badge>{" "}
+              {delivery.test ? (
+                <>
+                  <Badge tone="neutral">Test</Badge>{" "}
+                </>
+              ) : null}
               <span className="font-semibold">{eventLabel(delivery.type)}</span>{" "}
               <span className="text-ink-muted">
                 · {delivery.meeting.title},{" "}

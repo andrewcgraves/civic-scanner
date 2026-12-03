@@ -33,8 +33,12 @@ WITH old AS (
 ), deleted AS (
     DELETE FROM webhook_delivery_attempts d USING old o
     WHERE d.subscription_id = o.subscription_id AND d.event_id = o.event_id
+), old_tests AS (
+    SELECT id FROM webhook_test_deliveries WHERE requested_at < $1 LIMIT $3
+), deleted_tests AS (
+    DELETE FROM webhook_test_deliveries t USING old_tests o WHERE t.id = o.id
 )
-SELECT count(*) FROM old`, p.Before, p.RetryKind, p.Limit).Scan(&deliveries)
+SELECT (SELECT count(*) FROM old) + (SELECT count(*) FROM old_tests)`, p.Before, p.RetryKind, p.Limit).Scan(&deliveries)
 	if err != nil {
 		return 0, fmt.Errorf("delete old webhook attempts: %w", err)
 	}

@@ -528,7 +528,7 @@ func TestASecretSealedWithThePreviousKeyStillSends(t *testing.T) {
 	if got := f.deliver(1, false); got.Kind != webhooks.Sent {
 		t.Fatalf("real send: %+v", got)
 	}
-	if _, err := f.d.Test(t.Context(), f.sub, store.EventAgendaPublished); err != nil {
+	if _, err := f.test(store.EventAgendaPublished); err != nil {
 		t.Fatal(err)
 	}
 	sent := f.sender.sent()
@@ -542,6 +542,46 @@ func TestASecretSealedWithThePreviousKeyStillSends(t *testing.T) {
 	}
 }
 
+type noJobQueue struct{}
+
+func (noJobQueue) WebhookTestQueued(context.Context, pgx.Tx, uuid.UUID) error { return nil }
+
+func (f *deliveryFixture) queueTest(eventType store.EventType) uuid.UUID {
+	f.t.Helper()
+	id, err := f.st.QueueWebhookTest(f.t.Context(), store.WebhookTestRequest{
+		UserID: f.user.ID, SubscriptionID: f.sub.ID, EventType: eventType, Limit: 100, Window: time.Minute, Queue: noJobQueue{},
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+func (f *deliveryFixture) test(eventType store.EventType) (webhooks.TestSend, error) {
+	f.t.Helper()
+	id := f.queueTest(eventType)
+	sent, err := f.d.Test(f.t.Context(), id)
+	if err == nil && sent.Event.ID != id {
+		f.t.Fatalf("test %s sent event %s", id, sent.Event.ID)
+	}
+	return sent, err
+}
+
+func (f *deliveryFixture) loggedTests() []store.WebhookDeliveryLogEntry {
+	f.t.Helper()
+	page, err := f.st.ListWebhookDeliveries(f.t.Context(), f.user.ID, f.sub.ID, store.ListWebhookDeliveriesParams{Limit: store.MaxWebhookDeliveriesLimit})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	var tests []store.WebhookDeliveryLogEntry
+	for _, d := range page.Deliveries {
+		if d.Test {
+			tests = append(tests, d)
+		}
+	}
+	return tests
+}
+
 func TestRealAndTestSendsGiveTheSameErrors(t *testing.T) {
 	for name, change := range map[string]func(*deliveryFixture){
 		"refused address":    func(f *deliveryFixture) { f.setURL("https://10.1.2.3/hook") },
@@ -549,16 +589,20 @@ func TestRealAndTestSendsGiveTheSameErrors(t *testing.T) {
 		"unreadable secret": func(f *deliveryFixture) {
 			f.exec(`UPDATE webhook_subscriptions SET secret_ciphertext = $2 WHERE id = $1`, f.sub.ID, []byte("not sealed"))
 		},
+		"template fails to render": func(f *deliveryFixture) { f.setTemplate(store.WebhookFormatCustom, new(`{"a": "{{meeting.colour}}"}`)) },
 	} {
 		f := newDeliveryFixture(t)
 		change(f)
 		delivered := f.deliver(1, false)
-		test, err := f.d.Test(t.Context(), f.sub, store.EventAgendaPublished)
+		test, err := f.test(store.EventAgendaPublished)
 		if err != nil {
 			t.Fatalf("%s: Test = %v", name, err)
 		}
-		if delivered.Kind != webhooks.Final || test.Result.Err == nil || delivered.Err.Error() != test.Result.Err.Error() || len(f.sender.sent()) != 0 {
+		if delivered.Kind != webhooks.Final || test.Result.Err == nil || delivered.Err.Error() != test.Result.Problem() || len(f.sender.sent()) != 0 {
 			t.Errorf("%s: real %+v, test %+v, requests %d", name, delivered, test.Result, len(f.sender.sent()))
+		}
+		if logged := f.loggedTests(); len(logged) != 1 || logged[0].Attempts[0].Error == nil || *logged[0].Attempts[0].Error != delivered.Err.Error() {
+			t.Errorf("%s: logged tests = %+v", name, logged)
 		}
 	}
 	f := newDeliveryFixture(t)
@@ -575,7 +619,7 @@ func TestTestSendSignsAMarkedSampleAsARealDelivery(t *testing.T) {
 	f.d.Sender = webhooks.NewSender("civic-scanner-test", receiver.SenderOptions()...)
 	f.d.Addresses = receiver.AddressCheck()
 
-	sent, err := f.d.Test(t.Context(), f.sub, store.EventAgendaPublished)
+	sent, err := f.test(store.EventAgendaPublished)
 	if err != nil || !sent.Result.Succeeded() || sent.Result.StatusCode != http.StatusAccepted || !sent.SentAt.Equal(deliveryNow) {
 		t.Fatalf("Test = %+v, %v", sent, err)
 	}
@@ -591,13 +635,25 @@ func TestTestSendSignsAMarkedSampleAsARealDelivery(t *testing.T) {
 		body.Meeting.Title != webhooks.SampleMeetingTitle || body.Message != nil {
 		t.Errorf("body = %s", got[0].Body)
 	}
+	logged := f.loggedTests()
+	if len(logged) != 1 {
+		t.Fatalf("logged tests = %+v", logged)
+	}
+	entry := logged[0]
+	if entry.EventID != sent.Event.ID || entry.EventType != store.EventAgendaPublished || !entry.Succeeded || entry.Meeting.ID != body.Meeting.Id ||
+		entry.Meeting.Title != webhooks.SampleMeetingTitle || !entry.Meeting.StartsAt.Equal(body.Meeting.StartsAt) || !entry.FirstAttemptAt.Equal(deliveryNow) {
+		t.Errorf("log entry = %+v", entry)
+	}
+	if a := entry.Attempts; len(a) != 1 || a[0].Attempt != 1 || a[0].StatusCode == nil || *a[0].StatusCode != http.StatusAccepted || a[0].Error != nil || !a[0].Succeeded {
+		t.Errorf("attempts = %+v", a)
+	}
 }
 
 func TestTestSendLinksTheAgencyPageAndSamplesTheDirectedMessage(t *testing.T) {
 	f := newDeliveryFixture(t)
 	f.d.WebURL = "https://civic.example/"
 	f.setTemplate(store.WebhookFormatSlack, nil)
-	sent, err := f.d.Test(t.Context(), f.sub, store.EventAgendaPublished)
+	sent, err := f.test(store.EventAgendaPublished)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -606,12 +662,10 @@ func TestTestSendLinksTheAgencyPageAndSamplesTheDirectedMessage(t *testing.T) {
 		t.Errorf("without a prompt: body %s", body)
 	}
 
-	prompt := "Tell me about bus fares"
-	f.exec(`UPDATE webhook_subscriptions SET prompt = $2 WHERE id = $1`, f.sub.ID, prompt)
-	f.sub.Prompt = &prompt
+	f.exec(`UPDATE webhook_subscriptions SET prompt = $2 WHERE id = $1`, f.sub.ID, "Tell me about bus fares")
 	for _, format := range []store.WebhookFormat{store.WebhookFormatSlack, store.WebhookFormatStandard} {
 		f.setTemplate(format, nil)
-		if _, err := f.d.Test(t.Context(), f.sub, store.EventAgendaPublished); err != nil {
+		if _, err := f.test(store.EventAgendaPublished); err != nil {
 			t.Fatal(err)
 		}
 		requests := f.sender.sent()
@@ -629,7 +683,7 @@ func TestTestSendRendersACustomTemplate(t *testing.T) {
 	f := newDeliveryFixture(t)
 	template := `{"content":"{{event.label}}: {{meeting.title}}","id":"{{event.id}}","test":"{{event.test}}"}`
 	f.setTemplate(store.WebhookFormatCustom, &template)
-	sent, err := f.d.Test(t.Context(), f.sub, store.EventAgendaChanged)
+	sent, err := f.test(store.EventAgendaChanged)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,16 +697,16 @@ func TestTestSendRendersACustomTemplate(t *testing.T) {
 	}
 }
 
-func TestTestSendIsNeitherRecordedNorCounted(t *testing.T) {
+func TestTestSendIsLoggedOnceAndNeverCountedTowardPausing(t *testing.T) {
 	for _, eventType := range []store.EventType{store.EventAgendaPublished, store.EventAgendaChanged, store.EventTranscriptReady} {
 		f := newDeliveryFixture(t)
 		f.sender.result = webhooks.Result{StatusCode: 500}
 		f.setFailures(webhooks.PauseAfterFailures - 1)
-		first, err := f.d.Test(t.Context(), f.sub, eventType)
+		first, err := f.test(eventType)
 		if err != nil {
 			t.Fatal(err)
 		}
-		second, err := f.d.Test(t.Context(), f.sub, eventType)
+		second, err := f.test(eventType)
 		if err != nil || first.Event.ID == second.Event.ID || first.Event.Type != eventType || first.Result.Succeeded() {
 			t.Errorf("%s: %+v then %+v, %v", eventType, first, second, err)
 		}
@@ -660,25 +714,62 @@ func TestTestSendIsNeitherRecordedNorCounted(t *testing.T) {
 			t.Errorf("%s: a failed test changed the subscription: %+v", eventType, read)
 		}
 		if n := len(f.attempts()); n != 0 {
-			t.Errorf("%s: %d attempts recorded", eventType, n)
+			t.Errorf("%s: %d real attempts recorded", eventType, n)
+		}
+		logged := f.loggedTests()
+		if len(logged) != 2 || logged[0].EventType != eventType || logged[0].Succeeded || logged[1].Succeeded {
+			t.Fatalf("%s: logged tests = %+v", eventType, logged)
+		}
+		for _, entry := range logged {
+			if a := entry.Attempts; len(a) != 1 || a[0].StatusCode == nil || *a[0].StatusCode != 500 || a[0].Error == nil || *a[0].Error != "the endpoint answered 500" {
+				t.Errorf("%s: attempts = %+v", eventType, a)
+			}
+		}
+		if _, err := f.d.Test(t.Context(), first.Event.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s: a recorded test was tried again: %v", eventType, err)
+		}
+		if n := len(f.sender.sent()); n != 2 {
+			t.Errorf("%s: %d requests, want 2", eventType, n)
 		}
 	}
 }
 
-func TestTestSendRefusals(t *testing.T) {
+func TestTestSendWithoutTheSecretKeyIsRecordedAsFailed(t *testing.T) {
+	for name, unsigned := range map[string]func(*deliveryFixture){
+		"no key":    func(f *deliveryFixture) { f.d.Sealer = nil },
+		"no sender": func(f *deliveryFixture) { f.d.Sender = nil },
+	} {
+		f := newDeliveryFixture(t)
+		requests := f.sender
+		unsigned(f)
+		sent, err := f.test(store.EventTranscriptReady)
+		if err != nil || sent.Result.Succeeded() || sent.Result.Problem() != "the test could not be signed; try again later" {
+			t.Fatalf("%s: Test = %+v, %v", name, sent, err)
+		}
+		if n := len(requests.sent()); n != 0 {
+			t.Errorf("%s: %d requests", name, n)
+		}
+		logged := f.loggedTests()
+		if len(logged) != 1 || logged[0].Succeeded || logged[0].Attempts[0].Error == nil || *logged[0].Attempts[0].Error != sent.Result.Problem() {
+			t.Errorf("%s: logged tests = %+v", name, logged)
+		}
+		if read := f.subscription(); read.ConsecutiveFailedEvents != 0 {
+			t.Errorf("%s: counted toward pausing: %+v", name, read)
+		}
+	}
+}
+
+func TestTestSendOfAGoneTest(t *testing.T) {
 	f := newDeliveryFixture(t)
-	gone := f.sub
-	gone.ID = uuid.New()
-	if _, err := f.d.Test(t.Context(), gone, store.EventAgendaPublished); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("unknown subscription: %v", err)
+	if _, err := f.d.Test(t.Context(), uuid.New()); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown test: %v", err)
 	}
-	if _, err := f.d.Test(t.Context(), f.sub, store.EventType("meeting_cancelled")); err == nil {
-		t.Error("an unknown event type was sent")
+	id := f.queueTest(store.EventAgendaPublished)
+	if err := f.st.DeleteWebhookSubscription(t.Context(), f.user.ID, f.sub.ID); err != nil {
+		t.Fatal(err)
 	}
-	unknown := f.sub
-	unknown.PayloadVersion = "v9"
-	if _, err := f.d.Test(t.Context(), unknown, store.EventAgendaPublished); !errors.Is(err, webhooks.ErrUnsupportedVersion) {
-		t.Errorf("unknown payload version: %v", err)
+	if _, err := f.d.Test(t.Context(), id); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("test of a deleted subscription: %v", err)
 	}
 	if n := len(f.sender.sent()); n != 0 {
 		t.Errorf("%d sent", n)

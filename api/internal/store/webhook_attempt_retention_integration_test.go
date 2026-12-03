@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -117,5 +118,45 @@ func TestOldWebhookAttemptsAreDeletedInBatches(t *testing.T) {
 	}
 	if got := loggedEvents(t, s, user.ID, sub.ID); len(got) != 0 {
 		t.Errorf("deliveries left = %v", got)
+	}
+}
+
+func TestOldWebhookTestsAreDeletedWithTheAttempts(t *testing.T) {
+	ctx := t.Context()
+	pool := testdb.Pool(t)
+	s := store.New(pool)
+	f := seedDeliveryFixture(t, pool)
+	user, sub := paidSubscription(t, pool, f.slug, "https://hooks.example/retention-tests", true)
+	before := time.Date(1990, 6, 1, 0, 0, 0, 0, time.UTC)
+	q := &recordingTestQueue{}
+	var ids []uuid.UUID
+	for range 4 {
+		id, err := s.QueueWebhookTest(ctx, testRequest(user, sub, q))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	for i, at := range []time.Time{before.Add(-48 * time.Hour), before.Add(-time.Hour), before.Add(-time.Minute), before} {
+		if _, err := pool.Exec(ctx, `UPDATE webhook_test_deliveries SET requested_at = $2 WHERE id = $1`, ids[i], at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recordAttempt(t, s, sub.ID, f.event.ID, 1, before.Add(-time.Hour), 500, false)
+
+	params := store.OldWebhookAttemptsParams{Before: before, RetryKind: retryKindForRetentionTest, Limit: 2}
+	for i, want := range []int{3, 1, 0} {
+		deleted, err := s.DeleteOldWebhookAttempts(ctx, params)
+		if err != nil || deleted != want {
+			t.Fatalf("batch %d deleted %d, %v; want %d", i, deleted, err, want)
+		}
+	}
+	rows, err := pool.Query(ctx, `SELECT id FROM webhook_test_deliveries WHERE user_id = $1`, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil || len(left) != 1 || left[0] != ids[3] {
+		t.Errorf("tests left = %v, %v; want only %s", left, err, ids[3])
 	}
 }

@@ -29,6 +29,7 @@ function delivery(overrides: Partial<Delivery> = {}): Delivery {
       title: "Board of Directors",
       startsAt: "2026-12-03T18:00:00Z",
     },
+    test: false,
     succeeded: false,
     firstAttemptAt: "2026-11-17T17:38:00Z",
     lastAttemptAt: "2026-11-18T17:40:00Z",
@@ -75,6 +76,23 @@ describe("DeliveryLog", () => {
       ),
     ]);
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("marks a test", () => {
+    render(
+      <DeliveryLog
+        deliveries={[
+          delivery({ test: true }),
+          delivery({ eventId: "11111111-0000-4000-8000-000000000002" }),
+        ]}
+        agencyName="LA Metro"
+        olderHref={null}
+      />,
+    );
+
+    const [test, real] = screen.getAllByRole("listitem");
+    expect(test).toHaveTextContent(/^Failed Test Agenda changed/);
+    expect(real).not.toHaveTextContent("Test");
   });
 
   it("names the attempt that delivered", () => {

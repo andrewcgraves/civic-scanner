@@ -163,21 +163,26 @@ type WebhookAttempt struct {
 	Succeeded      bool
 }
 
-func (s *Store) RecordWebhookAttempt(ctx context.Context, in WebhookAttemptInput) error {
+func attemptOutcome(statusCode int, problem string, succeeded bool) (*int, *string) {
 	var (
 		status  *int
 		message *string
 	)
-	if in.StatusCode != 0 {
-		status = &in.StatusCode
+	if statusCode != 0 {
+		status = &statusCode
 	}
-	if text := truncateUTF8(in.Error, maxWebhookAttemptErrorBytes); text != "" && !in.Succeeded {
+	if text := truncateUTF8(problem, maxWebhookAttemptErrorBytes); text != "" && !succeeded {
 		message = &text
 	}
-	if !in.Succeeded && status == nil && message == nil {
+	if !succeeded && status == nil && message == nil {
 		text := "the delivery failed"
 		message = &text
 	}
+	return status, message
+}
+
+func (s *Store) RecordWebhookAttempt(ctx context.Context, in WebhookAttemptInput) error {
+	status, message := attemptOutcome(in.StatusCode, in.Error, in.Succeeded)
 	duration := max(in.Duration.Milliseconds(), 0)
 	_, err := s.pool.Exec(ctx, `
 INSERT INTO webhook_delivery_attempts (subscription_id, event_id, attempt, started_at, duration_ms, status_code, error, succeeded)

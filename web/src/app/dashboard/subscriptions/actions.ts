@@ -6,8 +6,10 @@ import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
 
 import {
   DEFAULT_EVENT_TYPE,
+  DELIVERIES_PAGE_SIZE,
   isEventType,
   readRetryAfter,
+  testOutcome,
   type TestState,
 } from "./deliveries";
 import { isSubscriptionsEnabled } from "./server";
@@ -316,9 +318,34 @@ export async function sendTest(
     return answer;
   });
   if (result.status === "ok") {
-    return { kind: "sent", result: result.data };
+    return { kind: "queued", testId: result.data.id };
   }
   return testFailure(result, seen.retryAfter);
+}
+
+export async function readTest(id: string, testId: string): Promise<TestState> {
+  if (
+    !(await isSubscriptionsEnabled()) ||
+    !isSubscriptionId(id) ||
+    !isSubscriptionId(testId)
+  ) {
+    return { kind: "gone" };
+  }
+  const result = await callApiAsUser((api) =>
+    api.GET("/webhook-subscriptions/{id}/deliveries", {
+      params: { path: { id }, query: { limit: DELIVERIES_PAGE_SIZE } },
+    }),
+  );
+  switch (result.status) {
+    case "ok":
+      return testOutcome(result.data.deliveries, testId);
+    case "signed-out":
+    case "not-found":
+    case "payment-required":
+      return testFailure(result, null);
+    default:
+      return { kind: "queued", testId };
+  }
 }
 
 export interface PreviewInput {
