@@ -50,6 +50,10 @@ class MergesTest(unittest.TestCase):
         self.assertAuto([dep(), dep(name='vitest', prev='4.1.0', new='4.2.1', kind='minor',
                                     ecosystem='npm_and_yarn', directory='/website')])
 
+    def test_a_held_prefix_only_matches_its_scope(self):
+        self.assertAuto([dep(name='@typescript-eslintish/x', prev='1.0.0', new='1.0.1',
+                             ecosystem='npm_and_yarn', directory='/website')])
+
 
 class HoldsTest(unittest.TestCase):
     def assertHold(self, deps, fragment, **kw):
@@ -102,6 +106,25 @@ class HoldsTest(unittest.TestCase):
     def test_typescript_has_no_semver(self):
         self.assertHold([dep(name='typescript', prev='6.0.2', new='6.1.0', kind='minor',
                              ecosystem='npm_and_yarn', directory='/website')], 'hold list')
+
+    def test_other_ecosystems(self):
+        for ecosystem in ('pip', 'terraform', 'docker_compose', 'bundler', ''):
+            with self.subTest(ecosystem=ecosystem):
+                self.assertHold([dep(name='requests', prev='2.31.0', new='2.32.0', kind='minor',
+                                     ecosystem=ecosystem, directory='/')], 'always wait')
+
+    def test_a_held_ecosystem(self):
+        self.assertHold([dep()], 'go_modules', ecosystems={'go_modules'})
+
+    def test_typescripts_companions(self):
+        for name in ('vue-tsc', 'typescript-eslint', '@typescript-eslint/parser'):
+            with self.subTest(name=name):
+                self.assertHold([dep(name=name, prev='8.1.0', new='8.2.0', kind='minor',
+                                     ecosystem='npm_and_yarn', directory='/website')], 'hold list')
+
+    def test_an_extra_held_prefix(self):
+        self.assertHold([dep(name='@nuxt/kit', prev='3.1.0', new='3.2.0', kind='minor',
+                             ecosystem='npm_and_yarn')], 'hold list', names={'@nuxt/*'})
 
     def test_new_maintainers(self):
         self.assertHold([dep(maintainerChanges=True)], 'new maintainers')

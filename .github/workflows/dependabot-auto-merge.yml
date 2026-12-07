@@ -6,12 +6,14 @@ name: Dependabot auto-merge
 # a pull request merges by itself only when every dependency in it is a
 # semver patch or minor update at 1.0.0 or above (a patch below 1.0), with
 # plain release versions, in a Go module or npm package that is not on the
-# hold list. Majors, 0.x minors, pre-releases, GitHub Actions, Docker images,
-# the Go and Node toolchains and TypeScript always wait for review. A grouped
-# pull request with one such update in it waits as a whole.
+# hold list. Majors, 0.x minors, pre-releases, every other ecosystem
+# (GitHub Actions and Docker included), the Go and Node toolchains, and
+# TypeScript with vue-tsc and typescript-eslint always wait for review. A
+# grouped pull request with one such update in it waits as a whole.
 #
 # Each run, for one Dependabot pull request:
-#   1. Turns auto-merge off, so a new push is never merged on an old verdict.
+#   1. Turns auto-merge off, so a new push is never merged on an old verdict,
+#      and fails the run if it can't.
 #   2. Runs the gate's own tests, then the gate, both from the base branch
 #      (never from the pull request's code), and checks that every commit on
 #      the pull request is Dependabot's and that `main` still requires ci-ok.
@@ -20,7 +22,7 @@ name: Dependabot auto-merge
 #   4. If it may merge: waits for ci-ok to pass on this exact commit, then
 #      turns on auto-merge (squash) pinned to that commit. With the
 #      repository variable DEPENDABOT_AUTO_APPROVE set to "true" it also
-#      approves the pull request, which the code-owner rule on `main` needs;
+#      approves that commit, which the code-owner rule on `main` needs;
 #      without it, nothing merges until you approve.
 #
 # Needs DEPENDABOT_AUTOMERGE_TOKEN as a *Dependabot* secret (workflows that
@@ -34,6 +36,11 @@ name: Dependabot auto-merge
 # worker from `main`. That is why the root package.json (the `railway` CLI
 # that applies .railway/) is held as well, and why the hold lists are short
 # to edit below.
+#
+# The token is given only to the `run` steps that use it, never to the job:
+# on a pull_request event GitHub runs the pull request's own copy of this
+# file, so a Dependabot bump of checkout or fetch-metadata runs new action
+# code, and that code must never see the token.
 on:
   pull_request:
     types: [opened, reopened, synchronize]
@@ -56,17 +63,31 @@ jobs:
       checks: read
     env:
       GH_TOKEN: ${{ github.token }}
-      MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       SHA: ${{ github.event.pull_request.head.sha }}
       BASE: ${{ github.event.pull_request.base.ref }}
       REQUIRED_CHECK: ci-ok
     steps:
+      - name: Check for the merge token
+        id: token
+        env:
+          MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+        run: echo "present=$([[ -n "${MERGE_TOKEN}" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      # Fails the run rather than leave an earlier verdict's auto-merge on.
       - name: Turn auto-merge off until this run decides
+        env:
+          MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
         run: |
-          if [[ -n "${MERGE_TOKEN}" ]]; then
-            GH_TOKEN="${MERGE_TOKEN}" gh pr merge "${PR}" --repo "${REPO}" --disable-auto 2>/dev/null || true
+          set -euo pipefail
+          on() { gh api "repos/${REPO}/pulls/${PR}" --jq '.auto_merge != null'; }
+          if [[ "$(on)" == true ]]; then
+            GH_TOKEN="${MERGE_TOKEN:-${GH_TOKEN}}" gh pr merge "${PR}" --repo "${REPO}" --disable-auto
+            if [[ "$(on)" == true ]]; then
+              echo "::error::auto-merge is still on and could not be turned off"
+              exit 1
+            fi
           fi
 
       # The base branch's copy of the gate: the pull request's own files
@@ -90,10 +111,10 @@ jobs:
         env:
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
           # Repository-specific additions to the gate's hold lists go here.
-          # "/" is the root package.json: the railway CLI that applies
-          # .railway/ to production.
           GATE_HOLD_ECOSYSTEMS: ""
           GATE_HOLD_NAMES: ""
+          # "/" is the root package.json: the railway CLI that applies
+          # .railway/ to production.
           GATE_HOLD_DIRECTORIES: "/"
         run: |
           set -euo pipefail
@@ -130,11 +151,12 @@ jobs:
         env:
           VERDICT: ${{ steps.decide.outputs.verdict }}
           AUTO_APPROVE: ${{ vars.DEPENDABOT_AUTO_APPROVE }}
+          HAS_TOKEN: ${{ steps.token.outputs.present }}
         run: |
           set -euo pipefail
           marker='<!-- dependabot-gate -->'
           if [[ "${VERDICT}" == auto ]]; then
-            if [[ -z "${MERGE_TOKEN}" ]]; then
+            if [[ "${HAS_TOKEN}" != true ]]; then
               text="Safe to merge by the gate's rules, but DEPENDABOT_AUTOMERGE_TOKEN is not set, so it waits for you."
             elif [[ "${AUTO_APPROVE}" == true ]]; then
               text="Safe to merge by the gate's rules. It will be approved and merged once ${REQUIRED_CHECK} passes."
@@ -155,7 +177,7 @@ jobs:
 
       - name: Wait for ci-ok on this commit
         id: ci
-        if: steps.decide.outputs.verdict == 'auto' && env.MERGE_TOKEN != ''
+        if: steps.decide.outputs.verdict == 'auto' && steps.token.outputs.present == 'true'
         run: |
           set -euo pipefail
           deadline=$(( SECONDS + 3600 ))
@@ -176,16 +198,27 @@ jobs:
             sleep 30
           done
 
+      # Approves the exact commit the gate and CI saw; if the pull request has
+      # moved on since, it approves nothing.
       - name: Approve
         if: steps.ci.outputs.green == 'true' && vars.DEPENDABOT_AUTO_APPROVE == 'true'
         env:
-          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
-        run: gh pr review "${PR}" --repo "${REPO}" --approve --body "Passes the Dependabot gate and ${REQUIRED_CHECK}."
+          MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          head="$(gh api "repos/${REPO}/pulls/${PR}" --jq .head.sha)"
+          if [[ "${head}" != "${SHA}" ]]; then
+            echo "::notice::the pull request moved on to ${head}; nothing approved"
+            exit 0
+          fi
+          GH_TOKEN="${MERGE_TOKEN}" gh api "repos/${REPO}/pulls/${PR}/reviews" \
+            -f commit_id="${SHA}" -f event=APPROVE \
+            -f body="Passes the Dependabot gate and ${REQUIRED_CHECK} on ${SHA:0:7}." >/dev/null
 
       # Pinned to the commit the gate and CI saw: a later push is never
       # merged on this run's verdict.
       - name: Turn on auto-merge
         if: steps.ci.outputs.green == 'true'
         env:
-          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
-        run: gh pr merge "${PR}" --repo "${REPO}" --auto --squash --match-head-commit "${SHA}"
+          MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+        run: GH_TOKEN="${MERGE_TOKEN}" gh pr merge "${PR}" --repo "${REPO}" --auto --squash --match-head-commit "${SHA}"

@@ -1,9 +1,10 @@
 # Weekly update PRs, minor and patch grouped per ecosystem and directory; a
 # major gets a PR of its own. .github/workflows/dependabot-auto-merge.yml lets
 # a PR merge by itself once ci-ok passes only when every update in it is a
-# safe patch or minor (see .github/scripts/dependabot_gate.py). Majors, 0.x
-# minors, Actions, Docker images, toolchains and the root package.json always
-# wait for a human. A merge to main deploys to production.
+# safe Go or npm patch or minor (see .github/scripts/dependabot_gate.py).
+# Majors, 0.x minors, Actions, Docker images, toolchains, TypeScript and the
+# root package.json always wait for a human. A merge to main deploys to
+# production.
 version: 2
 updates:
   - package-ecosystem: gomod
