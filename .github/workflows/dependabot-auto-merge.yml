@@ -1,0 +1,191 @@
+name: Dependabot auto-merge
+
+# Lets the safe Dependabot updates merge by themselves once CI is green, and
+# holds everything that might break for a person. Who decides is
+# .github/scripts/dependabot_gate.py; its header lists every rule. In short,
+# a pull request merges by itself only when every dependency in it is a
+# semver patch or minor update at 1.0.0 or above (a patch below 1.0), with
+# plain release versions, in a Go module or npm package that is not on the
+# hold list. Majors, 0.x minors, pre-releases, GitHub Actions, Docker images,
+# the Go and Node toolchains and TypeScript always wait for review. A grouped
+# pull request with one such update in it waits as a whole.
+#
+# Each run, for one Dependabot pull request:
+#   1. Turns auto-merge off, so a new push is never merged on an old verdict.
+#   2. Runs the gate's own tests, then the gate, both from the base branch
+#      (never from the pull request's code), and checks that every commit on
+#      the pull request is Dependabot's and that `main` still requires ci-ok.
+#   3. Says on the pull request what it decided and why, in one comment it
+#      keeps up to date.
+#   4. If it may merge: waits for ci-ok to pass on this exact commit, then
+#      turns on auto-merge (squash) pinned to that commit. With the
+#      repository variable DEPENDABOT_AUTO_APPROVE set to "true" it also
+#      approves the pull request, which the code-owner rule on `main` needs;
+#      without it, nothing merges until you approve.
+#
+# Needs DEPENDABOT_AUTOMERGE_TOKEN as a *Dependabot* secret (workflows that
+# Dependabot starts can't read Actions secrets): a fine-grained token on this
+# repository with Contents and Pull requests read/write. A merge made with
+# GITHUB_TOKEN starts no workflows, so CI's push run on `main` would never
+# check the merged commit. Without the secret, the workflow only comments its
+# verdict.
+#
+# A merge to `main` here is a production deploy: Railway builds the API and
+# worker from `main`. That is why the root package.json (the `railway` CLI
+# that applies .railway/) is held as well, and why the hold lists are short
+# to edit below.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Dependabot auto-merge
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MERGE_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      BASE: ${{ github.event.pull_request.base.ref }}
+      REQUIRED_CHECK: ci-ok
+    steps:
+      - name: Turn auto-merge off until this run decides
+        run: |
+          if [[ -n "${MERGE_TOKEN}" ]]; then
+            GH_TOKEN="${MERGE_TOKEN}" gh pr merge "${PR}" --repo "${REPO}" --disable-auto 2>/dev/null || true
+          fi
+
+      # The base branch's copy of the gate: the pull request's own files
+      # never decide whether it merges.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Test the gate
+        run: python3 .github/scripts/test_dependabot_gate.py
+
+      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        id: meta
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Decide
+        id: decide
+        env:
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+          # Repository-specific additions to the gate's hold lists go here.
+          # "/" is the root package.json: the railway CLI that applies
+          # .railway/ to production.
+          GATE_HOLD_ECOSYSTEMS: ""
+          GATE_HOLD_NAMES: ""
+          GATE_HOLD_DIRECTORIES: "/"
+        run: |
+          set -euo pipefail
+          verdict_file="${RUNNER_TEMP}/verdict.txt"
+          python3 .github/scripts/dependabot_gate.py "${DEPS}" > "${verdict_file}"
+
+          # Somebody else's commit on a Dependabot branch is not Dependabot's
+          # update any more.
+          authors="$(gh api "repos/${REPO}/pulls/${PR}/commits?per_page=100" \
+            --jq '[.[] | .author.login // "unknown"] | unique | join(",")')"
+          if [[ "${authors}" != "dependabot[bot]" ]]; then
+            sed -i '1s/.*/hold/' "${verdict_file}"
+            echo "- the pull request has commits by ${authors}, not only Dependabot" >> "${verdict_file}"
+          fi
+
+          # Auto-merge waits for the checks that `main` requires. If ci-ok is
+          # not one of them, it would merge without CI.
+          if ! gh api "repos/${REPO}/rules/branches/${BASE}" \
+               --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]' \
+               | jq -e --arg c "${REQUIRED_CHECK}" 'index($c) != null' >/dev/null; then
+            sed -i '1s/.*/hold/' "${verdict_file}"
+            echo "- ${BASE} does not require ${REQUIRED_CHECK}, so auto-merge would not wait for CI" >> "${verdict_file}"
+          fi
+
+          verdict="$(head -n 1 "${verdict_file}")"
+          echo "verdict=${verdict}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Dependabot gate: ${verdict}"
+            tail -n +2 "${verdict_file}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "${verdict_file}"
+
+      - name: Say what was decided
+        env:
+          VERDICT: ${{ steps.decide.outputs.verdict }}
+          AUTO_APPROVE: ${{ vars.DEPENDABOT_AUTO_APPROVE }}
+        run: |
+          set -euo pipefail
+          marker='<!-- dependabot-gate -->'
+          if [[ "${VERDICT}" == auto ]]; then
+            if [[ -z "${MERGE_TOKEN}" ]]; then
+              text="Safe to merge by the gate's rules, but DEPENDABOT_AUTOMERGE_TOKEN is not set, so it waits for you."
+            elif [[ "${AUTO_APPROVE}" == true ]]; then
+              text="Safe to merge by the gate's rules. It will be approved and merged once ${REQUIRED_CHECK} passes."
+            else
+              text="Safe to merge by the gate's rules. Once ${REQUIRED_CHECK} passes, auto-merge turns on, and it merges when you approve."
+            fi
+          else
+            text="Held for your review:"$'\n'"$(tail -n +2 "${RUNNER_TEMP}/verdict.txt")"
+          fi
+          body="${marker}"$'\n'"**Dependabot gate** (commit ${SHA:0:7}): ${text}"
+          existing="$(gh api "repos/${REPO}/issues/${PR}/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\")))][0].id // empty")"
+          if [[ -n "${existing}" ]]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${existing}" -f body="${body}" >/dev/null
+          else
+            gh api "repos/${REPO}/issues/${PR}/comments" -f body="${body}" >/dev/null
+          fi
+
+      - name: Wait for ci-ok on this commit
+        id: ci
+        if: steps.decide.outputs.verdict == 'auto' && env.MERGE_TOKEN != ''
+        run: |
+          set -euo pipefail
+          deadline=$(( SECONDS + 3600 ))
+          while :; do
+            latest="$(gh api "repos/${REPO}/commits/${SHA}/check-runs?check_name=${REQUIRED_CHECK}&per_page=100" \
+              --jq '[.check_runs[]] | sort_by(.started_at) | last | "\(.status) \(.conclusion)"')"
+            case "${latest}" in
+              "completed success")
+                echo "green=true" >> "$GITHUB_OUTPUT"; exit 0;;
+              completed*)
+                echo "::notice::${REQUIRED_CHECK} ended ${latest#completed }; nothing merges"
+                exit 0;;
+            esac
+            if (( SECONDS >= deadline )); then
+              echo "::notice::${REQUIRED_CHECK} has not passed after an hour; nothing merges"
+              exit 0
+            fi
+            sleep 30
+          done
+
+      - name: Approve
+        if: steps.ci.outputs.green == 'true' && vars.DEPENDABOT_AUTO_APPROVE == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+        run: gh pr review "${PR}" --repo "${REPO}" --approve --body "Passes the Dependabot gate and ${REQUIRED_CHECK}."
+
+      # Pinned to the commit the gate and CI saw: a later push is never
+      # merged on this run's verdict.
+      - name: Turn on auto-merge
+        if: steps.ci.outputs.green == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN }}
+        run: gh pr merge "${PR}" --repo "${REPO}" --auto --squash --match-head-commit "${SHA}"
