@@ -3,6 +3,6 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
-    "railway": "3.19.1"
+    "railway": "3.20.3"
   }
 }
