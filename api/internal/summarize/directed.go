@@ -126,7 +126,7 @@ func Directed(ctx context.Context, client llm.Client, tier llm.Tier, source Dire
 	}
 	result.Message = clean(message, MaxSummaryBytes, note)
 	if result.Message == "" {
-		return result, &llm.Error{Retryable: true, Err: errors.New("relevant reply has an empty message after cleaning")}
+		return result, &llm.Error{Retryable: true, Err: fmt.Errorf("%w: relevant reply has an empty message after cleaning", ErrUnreadableDirection)}
 	}
 	result.Relevant = true
 	return result, nil

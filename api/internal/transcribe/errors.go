@@ -10,6 +10,7 @@ var (
 	ErrResponseTooLarge = errors.New("transcribe: response too large")
 	ErrChunkTooLarge    = errors.New("transcribe: audio chunk exceeds the upload limit")
 	ErrInvalidChunking  = errors.New("transcribe: chunk overlap must be shorter than the chunk length")
+	ErrInvalidReply     = errors.New("transcribe: invalid reply")
 )
 
 type Error struct {

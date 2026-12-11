@@ -185,8 +185,8 @@ func TestCompleteEmptyReplyIsRetryable(t *testing.T) {
 
 			_, err := llm.New(gatewayConfig(srv.URL)).Complete(t.Context(), llm.Request{Tier: llm.TierRoutine, User: "u"})
 
-			if err == nil || !llm.IsRetryable(err) {
-				t.Errorf("err = %v, want a retryable error", err)
+			if !errors.Is(err, llm.ErrEmptyReply) || !llm.IsRetryable(err) {
+				t.Errorf("err = %v, want a retryable ErrEmptyReply", err)
 			}
 		})
 	}

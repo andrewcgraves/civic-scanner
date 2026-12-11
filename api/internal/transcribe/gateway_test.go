@@ -521,3 +521,46 @@ func TestGatewayCanceledContextIsRetryable(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestGatewayRefusesAReplyOutOfTimeOrder(t *testing.T) {
+	for name, reply := range map[string]string{
+		"segments": `{"text": "b a", "segments": [
+			{"text": "b", "startSecond": 2, "endSecond": 3},
+			{"text": "a", "startSecond": 0, "endSecond": 1}
+		]}`,
+		"azure phrases": `{"text": "b a", "providerMetadata": {"azure": {"phrases": [
+			{"text": "b", "offsetMilliseconds": 2000, "durationMilliseconds": 500},
+			{"text": "a", "offsetMilliseconds": 0, "durationMilliseconds": 500}
+		]}}}`,
+		"elevenlabs words": `{"text": "b a", "providerMetadata": {"elevenlabs": {"words": [
+			{"text": "b", "type": "word", "start": 2, "end": 3},
+			{"text": "a", "type": "word", "start": 0, "end": 1}
+		]}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := gatewayServer(t, reply)
+			defer srv.Close()
+
+			got, err := transcribe.New(gatewayConfig(srv.URL)).Transcribe(t.Context(), audioFile(t, "audio"))
+
+			if !errors.Is(err, transcribe.ErrInvalidReply) || transcribe.IsRetryable(err) || got.Text != "" {
+				t.Errorf("Transcribe = %+v, %v; want a final ErrInvalidReply", got, err)
+			}
+		})
+	}
+}
+
+func TestGatewayAcceptsTiesAndOverlapsInTimeOrder(t *testing.T) {
+	srv := gatewayServer(t, `{"text": "a b c", "segments": [
+		{"text": "a", "startSecond": 0, "endSecond": 2},
+		{"text": "b", "startSecond": 0, "endSecond": 1},
+		{"text": "c", "startSecond": 1.5, "endSecond": 1.2}
+	]}`)
+	defer srv.Close()
+
+	got, err := transcribe.New(gatewayConfig(srv.URL)).Transcribe(t.Context(), audioFile(t, "audio"))
+
+	if err != nil || len(got.Segments) != 3 || got.Text != "a b c" {
+		t.Errorf("Transcribe = %+v, %v", got, err)
+	}
+}

@@ -94,12 +94,36 @@ func (g *gateway) transcribeFile(ctx context.Context, path string) (Transcript, 
 		return Transcript{}, &Error{Retryable: true, Err: fmt.Errorf("decode response: %w", err)}
 	}
 	segments := gatewaySegments(parsed)
-	return Transcript{
+	t := Transcript{
 		Text:     joinText(segments, parsed.Text),
 		Segments: segments,
 		Words:    gatewayWords(parsed.ProviderMetadata.ElevenLabs.Words),
 		Duration: seconds(parsed.DurationInSeconds),
-	}, nil
+	}
+	if err := validateReply(parsed, t); err != nil {
+		return Transcript{}, err
+	}
+	return t, nil
+}
+
+func validateReply(r gatewayReply, t Transcript) error {
+	words := r.ProviderMetadata.ElevenLabs.Words
+	if i := outOfOrder(len(words), func(i int) float64 { return words[i].Start }); i > 0 {
+		return fmt.Errorf("%w: word %d starts before the word ahead of it", ErrInvalidReply, i)
+	}
+	if i := outOfOrder(len(t.Segments), func(i int) float64 { return t.Segments[i].Start.Seconds() }); i > 0 {
+		return fmt.Errorf("%w: segment %d starts before the segment ahead of it", ErrInvalidReply, i)
+	}
+	return nil
+}
+
+func outOfOrder(n int, start func(int) float64) int {
+	for i := 1; i < n; i++ {
+		if start(i) < start(i-1) {
+			return i
+		}
+	}
+	return 0
 }
 
 func (g *gateway) requestSuffix() (string, error) {
