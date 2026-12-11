@@ -62,6 +62,10 @@ lint-migrations: ## Lint SQL migrations with Squawk
 $(GOLANGCI_LINT):
 	GOBIN=$(GOLANGCI_LINT_DIR) GOTOOLCHAIN=go$(GO_VERSION) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
+.PHONY: golangci-lint-path
+golangci-lint-path:
+	@echo $(GOLANGCI_LINT)
+
 .PHONY: lint-api
 lint-api: $(GOLANGCI_LINT) ## go vet + golangci-lint (the CI version, built on first use)
 	cd api && go vet ./... && $(GOLANGCI_LINT) run
