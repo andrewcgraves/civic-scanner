@@ -3,21 +3,20 @@ import { describe, expect, it } from "vitest";
 
 import { AgencyMeetingList } from "./agency-meeting-list";
 
-const MEETINGS = [
-  {
-    id: "11111111-1111-4111-8111-111111111111",
-    title: "Board of Directors",
-    startsAt: "2027-01-20T17:00:00Z",
-    status: "cancelled" as const,
-    sourceUrl: "https://metro.legistar.com/m/1",
-  },
-  {
-    id: "22222222-2222-4222-8222-222222222222",
-    title: "Finance Committee",
-    startsAt: "2027-01-08T17:00:00Z",
-    status: "held" as const,
-  },
-];
+const BOARD = {
+  id: "11111111-1111-4111-8111-111111111111",
+  title: "Board of Directors",
+  startsAt: "2027-01-20T17:00:00Z",
+  status: "cancelled" as const,
+  sourceUrl: "https://metro.legistar.com/m/1",
+};
+const FINANCE = {
+  id: "22222222-2222-4222-8222-222222222222",
+  title: "Finance Committee",
+  startsAt: "2027-01-08T17:00:00Z",
+  status: "held" as const,
+};
+const MEETINGS = [BOARD, FINANCE];
 
 const NOW = new Date("2027-01-15T12:00:00Z");
 
@@ -47,14 +46,14 @@ describe("AgencyMeetingList", () => {
 
     const [passed, upcoming] = within(
       screen.getByRole("list", { name: "Meetings" }),
-    ).getAllByRole("listitem");
+    ).getAllByRole("listitem") as [HTMLElement, HTMLElement];
     expect(passed).toHaveTextContent("Planning CommitteeDate passed");
     expect(passed).not.toHaveTextContent("Scheduled");
-    expect(within(passed!).getByText("Date passed")).toHaveClass(
+    expect(within(passed).getByText("Date passed")).toHaveClass(
       "bg-surface-muted",
     );
     expect(upcoming).toHaveTextContent("Audit CommitteeScheduled");
-    expect(within(upcoming!).getByText("Scheduled")).toHaveClass(
+    expect(within(upcoming).getByText("Scheduled")).toHaveClass(
       "bg-scheduled-surface",
     );
   });
@@ -96,16 +95,16 @@ describe("AgencyMeetingList", () => {
 
     const items = within(
       screen.getByRole("list", { name: "Past meetings" }),
-    ).getAllByRole("listitem");
+    ).getAllByRole("listitem") as [HTMLElement, HTMLElement];
     expect(items[0]).toHaveTextContent(
       "Board of DirectorsCancelledWednesday, January 20, 2027 at 9:00 AM PST",
     );
-    expect(within(items[0]!).getByRole("link")).toHaveAttribute(
+    expect(within(items[0]).getByRole("link")).toHaveAttribute(
       "href",
       "https://metro.legistar.com/m/1",
     );
     expect(items[1]).toHaveTextContent("Finance CommitteeHeld");
-    expect(within(items[1]!).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(items[1]).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("encodes meeting ids in links", () => {
@@ -113,7 +112,7 @@ describe("AgencyMeetingList", () => {
       <AgencyMeetingList
         label="Past meetings"
         now={NOW}
-        meetings={[{ ...MEETINGS[1]!, id: "../../evil?x=1#y" }]}
+        meetings={[{ ...FINANCE, id: "../../evil?x=1#y" }]}
         linkToMeetings
       />,
     );
@@ -129,7 +128,7 @@ describe("AgencyMeetingList", () => {
       <AgencyMeetingList
         label="Past meetings"
         now={NOW}
-        meetings={[{ ...MEETINGS[0]!, sourceUrl: "javascript:alert(1)" }]}
+        meetings={[{ ...BOARD, sourceUrl: "javascript:alert(1)" }]}
         linkToMeetings={false}
       />,
     );

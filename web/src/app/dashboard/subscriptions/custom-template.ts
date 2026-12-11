@@ -149,23 +149,23 @@ export function locate(text: string, index: number): Location {
   const before = text.slice(0, start);
   return {
     line: before.split("\n").length,
-    column: [...text.slice(start, at)].length + 1,
+    column: Array.from(text.slice(start, at)).length + 1,
     text: text.slice(start, end === -1 ? undefined : end),
   };
 }
 
 export function excerpt(location: Location): string {
   const line = String(location.line);
-  const shown = [...location.text].slice(0, EXCERPT_LIMIT).join("");
+  const shown = Array.from(location.text).slice(0, EXCERPT_LIMIT).join("");
   const column = Math.min(location.column, EXCERPT_LIMIT + 1);
   return `${line} | ${shown}\n${" ".repeat(line.length)} | ${" ".repeat(column - 1)}^`;
 }
 
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (const [i, left] of [...a].entries()) {
+  for (const [i, left] of Array.from(a).entries()) {
     const next = [i + 1];
-    for (const [j, right] of [...b].entries()) {
+    for (const [j, right] of Array.from(b).entries()) {
       next.push(
         Math.min(
           (row[j + 1] ?? 0) + 1,

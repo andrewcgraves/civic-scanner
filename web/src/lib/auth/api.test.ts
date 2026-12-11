@@ -34,7 +34,7 @@ const ME = {
   createdAt: "2026-11-01T00:00:00Z",
 };
 
-function apiResponse(status: number, body: unknown = undefined) {
+function apiResponse(status: number, body?: unknown) {
   return () =>
     Promise.resolve(
       body === undefined

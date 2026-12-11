@@ -56,7 +56,7 @@ export function onlyAllowed(
   return {
     uuid,
     event,
-    timestamp,
+    ...(timestamp === undefined ? {} : { timestamp }),
     properties: {
       ...Object.fromEntries(
         allowed

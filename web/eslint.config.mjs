@@ -10,7 +10,7 @@ export default defineConfig([
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: [
-      tseslint.configs.recommendedTypeChecked,
+      tseslint.configs.strictTypeChecked,
       tseslint.configs.stylisticTypeChecked,
     ],
     languageOptions: {
@@ -21,6 +21,17 @@ export default defineConfig([
     },
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/restrict-template-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNever: false,
+          allowNullish: false,
+          allowRegExp: false,
+          allowNumber: true,
+        },
+      ],
       "no-restricted-properties": [
         "error",
         {

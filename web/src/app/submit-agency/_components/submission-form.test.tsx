@@ -164,7 +164,7 @@ describe("SubmissionForm", () => {
   });
 
   it("disables the button while sending", async () => {
-    let release = () => undefined as void;
+    let release: () => void = () => undefined;
     mocks.pending = new Promise<void>((resolve) => {
       release = resolve;
     });

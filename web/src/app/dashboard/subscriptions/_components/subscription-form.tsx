@@ -171,7 +171,7 @@ export function SubscriptionForm({
             url: mode.url,
             format: mode.format,
             template: mode.template ?? "",
-            prompt: mode.prompt,
+            ...(mode.prompt === undefined ? {} : { prompt: mode.prompt }),
           },
     ),
   );

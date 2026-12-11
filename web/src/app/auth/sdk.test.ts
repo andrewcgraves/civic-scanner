@@ -23,7 +23,7 @@ const EMAIL = "person@example.com";
 
 interface StoredCookie {
   value: string;
-  options?: Record<string, unknown>;
+  options?: Record<string, unknown> | undefined;
 }
 
 const store = vi.hoisted(() => ({
@@ -245,10 +245,10 @@ describe("AuthKit, unmocked", () => {
     "round-trips returnTo %j through the sealed state to %s",
     async (returnTo, expected) => {
       const { location, verifiers } = await startSignIn(returnTo);
-      const [name, verifier] = verifiers[0] ?? [];
+      const [name, verifier] = verifiers[0] ?? ["", { value: "" }];
       const state = location.searchParams.get("state") ?? "";
 
-      const response = await finishSignIn(state, `${name}=${verifier?.value}`);
+      const response = await finishSignIn(state, `${name}=${verifier.value}`);
 
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe(expected);
@@ -257,10 +257,10 @@ describe("AuthKit, unmocked", () => {
 
   it("exchanges the code with the PKCE verifier and seals the session in a secure cookie", async () => {
     const { location, verifiers } = await startSignIn("/");
-    const [name, verifier] = verifiers[0] ?? [];
+    const [name, verifier] = verifiers[0] ?? ["", { value: "" }];
     const state = location.searchParams.get("state") ?? "";
 
-    const response = await finishSignIn(state, `${name}=${verifier?.value}`);
+    const response = await finishSignIn(state, `${name}=${verifier.value}`);
 
     const exchange = requests.find(
       ({ url }) => url === "/user_management/authenticate",
@@ -291,14 +291,14 @@ describe("AuthKit, unmocked", () => {
   it("rejects a callback whose state does not match the verifier cookie, without contacting WorkOS", async () => {
     const first = await startSignIn("/");
     const second = await startSignIn("/");
-    const [name, verifier] = first.verifiers[0] ?? [];
+    const [name, verifier] = first.verifiers[0] ?? ["", { value: "" }];
     const otherState = second.location.searchParams.get("state") ?? "";
     requests.length = 0;
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const response = await finishSignIn(
       otherState,
-      `${name}=${verifier?.value}`,
+      `${name}=${verifier.value}`,
     );
 
     expect(response.status).toBe(400);

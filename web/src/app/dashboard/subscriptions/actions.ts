@@ -138,7 +138,7 @@ export async function createSubscription(
       body: {
         agency: values.agency,
         url: values.url.trim(),
-        format: isFormat(values.format) ? values.format : undefined,
+        ...(isFormat(values.format) ? { format: values.format } : {}),
         ...sentTemplate(values),
         ...createdPrompt(formData, values),
       },
@@ -192,7 +192,7 @@ export async function updateSubscription(
       params: { path: { id } },
       body: {
         url: values.url.trim(),
-        format: isFormat(values.format) ? values.format : undefined,
+        ...(isFormat(values.format) ? { format: values.format } : {}),
         ...sentTemplate(values),
         ...updatedPrompt(formData, values),
       },

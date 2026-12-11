@@ -153,12 +153,16 @@ describe("SubscriptionList", () => {
       />,
     );
 
-    const rows = screen.getAllByRole("listitem");
-    const line = within(rows[0]!).getByText("Directed prompt:").closest("p");
+    const rows = screen.getAllByRole("listitem") as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    const line = within(rows[0]).getByText("Directed prompt:").closest("p");
     expect(line).toHaveTextContent(`Directed prompt: ${prompt}`);
     expect(line).toHaveClass("line-clamp-2");
-    expect(within(rows[1]!).queryByText(/Directed prompt/)).toBeNull();
-    expect(within(rows[2]!).queryByText(/Directed prompt/)).toBeNull();
+    expect(within(rows[1]).queryByText(/Directed prompt/)).toBeNull();
+    expect(within(rows[2]).queryByText(/Directed prompt/)).toBeNull();
   });
 
   it("hides a saved prompt while directed prompts are off", () => {

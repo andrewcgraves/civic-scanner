@@ -71,7 +71,7 @@ async function sentEvents(): Promise<SentEvent[]> {
       { batch?: SentEvent[] } | SentEvent | SentEvent[];
     if (Array.isArray(parsed)) {
       events.push(...parsed);
-    } else if ("batch" in parsed && parsed.batch !== undefined) {
+    } else if ("batch" in parsed) {
       events.push(...parsed.batch);
     } else {
       events.push(parsed as SentEvent);
