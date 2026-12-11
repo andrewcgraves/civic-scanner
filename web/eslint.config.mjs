@@ -18,6 +18,8 @@ const PAGE_LINK_RULES = [
   "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
   "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
   "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > MemberExpression[object.name='routes']",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > CallExpression > MemberExpression.callee[object.name='routes']:not([property.name=/^(signIn|agencyFeed)$/])",
 ].map((selector) => ({
   selector,
   message: "Link to pages with next/link.",
