@@ -2,8 +2,11 @@ package migrations
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"time"
 
@@ -78,4 +81,25 @@ func withTimeouts(ctx context.Context, pool *pgxpool.Pool, timeouts config.Migra
 
 func milliseconds(d time.Duration) string {
 	return fmt.Sprintf("%dms", d.Milliseconds())
+}
+
+func Fingerprint() (string, error) {
+	return fingerprint(files)
+}
+
+func fingerprint(fsys fs.FS) (string, error) {
+	names, err := fs.Glob(fsys, "*.sql")
+	if err != nil {
+		return "", fmt.Errorf("list migrations: %w", err)
+	}
+	h := sha256.New()
+	for _, name := range names {
+		body, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return "", fmt.Errorf("read migration %s: %w", name, err)
+		}
+		_, _ = fmt.Fprintf(h, "%s\x00%d\x00", name, len(body))
+		h.Write(body)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
