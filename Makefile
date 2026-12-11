@@ -6,10 +6,14 @@ GO_VERSION := $(shell awk '$$1 == "go" {print $$2}' api/go.mod)
 GOLANGCI_LINT_DIR := $(CURDIR)/api/bin/golangci-lint-$(GOLANGCI_LINT_VERSION)-go$(GO_VERSION)
 GOLANGCI_LINT := $(GOLANGCI_LINT_DIR)/golangci-lint
 
-DATABASE_URL ?= postgres://civic:civic@localhost:5432/civic?sslmode=disable
+POSTGRES_PORT ?= 5432
+OBJECTSTORE_PORT ?= 9090
+export POSTGRES_PORT OBJECTSTORE_PORT
+
+DATABASE_URL ?= postgres://civic:civic@localhost:$(POSTGRES_PORT)/civic?sslmode=disable
 export DATABASE_URL
 
-STORAGE_ENDPOINT ?= http://localhost:9090
+STORAGE_ENDPOINT ?= http://localhost:$(OBJECTSTORE_PORT)
 STORAGE_BUCKET ?= civic-audio
 STORAGE_ACCESS_KEY_ID ?= civic
 STORAGE_SECRET_ACCESS_KEY ?= civic-secret
@@ -69,7 +73,7 @@ golangci-lint-path:
 
 .PHONY: lint-api
 lint-api: $(GOLANGCI_LINT) ## go vet + golangci-lint (the CI version, built on first use)
-	cd api && go vet ./... && $(GOLANGCI_LINT) run
+	cd api && go vet ./... && $(GOLANGCI_LINT) run --allow-parallel-runners
 
 .PHONY: lint-web
 lint-web: ## eslint, prettier check, typecheck
@@ -105,4 +109,5 @@ coverage: ## Unit + integration coverage for api (needs make dev-db) and web; fa
 prepush: install lint test generate-check build ## Run before every push: install, every linter, unit tests, codegen drift, build (no Docker)
 
 .PHONY: ci
-ci: install lint test generate-check build dev-db coverage ## Everything CI runs
+ci: install lint test generate-check build ## Everything CI runs, on its own Postgres and object store so checkouts can run it at once
+	.github/scripts/with-test-services.sh $(MAKE) coverage
