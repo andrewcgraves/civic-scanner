@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -34,7 +33,7 @@ func apiRoutes(h *Handler, logger *slog.Logger, admin map[string]adminRoute) fun
 
 func newRouter(h *Handler, logger *slog.Logger, admin map[string]adminRoute, routes func(chi.Router)) *chi.Mux {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, requestLogger(logger), recoverer(logger), joinHeaderLines("If-None-Match"), captureBody(maxRequestBodyBytes, map[string]int64{
+	r.Use(middleware.RequestID, requestLogger(logger, h.clock), recoverer(logger), joinHeaderLines("If-None-Match"), captureBody(maxRequestBodyBytes, map[string]int64{
 		stripeWebhookPath:           maxStripeEventBytes,
 		webhookSubscriptionsPattern: maxWebhookBodyBytes,
 		webhookTemplatesPath:        maxWebhookBodyBytes,
@@ -92,10 +91,10 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	_ = json.NewEncoder(w).Encode(v1.Error{Code: code, Message: message})
 }
 
-func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+func requestLogger(logger *slog.Logger, c clock.Clock) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := clock.System{}.Now()
+			start := c.Now()
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
 			logger.InfoContext(r.Context(), "http request",
@@ -103,7 +102,7 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 				"path", r.URL.Path,
 				"status", ww.Status(),
 				"bytes", ww.BytesWritten(),
-				"duration_ms", time.Since(start).Milliseconds(),
+				"duration_ms", c.Now().Sub(start).Milliseconds(),
 				"request_id", middleware.GetReqID(r.Context()),
 			)
 		})

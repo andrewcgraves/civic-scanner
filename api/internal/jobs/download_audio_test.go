@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
@@ -138,6 +139,7 @@ func TestFailurePolicy(t *testing.T) {
 func TestSweepAudioTempRemovesOnlyOldAudioDirectories(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
+	at := clock.Func(func() time.Time { return now })
 	old := now.Add(-3 * time.Hour)
 	for _, name := range []string{AudioTempPrefix + "old", AudioTempPrefix + "new", "other-old"} {
 		if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
@@ -152,7 +154,7 @@ func TestSweepAudioTempRemovesOnlyOldAudioDirectories(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	removed, err := SweepAudioTemp(dir, 2*time.Hour, now)
+	removed, err := SweepAudioTemp(dir, 2*time.Hour, at)
 	if err != nil || removed != 1 {
 		t.Fatalf("SweepAudioTemp = %d, %v; want 1", removed, err)
 	}
@@ -164,10 +166,10 @@ func TestSweepAudioTempRemovesOnlyOldAudioDirectories(t *testing.T) {
 	if strings.Join(names, ",") != AudioTempPrefix+"file,"+AudioTempPrefix+"new,other-old" {
 		t.Errorf("left %v", names)
 	}
-	if _, err := SweepAudioTemp(filepath.Join(dir, "missing"), time.Hour, now); err == nil {
+	if _, err := SweepAudioTemp(filepath.Join(dir, "missing"), time.Hour, at); err == nil {
 		t.Error("SweepAudioTemp on a missing directory returned no error")
 	}
-	if _, err := SweepAudioTemp("", 24*365*time.Hour, now); err != nil {
+	if _, err := SweepAudioTemp("", 24*365*time.Hour, at); err != nil {
 		t.Errorf("SweepAudioTemp on the default directory = %v", err)
 	}
 }

@@ -63,6 +63,7 @@ type Sender struct {
 	dialer    netguard.Dialer
 	userAgent string
 	timeout   time.Duration
+	clock     clock.Clock
 }
 
 type SenderOption func(*Sender, *tls.Config)
@@ -84,7 +85,7 @@ func WithTimeout(d time.Duration) SenderOption {
 }
 
 func NewSender(userAgent string, opts ...SenderOption) *Sender {
-	s := &Sender{userAgent: userAgent, timeout: DefaultRequestTimeout}
+	s := &Sender{userAgent: userAgent, timeout: DefaultRequestTimeout, clock: clock.System{}}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 	for _, opt := range opts {
 		opt(s, tlsConfig)
@@ -105,9 +106,9 @@ func NewSender(userAgent string, opts ...SenderOption) *Sender {
 }
 
 func (s *Sender) Send(ctx context.Context, req Request) Result {
-	start := clock.System{}.Now()
+	start := s.clock.Now()
 	result := s.send(ctx, req)
-	result.Duration = time.Since(start)
+	result.Duration = s.clock.Now().Sub(start)
 	return result
 }
 

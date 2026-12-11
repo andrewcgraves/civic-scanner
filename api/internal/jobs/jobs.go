@@ -188,6 +188,7 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		storage:  cfg.Storage,
 		settings: cfg.Transcription,
 		enabled:  cfg.Enabled,
+		clock:    cfg.Clock,
 		tempDir:  cfg.AudioTempDir,
 	})
 	river.AddWorker(workers, &EnqueueTranscriptionsWorker{

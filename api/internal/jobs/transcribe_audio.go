@@ -156,6 +156,7 @@ type TranscribeAudioWorker struct {
 	storage  storage.Store
 	settings Transcription
 	enabled  featureflags.Func
+	clock    clock.Clock
 	tempDir  string
 }
 
@@ -219,7 +220,7 @@ func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[Transcr
 
 	checkpoint := newChunkCheckpoint(w.storage, logger, TranscriptObjectsPrefix(id),
 		ChunkCheckpointPrefix(id, info, CheckpointInputs{Model: w.settings.Model, ProviderOptions: w.settings.ProviderOptions}))
-	started := clock.System{}.Now()
+	started := w.clock.Now()
 	t, err := w.transcribe(ctx, path, dir, checkpoint)
 	if errors.Is(err, transcribe.ErrNotConfigured) {
 		logger.InfoContext(ctx, "transcription skipped: transcription not configured")
@@ -233,7 +234,7 @@ func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[Transcr
 		return w.cancel(ctx, logger, id, err)
 	}
 	logger = logger.With("audio_bytes", info.Size, "duration", t.Duration, "segments", len(in.Segments), "text_bytes", len(in.Text),
-		"took", time.Since(started).Round(time.Second), "chunks_reused", checkpoint.reused())
+		"took", w.clock.Now().Sub(started).Round(time.Second), "chunks_reused", checkpoint.reused())
 	return w.save(ctx, logger, in, checkpoint)
 }
 

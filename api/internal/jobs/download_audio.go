@@ -135,7 +135,7 @@ func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 	if rec.Audio != nil || rec.AudioDeletedAt != nil {
 		return nil
 	}
-	if _, wait := waiting(rec, e.now()); wait {
+	if _, wait := waiting(rec, e.Clock.Now()); wait {
 		return nil
 	}
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
@@ -146,13 +146,6 @@ func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 		return fmt.Errorf("enqueue download audio: %w", err)
 	}
 	return nil
-}
-
-func (e EnqueueDownloadAudio) now() time.Time {
-	if e.Clock == nil {
-		return clock.System{}.Now()
-	}
-	return e.Clock.Now()
 }
 
 type FollowUps []FollowUp
@@ -166,7 +159,7 @@ func (f FollowUps) MeetingUpserted(ctx context.Context, tx pgx.Tx, m UpsertedMee
 	return nil
 }
 
-func SweepAudioTemp(dir string, olderThan time.Duration, now time.Time) (int, error) {
+func SweepAudioTemp(dir string, olderThan time.Duration, c clock.Clock) (int, error) {
 	if dir == "" {
 		dir = os.TempDir()
 	}
@@ -174,6 +167,7 @@ func SweepAudioTemp(dir string, olderThan time.Duration, now time.Time) (int, er
 	if err != nil {
 		return 0, fmt.Errorf("sweep audio temp: %w", err)
 	}
+	now := c.Now()
 	removed := 0
 	for _, entry := range entries {
 		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), AudioTempPrefix) {

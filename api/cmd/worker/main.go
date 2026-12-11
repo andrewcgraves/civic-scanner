@@ -156,7 +156,7 @@ func run(ctx context.Context) error {
 		logger.WarnContext(ctx, "object storage not configured: download_audio jobs will be cancelled; set the STORAGE_* variables before turning on the flag",
 			"flag", featureflags.DownloadAudio, "flag_on_now", featureflags.Enabled(ctx, featureflags.DownloadAudio))
 	}
-	if removed, err := jobs.SweepAudioTemp("", cfg.Audio.Timeout+time.Hour, clock.System{}.Now()); err != nil {
+	if removed, err := jobs.SweepAudioTemp("", cfg.Audio.Timeout+time.Hour, clock.System{}); err != nil {
 		logger.WarnContext(ctx, "stale audio temp directories not swept", "error", err)
 	} else if removed > 0 {
 		logger.InfoContext(ctx, "stale audio temp directories removed", "count", removed)

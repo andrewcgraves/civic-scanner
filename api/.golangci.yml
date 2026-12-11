@@ -16,11 +16,15 @@ linters:
     - sqlclosecheck
   settings:
     forbidigo:
+      analyze-types: true
       forbid:
         - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
           msg: build clients with internal/httpclient
         - pattern: ^time\.Now$
           msg: read the time through a clock.Clock from internal/clock
+        - pattern: ^clock\.(System|UTC)\.Now$
+          pkg: ^github\.com/andrewcgraves/civic-scanner/api/internal/clock$
+          msg: inject a clock.Clock and call Now on it; use clock.System{} or clock.UTC{} only as a value
   exclusions:
     generated: lax
     paths:
