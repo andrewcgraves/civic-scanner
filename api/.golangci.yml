@@ -10,6 +10,7 @@ linters:
     - bodyclose
     - depguard
     - errorlint
+    - exhaustive
     - forbidigo
     - gosec
     - misspell
@@ -64,6 +65,8 @@ linters:
           deny:
             - pkg: github.com/jackc/pgx
               desc: Postgres is used only through internal/store, internal/jobs and migrations
+    exhaustive:
+      ignore-types: ^(golang\.org/x/net/html|syscall|github\.com/anthropics/anthropic-sdk-go)
     forbidigo:
       forbid:
         - pattern: ^os\.(Getenv|LookupEnv|Environ)$

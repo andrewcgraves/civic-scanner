@@ -72,9 +72,9 @@ func (t title) agrees(day time.Time) bool {
 		return t.date.Year() == day.Year() && t.date.Month() == day.Month() && t.date.Day() == day.Day()
 	case monthDate:
 		return t.date.Year() == day.Year() && t.date.Month() == day.Month()
-	default:
-		return true
+	case noDate:
 	}
+	return true
 }
 
 func (t title) overlaps(window windowDays) bool {
