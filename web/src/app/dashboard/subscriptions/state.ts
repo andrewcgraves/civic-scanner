@@ -1,3 +1,4 @@
+import { unionMembers } from "@/lib/api/union";
 import type { components } from "@/lib/api/v1";
 import { isSlug } from "@/lib/ids";
 import { routes } from "@/lib/routes";
@@ -46,12 +47,12 @@ const FIELDS: readonly SubscriptionField[] = [
 
 export type SubscriptionValues = Record<SubscriptionField, string>;
 
-export const FORMATS: readonly SubscriptionFormat[] = [
+export const FORMATS = unionMembers<SubscriptionFormat>()([
   "standard",
   "discord",
   "slack",
   "custom",
-];
+]);
 
 export const DEFAULT_FORMAT: SubscriptionFormat = "standard";
 
@@ -113,11 +114,15 @@ export const PROMPT_INVALID =
 export const PROMPTS_UNAVAILABLE =
   "Directed prompts are not available on your account right now. Clear the prompt to save without one.";
 
-const PROMPT_CODES: Record<string, string> = {
+const PROMPT_CODES = {
   prompt_too_long: PROMPT_TOO_LONG,
   invalid_prompt: PROMPT_INVALID,
   prompts_unavailable: PROMPTS_UNAVAILABLE,
-};
+} as const;
+
+function isPromptCode(code: unknown): code is keyof typeof PROMPT_CODES {
+  return typeof code === "string" && Object.hasOwn(PROMPT_CODES, code);
+}
 
 const PROMPT_FORBIDDEN = /(?![\n\t])[\p{Cc}\ufffd]/u;
 
@@ -332,7 +337,7 @@ export function rejection(
   if (code === "unknown_agency") {
     return { errors: { agency: "Choose an agency from the list." } };
   }
-  if (typeof code === "string" && Object.hasOwn(PROMPT_CODES, code)) {
+  if (isPromptCode(code)) {
     return { errors: { prompt: PROMPT_CODES[code] } };
   }
   if (code === "invalid_format") {

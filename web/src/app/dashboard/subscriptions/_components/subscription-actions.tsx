@@ -17,12 +17,15 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { SecretPanel } from "./secret-panel";
 import { BUTTON, ROW_ACTION_DANGER, ROW_ACTION_LINK } from "./styles";
 
-const STATUS_LABELS: Record<string, string> = {
-  pause: "Pause",
-  "pause-pending": "Pausing…",
-  resume: "Resume",
-  "resume-pending": "Resuming…",
-};
+type StatusAction = "pause" | "resume";
+
+const STATUS_LABELS: Record<StatusAction | `${StatusAction}-pending`, string> =
+  {
+    pause: "Pause",
+    "pause-pending": "Pausing…",
+    resume: "Resume",
+    "resume-pending": "Resuming…",
+  };
 
 export function SubscriptionActions({
   id,
@@ -86,7 +89,7 @@ export function SubscriptionActions({
             >
               {
                 STATUS_LABELS[
-                  `${paused ? "resume" : "pause"}${changing ? "-pending" : ""}`
+                  `${paused ? "resume" : "pause"}${changing ? "-pending" : ""}` as const
                 ]
               }
             </button>

@@ -1,3 +1,4 @@
+import { unionMembers } from "@/lib/api/union";
 import type { components } from "@/lib/api/v1";
 import { routes } from "@/lib/routes";
 
@@ -17,11 +18,11 @@ const PROBLEM_LIMIT = 300;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 const MAX_RETRY_AFTER_SECONDS = 3600;
 
-export const EVENT_TYPES: readonly EventType[] = [
+export const EVENT_TYPES = unionMembers<EventType>()([
   "agenda_published",
   "agenda_changed",
   "transcript_ready",
-];
+]);
 
 export const DEFAULT_EVENT_TYPE: EventType = "agenda_published";
 
