@@ -25,7 +25,7 @@ civic-verify up [run-id]
 
 This starts a run that shares nothing with `make dev-db`:
 
-1. a `postgres:17` container `civic-verify-<run-id>` on a random free port (never 5432),
+1. a `postgres:18` container `civic-verify-<run-id>` on a random free port (never 5432),
 2. builds `api`, `migrate`, `worker` and `extract` from this checkout with version `verify-<sha>[-dirty]`,
 3. applies goose and River migrations (the six agencies come from migration 00002),
 4. loads `scripts/seed.sql`: two LA Metro meetings, an agenda with a summary, one feed event and one user (see `features/README.md`),

@@ -4,6 +4,7 @@
 
 /api/bin/
 /api/tmp/
+/api/internal/jobs/testdata/rapid/
 *.exe
 *.test
 *.out

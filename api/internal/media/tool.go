@@ -36,7 +36,6 @@ const (
 	pipeProtocols       = "pipe"
 	formatWhitelist     = "mpegts,mov,mp4,m4a,3gp,3g2,mj2,mp3,aac,matroska,webm,ogg,wav,flv"
 	segmentAttempts     = 3
-	segmentRetryDelay   = time.Second
 	maxCandidateTries   = 4
 	defaultTimeout      = time.Hour
 	defaultMaxDuration  = 12 * time.Hour
@@ -48,6 +47,8 @@ const (
 	containerSlack      = 3 * time.Second
 	containerSlackRatio = 0.005
 )
+
+var segmentRetryDelay = time.Second
 
 var errReaderClosed = errors.New("media: ffmpeg stopped reading")
 
