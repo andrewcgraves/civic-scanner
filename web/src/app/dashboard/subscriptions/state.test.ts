@@ -214,7 +214,7 @@ describe("checkUrl and checkValues", () => {
       "Slack",
       "Custom JSON",
     ]);
-    expect(formatLabel("teams")).toBe("teams");
+    expect(formatLabel("unknown")).toBe("Unknown format");
   });
 
   it("describes each format", () => {

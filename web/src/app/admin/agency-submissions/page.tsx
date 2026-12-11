@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
+import { accept, isPendingAgencySubmissionList } from "@/lib/api/guards";
 import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
 
@@ -55,8 +56,9 @@ export default async function ReviewAgenciesPage({
   if (!(await cookies()).has(sessionCookieName())) {
     redirect(REVIEW_SIGN_IN_PATH);
   }
-  const result = await readApiAsUser((api) =>
-    api.GET("/admin/agency-submissions"),
+  const result = await readApiAsUser(
+    (api) => api.GET("/admin/agency-submissions"),
+    accept(isPendingAgencySubmissionList),
   );
   if (result.status === "signed-out") {
     redirect(REVIEW_SIGN_IN_PATH);

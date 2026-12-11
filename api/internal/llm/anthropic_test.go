@@ -337,21 +337,24 @@ func TestAnthropicRefusalIsPermanentContentFiltered(t *testing.T) {
 }
 
 func TestAnthropicEmptyOrUnexpectedReplyIsRetryable(t *testing.T) {
-	for name, tc := range map[string]struct{ stopReason, text string }{
-		"only thinking":          {"end_turn", ""},
-		"blank text":             {"end_turn", "  \n "},
-		"tool use":               {"tool_use", "calling a tool"},
-		"pause turn":             {"pause_turn", "partial"},
-		"unknown reason":         {"something_new", "text"},
-		"stop sequence, no text": {"stop_sequence", ""},
+	for name, tc := range map[string]struct {
+		stopReason, text string
+		empty            bool
+	}{
+		"only thinking":          {"end_turn", "", true},
+		"blank text":             {"end_turn", "  \n ", true},
+		"tool use":               {"tool_use", "calling a tool", false},
+		"pause turn":             {"pause_turn", "partial", false},
+		"unknown reason":         {"something_new", "text", false},
+		"stop sequence, no text": {"stop_sequence", "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := okServer(t, tc.stopReason, tc.text)
 
 			_, err := llm.New(anthropicConfig(srv.URL)).Complete(t.Context(), llm.Request{Tier: llm.TierRoutine, User: "u"})
 
-			if err == nil || !llm.IsRetryable(err) {
-				t.Errorf("err = %v, want a retryable error", err)
+			if err == nil || !llm.IsRetryable(err) || errors.Is(err, llm.ErrEmptyReply) != tc.empty {
+				t.Errorf("err = %v, want a retryable error, ErrEmptyReply %v", err, tc.empty)
 			}
 		})
 	}

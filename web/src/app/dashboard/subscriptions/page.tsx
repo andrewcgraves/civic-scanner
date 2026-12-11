@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { readApiAsUser } from "@/lib/auth/api";
+import { parseWebhookSubscriptionList } from "@/lib/api/guards";
 import { isBillingEnabled } from "@/lib/billing/server";
 
 import { DashboardNav } from "../_components/dashboard-nav";
@@ -120,7 +121,10 @@ export default async function SubscriptionsPage({
 }) {
   await requireSubscriptions();
   const [result, choices, billing, prompts] = await Promise.all([
-    readApiAsUser((api) => api.GET("/webhook-subscriptions")),
+    readApiAsUser(
+      (api) => api.GET("/webhook-subscriptions"),
+      parseWebhookSubscriptionList,
+    ),
     loadAgencyChoices(),
     isBillingEnabled(),
     isDirectedPromptsEnabled(),

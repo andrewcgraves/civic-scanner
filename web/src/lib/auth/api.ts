@@ -31,6 +31,8 @@ export type UserApiCall<T> = (
   client: UserApiClient,
 ) => Promise<{ data?: T; error?: unknown; response: Response }>;
 
+export type ResponseParser<T> = (data: unknown) => T | undefined;
+
 const REJECTED_STATUSES = new Set([400, 413, 415, 422, 429]);
 
 const API_TIMEOUT_MS = 10_000;
@@ -74,10 +76,11 @@ export function userApiClient(accessToken: string): UserApiClient {
 type Attempt<T> = UserApiResult<T> | { status: "unauthorized" };
 
 async function attempt<T>(
-  call: UserApiCall<T>,
+  call: UserApiCall<unknown>,
   accessToken: string,
+  parse: ResponseParser<T>,
 ): Promise<Attempt<T>> {
-  let result: { data?: T; error?: unknown; response: Response };
+  let result: { data?: unknown; error?: unknown; response: Response };
   try {
     result = await call(userApiClient(accessToken));
   } catch (error) {
@@ -109,7 +112,14 @@ async function attempt<T>(
     return { status: "rejected", httpStatus: status, error: result.error };
   }
   if (status >= 200 && status < 300 && result.data !== undefined) {
-    return { status: "ok", data: result.data };
+    const data = parse(result.data);
+    if (data === undefined) {
+      console.warn(
+        `API call as the user returned an unexpected response shape (status ${status})`,
+      );
+      return { status: "failed" };
+    }
+    return { status: "ok", data };
   }
   console.warn(`API call as the user failed with status ${status}`);
   return { status: "failed" };
@@ -142,15 +152,27 @@ async function refreshedAccessToken(): Promise<
   }
 }
 
+function keep(data: unknown): unknown {
+  return data;
+}
+
 export async function callApiAsUser<T>(
   call: UserApiCall<T>,
-): Promise<UserApiResult<T>> {
+): Promise<UserApiResult<T>>;
+export async function callApiAsUser<T>(
+  call: UserApiCall<unknown>,
+  parse: ResponseParser<T>,
+): Promise<UserApiResult<T>>;
+export async function callApiAsUser(
+  call: UserApiCall<unknown>,
+  parse: ResponseParser<unknown> = keep,
+): Promise<UserApiResult<unknown>> {
   const { accessToken } = await withAuth();
   if (accessToken === undefined) {
     return { status: "signed-out" };
   }
 
-  const first = await attempt(call, accessToken);
+  const first = await attempt(call, accessToken, parse);
   if (first.status !== "unauthorized") {
     return first;
   }
@@ -167,7 +189,7 @@ export async function callApiAsUser<T>(
     return refreshed;
   }
 
-  const second = await attempt(call, refreshed.accessToken);
+  const second = await attempt(call, refreshed.accessToken, parse);
   if (second.status === "unauthorized") {
     await forgetSession();
     return { status: "signed-out" };
@@ -176,7 +198,8 @@ export async function callApiAsUser<T>(
 }
 
 export async function readApiAsUser<T>(
-  call: UserApiCall<T>,
+  call: UserApiCall<unknown>,
+  parse: ResponseParser<T>,
 ): Promise<UserApiResult<T>> {
   const { accessToken } = await withAuth();
   if (accessToken === undefined) {
@@ -184,6 +207,6 @@ export async function readApiAsUser<T>(
       ? { status: "unavailable" }
       : { status: "signed-out" };
   }
-  const result = await attempt(call, accessToken);
+  const result = await attempt(call, accessToken, parse);
   return result.status === "unauthorized" ? { status: "signed-out" } : result;
 }

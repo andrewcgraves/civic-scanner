@@ -22,6 +22,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
+	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
@@ -45,15 +46,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
-	if cfg.Stripe.Problem != "" {
-		logger.ErrorContext(ctx, "billing is not configured: the Stripe settings are invalid", "problem", cfg.Stripe.Problem)
+
+	stopTelemetry, err := telemetry.Start(ctx, cfg.Telemetry, "civic-scanner-api", version, logger)
+	if err != nil {
+		return err
 	}
-	if cfg.Webhooks.Problem != "" {
-		logger.ErrorContext(ctx, "webhook subscriptions are not configured: the secret key is invalid", "problem", cfg.Webhooks.Problem)
-	}
-	if cfg.Stripe.WebhookProblem != "" {
-		logger.ErrorContext(ctx, "stripe webhooks are not configured: the signing secret is invalid", "problem", cfg.Stripe.WebhookProblem)
-	}
+	defer stopTelemetry()
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {
