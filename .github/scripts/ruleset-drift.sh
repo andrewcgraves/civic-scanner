@@ -5,12 +5,17 @@ file="${1:-.github/rulesets/main.json}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY must be set}"
 
 name="$(jq -r .name "$file")"
-id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/rulesets?includes_parents=false" \
-  --jq ".[] | select(.name == \"$name\" and .source_type == \"Repository\") | .id")"
-if [ -z "$id" ]; then
+ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/rulesets?includes_parents=false" |
+  jq -r --arg name "$name" '.[] | select(.name == $name and .source_type == "Repository") | .id')"
+if [ -z "$ids" ]; then
   echo "::error::$GITHUB_REPOSITORY has no ruleset named $name."
   exit 1
 fi
+if [ "$(wc -l <<<"$ids")" -ne 1 ]; then
+  echo "::error::$GITHUB_REPOSITORY has more than one ruleset named $name (ids ${ids//$'\n'/, }). Delete or rename the extra ones."
+  exit 1
+fi
+id="$ids"
 live="$(gh api "repos/$GITHUB_REPOSITORY/rulesets/$id")"
 
 keys='["name", "target", "enforcement", "conditions", "bypass_actors", "rules"]'
@@ -20,7 +25,7 @@ if ! jq -e 'has("bypass_actors")' <<<"$live" >/dev/null; then
 fi
 
 normalize() {
-  jq -S --argjson keys "$keys" 'with_entries(select(.key as $k | $keys | index($k))) | .rules |= sort_by(.type)'
+  jq -S --argjson keys "$keys" 'with_entries(select(.key as $k | $keys | index($k))) | walk(if type == "array" then sort else . end)'
 }
 
 if ! diff -u --label "$file" --label "live ruleset $id" <(normalize <"$file") <(normalize <<<"$live"); then
