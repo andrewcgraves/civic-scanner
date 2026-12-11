@@ -19,6 +19,7 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry/telemetrytest"
 )
@@ -41,7 +42,7 @@ func requestLog(t *testing.T, logs *bytes.Buffer) map[string]any {
 func TestRequestsAreNotTracedWhenTelemetryIsOff(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
-	router := NewRouter(NewHandler(fakeStore{}, logger, "test"), logger)
+	router := spectest.Checked(t, NewRouter(NewHandler(fakeStore{}, logger, "test"), logger))
 
 	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/healthz", nil))
 
@@ -56,7 +57,7 @@ func TestEachRequestGetsAServerSpanNamedByItsRoute(t *testing.T) {
 	t.Cleanup(func() { otel.SetTracerProvider(noop.NewTracerProvider()) })
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
-	router := NewRouter(NewHandler(fakeStore{}, logger, "test"), logger)
+	router := spectest.Checked(t, NewRouter(NewHandler(fakeStore{}, logger, "test"), logger))
 
 	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/meetings/not-a-uuid", nil))
 	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/nowhere", nil))
@@ -95,7 +96,7 @@ func TestExportedRequestSpansLeaveOutTheClientAndTheQuery(t *testing.T) {
 	req.Header.Set("X-Forwarded-For", "203.0.113.77")
 	req.RemoteAddr = "198.51.100.88:4321"
 
-	NewRouter(NewHandler(fakeStore{}, logger, "test"), logger).ServeHTTP(httptest.NewRecorder(), req)
+	spectest.Checked(t, NewRouter(NewHandler(fakeStore{}, logger, "test"), logger)).ServeHTTP(httptest.NewRecorder(), req)
 	stop()
 
 	keys := collector.AttributeKeys("GET /v1/meetings/{id}")
