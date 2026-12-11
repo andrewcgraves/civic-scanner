@@ -9,7 +9,8 @@ export const TEMPLATE_PATH = join(
   "pull_request_template.md",
 );
 
-const HEADING = /^(#{1,6})\s+(.*?)[\s#]*$/;
+const HEADING = /^(#{1,6})\s+([\s\S]*)$/;
+const CLOSING = /[\s#]/;
 const FENCE = /^\s*(```|~~~)/;
 const CHECKLIST_ITEM = /^\s*[-*+] \[[ xX]\] (.+)$/;
 const ATTRIBUTION = /^\s*🤖 Generated with /u;
@@ -24,16 +25,42 @@ function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
 }
 
+function withoutComments(text) {
+  let kept = "";
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf("<!--", from);
+    const close = open === -1 ? -1 : text.indexOf("-->", open + 4);
+    if (close === -1) return kept + text.slice(from);
+    kept += text.slice(from, open);
+    from = close + 3;
+  }
+}
+
+function headingName(text) {
+  let end = text.length;
+  while (end > 0 && CLOSING.test(text[end - 1])) end--;
+  return text.slice(0, end);
+}
+
+function inCode(lines) {
+  let fenced = false;
+  return lines.map((line) => {
+    if (!FENCE.test(line)) return fenced;
+    fenced = !fenced;
+    return true;
+  });
+}
+
 function sections(markdown) {
-  const text = markdown.replace(/\r\n?/g, "\n").replace(/<!--[\s\S]*?-->/g, "");
+  const lines = withoutComments(markdown.replace(/\r\n?/g, "\n")).split("\n");
+  const code = inCode(lines);
   const found = new Map();
   let current = null;
-  let fenced = false;
-  for (const line of text.split("\n")) {
-    if (FENCE.test(line)) fenced = !fenced;
-    const heading = fenced ? null : HEADING.exec(line);
+  for (const [i, line] of lines.entries()) {
+    const heading = code[i] ? null : HEADING.exec(line);
     if (heading && heading[1].length <= 2) {
-      current = heading[1].length === 2 ? heading[2] : null;
+      current = heading[1].length === 2 ? headingName(heading[2]) : null;
       if (current !== null && !found.has(current)) found.set(current, []);
       continue;
     }
@@ -56,8 +83,9 @@ function hasText(line) {
 }
 
 function checklistItems(lines) {
-  return lines.flatMap((line) => {
-    const item = CHECKLIST_ITEM.exec(line);
+  const code = inCode(lines);
+  return lines.flatMap((line, i) => {
+    const item = code[i] ? null : CHECKLIST_ITEM.exec(line);
     return item ? [normalize(item[1])] : [];
   });
 }
