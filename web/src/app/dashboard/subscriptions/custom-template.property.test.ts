@@ -66,7 +66,7 @@ describe("custom template problems", () => {
         const total = templateBytes(text);
         expect(index).toBeGreaterThanOrEqual(0);
         expect(index).toBeLessThanOrEqual(text.length);
-        const before = [...text.slice(0, index)];
+        const before = Array.from(text.slice(0, index));
         expect(templateBytes(before.join(""))).toBeGreaterThanOrEqual(
           Math.min(byte, total),
         );

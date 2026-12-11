@@ -207,7 +207,10 @@ describe("SubscriptionPage", () => {
       mocks.prompts = prompts;
       mocks.subscription = {
         status: "ok",
-        data: webhookSubscription({ ...SUBSCRIPTION, prompt }),
+        data: webhookSubscription({
+          ...SUBSCRIPTION,
+          ...(prompt === undefined ? {} : { prompt }),
+        }),
       };
 
       await renderPage();

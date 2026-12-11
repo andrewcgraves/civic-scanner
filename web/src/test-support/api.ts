@@ -7,19 +7,9 @@ type Schemas = components["schemas"];
 
 const AT = "2026-11-03T18:00:00Z";
 
-type RequiredKey<T> = {
-  [K in keyof T]-?: Record<never, never> extends Pick<T, K> ? never : K;
-}[keyof T];
-
-export type Overrides<T, O extends Partial<T>> = O & {
-  [K in keyof O]: K extends RequiredKey<T> ? Exclude<O[K], undefined> : O[K];
-};
-
 const fixture =
   <T>(defaults: () => T) =>
-  <O extends Partial<T> = Record<never, never>>(
-    overrides?: Overrides<T, O>,
-  ): T => ({
+  (overrides?: Partial<T>): T => ({
     ...defaults(),
     ...overrides,
   });
@@ -142,7 +132,7 @@ export const webhookDeliveryList = fixture<Schemas["WebhookDeliveryList"]>(
   }),
 );
 
-export const FAKE_API_BASE_URL = "http://api.test/v1";
+const FAKE_API_BASE_URL = "http://api.test/v1";
 
 export interface ApiRequest {
   method: string;

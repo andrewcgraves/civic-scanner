@@ -70,9 +70,9 @@ const meeting: fc.Arbitrary<MeetingDetail> = fc.record(
 );
 
 function without<T extends object>(value: T, key: keyof T): unknown {
-  const copy: Partial<T> = { ...value };
-  delete copy[key];
-  return copy;
+  return Object.fromEntries(
+    Object.entries(value).filter(([name]) => name !== key),
+  );
 }
 
 const AGENCY_FIELDS = ["id", "slug", "name", "website"] as const;

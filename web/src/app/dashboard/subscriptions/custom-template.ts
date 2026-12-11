@@ -242,7 +242,7 @@ function placeholderProblem(
   };
 }
 
-const TEMPLATE_CODES = [
+export const TEMPLATE_CODES = [
   "template_required",
   "template_too_large",
   "invalid_template_json",
