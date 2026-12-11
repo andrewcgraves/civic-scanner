@@ -113,7 +113,13 @@ export const loadAgencyMeetings = cache(
       (init) =>
         api.GET("/agencies/{slug}/meetings", {
           ...init,
-          params: { path: { slug }, query: { cursor, limit } },
+          params: {
+            path: { slug },
+            query: {
+              ...(cursor === undefined ? {} : { cursor }),
+              ...(limit === undefined ? {} : { limit }),
+            },
+          },
         }),
       deadline,
     );

@@ -1,4 +1,8 @@
-import type { components } from "@/lib/api/v1";
+import {
+  WEBHOOK_FORMATS,
+  type WebhookFormat,
+  type WebhookSubscription,
+} from "@/lib/api/guards";
 
 import { SUBSCRIPTIONS_PATH } from "../paths";
 
@@ -14,8 +18,8 @@ import {
 
 export { SUBSCRIPTIONS_PATH };
 
-export type Subscription = components["schemas"]["WebhookSubscription"];
-export type SubscriptionFormat = components["schemas"]["WebhookFormat"];
+export type Subscription = WebhookSubscription;
+export type SubscriptionFormat = WebhookFormat;
 
 export const NEW_SUBSCRIPTION_PATH = `${SUBSCRIPTIONS_PATH}/new`;
 export const SUBSCRIPTIONS_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(SUBSCRIPTIONS_PATH)}`;
@@ -62,12 +66,7 @@ const FIELDS: readonly SubscriptionField[] = [
 
 export type SubscriptionValues = Record<SubscriptionField, string>;
 
-export const FORMATS: readonly SubscriptionFormat[] = [
-  "standard",
-  "discord",
-  "slack",
-  "custom",
-];
+export const FORMATS = WEBHOOK_FORMATS;
 
 export const DEFAULT_FORMAT: SubscriptionFormat = "standard";
 
@@ -89,8 +88,8 @@ export const FORMAT_HINTS: Record<SubscriptionFormat, string> = {
   custom: "Your own JSON object, filled in from placeholders.",
 };
 
-export function formatLabel(value: string): string {
-  return isFormat(value) ? FORMAT_LABELS[value] : value;
+export function formatLabel(value: Subscription["format"]): string {
+  return value === "unknown" ? "Unknown format" : FORMAT_LABELS[value];
 }
 
 export type FieldErrors = Partial<Record<SubscriptionField, string>>;
@@ -129,11 +128,11 @@ export const PROMPT_INVALID =
 export const PROMPTS_UNAVAILABLE =
   "Directed prompts are not available on your account right now. Clear the prompt to save without one.";
 
-const PROMPT_CODES: Record<string, string> = {
-  prompt_too_long: PROMPT_TOO_LONG,
-  invalid_prompt: PROMPT_INVALID,
-  prompts_unavailable: PROMPTS_UNAVAILABLE,
-};
+const PROMPT_CODES = new Map([
+  ["prompt_too_long", PROMPT_TOO_LONG],
+  ["invalid_prompt", PROMPT_INVALID],
+  ["prompts_unavailable", PROMPTS_UNAVAILABLE],
+]);
 
 const PROMPT_FORBIDDEN = /(?![\n\t])[\p{Cc}\ufffd]/u;
 
@@ -142,7 +141,7 @@ export function normalPrompt(value: string): string {
 }
 
 export function promptLength(value: string): number {
-  return [...normalPrompt(value)].length;
+  return Array.from(normalPrompt(value)).length;
 }
 
 export function checkPrompt(value: string): string | undefined {
@@ -356,8 +355,9 @@ export function rejection(
   if (code === "unknown_agency") {
     return { errors: { agency: "Choose an agency from the list." } };
   }
-  if (typeof code === "string" && Object.hasOwn(PROMPT_CODES, code)) {
-    return { errors: { prompt: PROMPT_CODES[code] } };
+  const prompt = typeof code === "string" ? PROMPT_CODES.get(code) : undefined;
+  if (prompt !== undefined) {
+    return { errors: { prompt } };
   }
   if (code === "invalid_format") {
     return { errors: { format: "Choose a message format from the list." } };

@@ -12,7 +12,7 @@ import { isFlagEnabled } from "@/lib/flags/server";
 import { transcriptAnchorPrefix } from "./transcript-blocks";
 import { TranscriptText } from "./transcript-text";
 
-export const TRANSCRIPT_SECTION_ID = "transcript";
+const TRANSCRIPT_SECTION_ID = "transcript";
 
 export const COPY = {
   scheduledTitle: "No recording yet",

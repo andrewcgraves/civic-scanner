@@ -100,6 +100,7 @@ func (h *Handler) CreateCheckoutSession(ctx context.Context, _ v1.CreateCheckout
 		return v1.CreateCheckoutSession409JSONResponse{BillingConflictJSONResponse: v1.BillingConflictJSONResponse{Body: r.body}}, nil
 	case billingFailed:
 		return v1.CreateCheckoutSession502JSONResponse{BillingFailedJSONResponse: v1.BillingFailedJSONResponse{Body: r.body}}, nil
+	case billingInternal:
 	}
 	return v1.CreateCheckoutSessiondefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 }
@@ -119,6 +120,7 @@ func (h *Handler) CreateBillingPortalSession(ctx context.Context, _ v1.CreateBil
 		return v1.CreateBillingPortalSession409JSONResponse{BillingConflictJSONResponse: v1.BillingConflictJSONResponse{Body: r.body}}, nil
 	case billingFailed:
 		return v1.CreateBillingPortalSession502JSONResponse{BillingFailedJSONResponse: v1.BillingFailedJSONResponse{Body: r.body}}, nil
+	case billingInternal:
 	}
 	return v1.CreateBillingPortalSessiondefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 }

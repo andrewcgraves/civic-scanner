@@ -1,6 +1,7 @@
 package transcribe
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +24,7 @@ const (
 	gatewayPath      = "/v4/ai/transcription-model"
 	gatewayMediaType = "audio/mpeg"
 	gatewayBodyHead  = `{"audio":"`
+	maxReplyTime     = time.Duration(math.MaxInt64 / 4)
 )
 
 var ErrInvalidProviderOptions = errors.New("transcribe: provider options must be a JSON object")
@@ -93,6 +96,10 @@ func (g *gateway) transcribeFile(ctx context.Context, path string) (Transcript, 
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return Transcript{}, &Error{Retryable: true, Err: fmt.Errorf("decode response: %w", err)}
 	}
+	if err := checkReplyTimes(parsed); err != nil {
+		return Transcript{}, err
+	}
+	parsed.ProviderMetadata.ElevenLabs.Words = wordsInTimeOrder(parsed.ProviderMetadata.ElevenLabs.Words)
 	segments := gatewaySegments(parsed)
 	return Transcript{
 		Text:     joinText(segments, parsed.Text),
@@ -100,6 +107,30 @@ func (g *gateway) transcribeFile(ctx context.Context, path string) (Transcript, 
 		Words:    gatewayWords(parsed.ProviderMetadata.ElevenLabs.Words),
 		Duration: seconds(parsed.DurationInSeconds),
 	}, nil
+}
+
+func checkReplyTimes(r gatewayReply) error {
+	for i, seg := range r.Segments {
+		if !readableSeconds(seg.StartSecond) || !readableSeconds(seg.EndSecond) {
+			return fmt.Errorf("%w: segment %d runs from %v to %v seconds", ErrInvalidReply, i, seg.StartSecond, seg.EndSecond)
+		}
+	}
+	for i, p := range r.ProviderMetadata.Azure.Phrases {
+		if p.OffsetMilliseconds != nil && !readableSeconds(*p.OffsetMilliseconds/1000) ||
+			p.DurationMilliseconds != nil && !readableSeconds(*p.DurationMilliseconds/1000) {
+			return fmt.Errorf("%w: phrase %d has an offset or duration that is not a time", ErrInvalidReply, i)
+		}
+	}
+	for i, w := range r.ProviderMetadata.ElevenLabs.Words {
+		if w.Type != "spacing" && (!readableSeconds(w.Start) || !readableSeconds(w.End)) {
+			return fmt.Errorf("%w: word %d runs from %v to %v seconds", ErrInvalidReply, i, w.Start, w.End)
+		}
+	}
+	return nil
+}
+
+func readableSeconds(v float64) bool {
+	return v >= 0 && v <= maxReplyTime.Seconds()
 }
 
 func (g *gateway) requestSuffix() (string, error) {
@@ -127,6 +158,12 @@ func seconds(v float64) time.Duration {
 }
 
 func gatewaySegments(r gatewayReply) []Segment {
+	segments := replySegments(r)
+	slices.SortStableFunc(segments, func(a, b Segment) int { return cmp.Compare(a.Start, b.Start) })
+	return segments
+}
+
+func replySegments(r gatewayReply) []Segment {
 	if segments := azureSegments(r.ProviderMetadata.Azure.Phrases); len(segments) > 0 {
 		return segments
 	}

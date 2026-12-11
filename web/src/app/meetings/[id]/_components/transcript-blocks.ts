@@ -1,10 +1,10 @@
 import type { TranscriptSegment } from "@/lib/api/client";
 
 export const BLOCK_MS = 60_000;
-export const JUMP_INTERVAL_MS = 15 * 60_000;
+const JUMP_INTERVAL_MS = 15 * 60_000;
 export const MAX_OFFSET_MS = 24 * 60 * 60_000;
 
-export interface TimedBlock {
+interface TimedBlock {
   startMs: number;
   id: string;
   text: string;

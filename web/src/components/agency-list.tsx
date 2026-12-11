@@ -6,7 +6,7 @@ import type { Agency } from "@/lib/api/client";
 
 const LIST_LABEL = "Agencies";
 
-export const COMING_SOON_LABEL = "Coming soon";
+const COMING_SOON_LABEL = "Coming soon";
 
 export const COMING_SOON_NOTE = `Agencies marked "${COMING_SOON_LABEL}" are not connected yet: Civic Scanner has no meetings for them so far.`;
 

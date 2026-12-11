@@ -3,6 +3,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
+import { accept, isBillingRedirect } from "@/lib/api/guards";
 import type { components } from "@/lib/api/v1";
 
 import {
@@ -28,7 +29,12 @@ function destination(
       return BILLING_SIGN_IN_PATH;
     case "conflict":
       return billingErrorPath(conflict);
-    default:
+    case "failed":
+    case "forbidden":
+    case "not-found":
+    case "payment-required":
+    case "rejected":
+    case "unavailable":
       return billingErrorPath("unavailable");
   }
 }
@@ -37,8 +43,9 @@ export async function startCheckoutAction(): Promise<void> {
   if (!(await isBillingEnabled())) {
     notFound();
   }
-  const result = await callApiAsUser((api) =>
-    api.POST("/billing/checkout-session"),
+  const result = await callApiAsUser(
+    (api) => api.POST("/billing/checkout-session"),
+    accept(isBillingRedirect),
   );
   redirect(destination(result, "already-subscribed"));
 }
@@ -47,8 +54,9 @@ export async function openBillingPortalAction(): Promise<void> {
   if (!(await isBillingEnabled())) {
     notFound();
   }
-  const result = await callApiAsUser((api) =>
-    api.POST("/billing/portal-session"),
+  const result = await callApiAsUser(
+    (api) => api.POST("/billing/portal-session"),
+    accept(isBillingRedirect),
   );
   redirect(destination(result, "no-subscription"));
 }

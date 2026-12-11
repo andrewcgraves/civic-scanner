@@ -1,0 +1,25 @@
+name: Deploy check
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'civic-scanner / production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Production API health and home page
+        env:
+          SHA: ${{ github.event.deployment.sha }}
+          API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+          WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+        run: .github/scripts/check-deploy.sh

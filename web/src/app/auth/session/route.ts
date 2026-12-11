@@ -2,10 +2,14 @@ import { withAuth } from "@workos-inc/authkit-nextjs";
 import { cookies, headers } from "next/headers";
 
 import { callApiAsUser } from "@/lib/auth/api";
+import { parseUser, type User } from "@/lib/api/guards";
 import { SESSION_STATE_HEADER, sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled, notFound } from "@/lib/auth/server";
-import type { components } from "@/lib/api/v1";
-import type { SessionState, UserPlan } from "@/lib/auth/session-state";
+import type {
+  SessionState,
+  UserPlan,
+  UserRole,
+} from "@/lib/auth/session-state";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +19,15 @@ function sessionResponse(state: SessionState): Response {
   });
 }
 
-function sessionPlan(user: components["schemas"]["User"]): UserPlan {
-  return user.planGranted ? "granted" : user.plan;
+function sessionPlan(user: User): UserPlan | null {
+  if (user.planGranted) {
+    return "granted";
+  }
+  return user.plan === "unknown" ? null : user.plan;
+}
+
+function sessionRole(user: User): UserRole | null {
+  return user.role === "unknown" ? null : user.role;
 }
 
 export async function GET(): Promise<Response> {
@@ -37,14 +48,14 @@ export async function GET(): Promise<Response> {
     );
   }
 
-  const me = await callApiAsUser((api) => api.GET("/me"));
+  const me = await callApiAsUser((api) => api.GET("/me"), parseUser);
   if (me.status === "signed-out") {
     return sessionResponse({ signedIn: false });
   }
   return sessionResponse({
     signedIn: true,
     email: me.status === "ok" ? me.data.email : null,
-    role: me.status === "ok" ? me.data.role : null,
+    role: me.status === "ok" ? sessionRole(me.data) : null,
     plan: me.status === "ok" ? sessionPlan(me.data) : null,
   });
 }

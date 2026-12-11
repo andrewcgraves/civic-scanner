@@ -101,7 +101,7 @@ func renderings(t *testing.T, name string, value any) []string {
 	}
 	outputs = append(outputs, string(encoded))
 	var jsonLog, textLog bytes.Buffer
-	slog.New(slog.NewJSONHandler(&jsonLog, nil)).Info("config", name, value)
-	slog.New(slog.NewTextHandler(&textLog, nil)).Info("config", name, value)
+	slog.New(slog.NewJSONHandler(&jsonLog, nil)).InfoContext(t.Context(), "config", name, value)
+	slog.New(slog.NewTextHandler(&textLog, nil)).InfoContext(t.Context(), "config", name, value)
 	return append(outputs, jsonLog.String(), textLog.String())
 }

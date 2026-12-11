@@ -12,6 +12,9 @@ export function StatusBadge({
   if (subscription.status === "active") {
     return <Badge tone="held">Active</Badge>;
   }
+  if (subscription.status === "unknown") {
+    return <Badge tone="neutral">Status unknown</Badge>;
+  }
   if (subscription.pausedReason === "failed_deliveries") {
     return <Badge tone="cancelled">Paused: deliveries failing</Badge>;
   }

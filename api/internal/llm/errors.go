@@ -15,6 +15,7 @@ var (
 	ErrContentFiltered  = errors.New("llm: reply blocked by the content filter")
 	ErrResponseTooLarge = errors.New("llm: gateway response too large")
 	ErrThinkingBudget   = errors.New("thinking used up the output token budget before the reply was written")
+	ErrEmptyReply       = errors.New("empty reply")
 )
 
 type Error struct {
@@ -58,7 +59,7 @@ func CheckReply(resp Response) error {
 	case resp.FinishReason == "content_filter":
 		return ErrContentFiltered
 	case strings.TrimSpace(resp.Text) == "":
-		return &Error{Retryable: true, Err: fmt.Errorf("empty reply, finish_reason %q", resp.FinishReason)}
+		return &Error{Retryable: true, Err: fmt.Errorf("%w, finish_reason %q", ErrEmptyReply, resp.FinishReason)}
 	}
 	return nil
 }

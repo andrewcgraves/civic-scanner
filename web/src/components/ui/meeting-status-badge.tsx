@@ -3,7 +3,7 @@ import { isUpcoming } from "@/lib/datetime";
 
 import { Badge, type BadgeTone } from "./badge";
 
-export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
+const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   scheduled: "Scheduled",
   held: "Held",
   cancelled: "Cancelled",

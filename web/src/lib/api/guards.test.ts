@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  accept,
   isAgency,
   isAgencyList,
+  isBillingRedirect,
   isDateTime,
   isMeetingDetail,
   isMeetingList,
   isMeetingSummary,
+  isPendingAgencySubmissionList,
+  parseUser,
+  parseWebhookSubscription,
+  parseWebhookSubscriptionList,
+  isWebhookDeliveryList,
 } from "./guards";
 
 const AGENCY = {
@@ -156,5 +163,176 @@ describe("isMeetingDetail", () => {
     ],
   ])("rejects %s", (_what, value) => {
     expect(isMeetingDetail(value)).toBe(false);
+  });
+});
+
+const USER = {
+  id: "u",
+  email: null,
+  role: "admin",
+  plan: "paid",
+  planGranted: true,
+  createdAt: "2026-11-01T00:00:00Z",
+};
+
+const SUBSCRIPTION = {
+  id: "s",
+  agency: "la-metro",
+  url: "https://hooks.example.com/x",
+  payloadVersion: "v1",
+  format: "discord",
+  template: null,
+  status: "paused",
+  pausedReason: "failed_deliveries",
+  pausedAt: "2026-11-02T00:00:00Z",
+  consecutiveFailedEvents: 5,
+  createdAt: "2026-11-01T00:00:00Z",
+  updatedAt: "2026-11-02T00:00:00Z",
+  secretRotatedAt: "2026-11-01T00:00:00Z",
+};
+
+const DELIVERY = {
+  eventId: "e",
+  type: "agenda_changed",
+  meeting: { id: "m", title: "Board", startsAt: "2027-01-20T17:00:00Z" },
+  test: false,
+  succeeded: false,
+  firstAttemptAt: "2026-11-02T00:00:00Z",
+  lastAttemptAt: "2026-11-02T00:01:00Z",
+  attempts: [
+    {
+      attempt: 1,
+      startedAt: "2026-11-02T00:00:00Z",
+      durationMs: 120,
+      statusCode: null,
+      error: "timeout",
+      succeeded: false,
+    },
+  ],
+};
+
+const SUBMISSION = {
+  id: "p",
+  name: "Big Blue Bus",
+  website: "https://bigbluebus.com",
+  submittedAt: "2026-11-01T00:00:00Z",
+  submittedBy: { id: "u", email: null },
+};
+
+describe("signed-in guards", () => {
+  it("accept the documented shapes", () => {
+    expect(parseUser(USER)).toEqual(USER);
+    expect(isBillingRedirect({ url: "https://checkout.stripe.com/c" })).toBe(
+      true,
+    );
+    expect(parseWebhookSubscription(SUBSCRIPTION)).toEqual(SUBSCRIPTION);
+    const active = {
+      ...SUBSCRIPTION,
+      status: "active",
+      pausedReason: null,
+      pausedAt: null,
+      prompt: "fares",
+    };
+    expect(parseWebhookSubscription(active)).toEqual(active);
+    expect(
+      parseWebhookSubscriptionList({ subscriptions: [SUBSCRIPTION] }),
+    ).toEqual({ subscriptions: [SUBSCRIPTION] });
+    expect(
+      isWebhookDeliveryList({ deliveries: [DELIVERY], nextCursor: "c" }),
+    ).toBe(true);
+    expect(isWebhookDeliveryList({ deliveries: [], nextCursor: null })).toBe(
+      true,
+    );
+    expect(isPendingAgencySubmissionList({ submissions: [SUBMISSION] })).toBe(
+      true,
+    );
+  });
+
+  it("read an enum member this build does not know as unknown", () => {
+    expect(parseUser({ ...USER, role: "owner", plan: "lifetime" })).toEqual({
+      ...USER,
+      role: "unknown",
+      plan: "unknown",
+    });
+    expect(
+      parseWebhookSubscription({
+        ...SUBSCRIPTION,
+        format: "teams",
+        status: "archived",
+      }),
+    ).toEqual({ ...SUBSCRIPTION, format: "unknown", status: "unknown" });
+    expect(
+      parseWebhookSubscriptionList({
+        subscriptions: [SUBSCRIPTION, { ...SUBSCRIPTION, format: "teams" }],
+      }),
+    ).toEqual({
+      subscriptions: [SUBSCRIPTION, { ...SUBSCRIPTION, format: "unknown" }],
+    });
+  });
+
+  it("reject what a page would render wrongly or crash on", () => {
+    expect(parseUser({ ...USER, role: 1 })).toBeUndefined();
+    expect(parseUser({ ...USER, plan: null })).toBeUndefined();
+    expect(parseUser({ ...USER, planGranted: "yes" })).toBeUndefined();
+    expect(isBillingRedirect({ url: 1 })).toBe(false);
+    expect(isBillingRedirect("https://checkout.stripe.com/c")).toBe(false);
+    expect(
+      parseWebhookSubscription({ ...SUBSCRIPTION, id: "" }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscription({ ...SUBSCRIPTION, format: null }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscription({ ...SUBSCRIPTION, status: undefined }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscription({
+        ...SUBSCRIPTION,
+        consecutiveFailedEvents: -1,
+      }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscription({ ...SUBSCRIPTION, prompt: null }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscription({ ...SUBSCRIPTION, pausedAt: "soon" }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscriptionList({ subscriptions: null }),
+    ).toBeUndefined();
+    expect(
+      parseWebhookSubscriptionList({
+        subscriptions: [SUBSCRIPTION, { ...SUBSCRIPTION, id: 1 }],
+      }),
+    ).toBeUndefined();
+    expect(
+      isWebhookDeliveryList({
+        deliveries: [{ ...DELIVERY, meeting: null }],
+        nextCursor: null,
+      }),
+    ).toBe(false);
+    expect(
+      isWebhookDeliveryList({
+        deliveries: [{ ...DELIVERY, attempts: [{ attempt: 1 }] }],
+        nextCursor: null,
+      }),
+    ).toBe(false);
+    expect(isWebhookDeliveryList({ deliveries: [DELIVERY] })).toBe(false);
+    expect(
+      isPendingAgencySubmissionList({
+        submissions: [{ ...SUBMISSION, submittedBy: null }],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("accept", () => {
+  it("passes a value its guard accepts and drops one it does not", () => {
+    const parse = accept(isBillingRedirect);
+
+    expect(parse({ url: "https://checkout.stripe.com/c" })).toEqual({
+      url: "https://checkout.stripe.com/c",
+    });
+    expect(parse({ url: 1 })).toBeUndefined();
   });
 });

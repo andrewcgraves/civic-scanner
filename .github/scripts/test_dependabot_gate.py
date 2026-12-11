@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Unit tests for .github/scripts/dependabot_gate.py.
-
-Each case is the `updated-dependencies-json` that dependabot/fetch-metadata
-would give for a kind of Dependabot PR, and whether it may merge by itself.
-
-    python3 .github/scripts/test_dependabot_gate.py
-"""
-
 import importlib.util
 import json
 import subprocess

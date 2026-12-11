@@ -130,8 +130,8 @@ func TestDirectedUnreadableReplyIsRetryable(t *testing.T) {
 		"empty message": `{"relevant": true, "message": " \u200b "}`,
 	} {
 		got, err := summarize.Directed(t.Context(), llmtest.Returning(reply), llm.TierStrong, summarize.DirectedAgenda, focus, agenda)
-		if err == nil || !llm.IsRetryable(err) || got.Relevant {
-			t.Errorf("%s: result = %+v, err = %v; want a retryable error", name, got, err)
+		if !errors.Is(err, summarize.ErrUnreadableDirection) || !llm.IsRetryable(err) || got.Relevant {
+			t.Errorf("%s: result = %+v, err = %v; want a retryable ErrUnreadableDirection", name, got, err)
 		}
 	}
 }

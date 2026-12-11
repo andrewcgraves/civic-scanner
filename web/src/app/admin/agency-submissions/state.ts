@@ -1,8 +1,8 @@
-export const REVIEW_PATH = "/admin/agency-submissions";
+const REVIEW_PATH = "/admin/agency-submissions";
 
 export const REVIEW_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(REVIEW_PATH)}`;
 
-export const SLUG_MIN_LENGTH = 2;
+const SLUG_MIN_LENGTH = 2;
 export const SLUG_MAX_LENGTH = 60;
 
 const SUBMITTED_PREFIX = "submitted-";

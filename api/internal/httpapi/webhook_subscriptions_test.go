@@ -476,16 +476,17 @@ func TestCreateWebhookSubscriptionRefuses(t *testing.T) {
 
 func TestCreateWebhookSubscriptionRefusesNonPublicEndpoints(t *testing.T) {
 	for url, code := range map[string]string{
-		"https://127.0.0.1/hook":            "not_public",
-		"https://10.0.0.1:8443/hook":        "not_public",
-		"https://169.254.169.254/latest":    "not_public",
-		"https://[::1]/hook":                "not_public",
-		"https://[fd12::1]/hook":            "not_public",
-		"https://localhost/hook":            "not_public",
-		"https://2130706433/hook":           "not_public",
-		"https://internal.example.com/hook": "not_public",
-		"https://metadata.example.com/hook": "not_public",
-		"https://missing.example.com/hook":  "unresolvable_host",
+		"https://127.0.0.1/hook":                     "not_public",
+		"https://10.0.0.1:8443/hook":                 "not_public",
+		"https://169.254.169.254/latest":             "not_public",
+		"https://[::1]/hook":                         "not_public",
+		"https://[fd12::1]/hook":                     "not_public",
+		"https://[2606:4700::6810:84e5%25eth0]/hook": "not_public",
+		"https://localhost/hook":                     "not_public",
+		"https://2130706433/hook":                    "not_public",
+		"https://internal.example.com/hook":          "not_public",
+		"https://metadata.example.com/hook":          "not_public",
+		"https://missing.example.com/hook":           "unresolvable_host",
 	} {
 		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions))
 		rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions", "Bearer good", `{"agency":"la-metro","url":"`+url+`?token=SeCrEt"}`)

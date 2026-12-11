@@ -10,8 +10,9 @@
 
 The only exceptions:
 
-- Functional directives, which tools read: `//go:generate`, `//go:build`, `//go:embed`, bare `//nolint:<linter>`, goose `-- +goose ...` annotations, `-- squawk-ignore <rule>`, `-- migration: contract`, `eslint-disable` lines, shebangs, the `# vX.Y.Z` version after a pinned action SHA in workflows, the `## ` target descriptions in the `Makefile` (printed by `make help`), and editor type or schema directives (`# yaml-language-server: $schema=...`, `/** @type {...} */`).
+- Functional directives, which tools read: `//go:generate`, `//go:build`, `//go:embed`, bare `//nolint:<linter>`, goose `-- +goose ...` annotations, `-- squawk-ignore <rule>`, `-- migration: contract`, `eslint-disable` lines, shebangs, the Dockerfile parser directives `# syntax=` and `# escape=` on a Dockerfile's first lines, the `# vX.Y.Z` version after a pinned action SHA in workflows, the `## ` target descriptions in the `Makefile` (printed by `make help`), and editor type or schema directives (`# yaml-language-server: $schema=...`, `/** @type {...} */`).
 - Generated files, which are never edited by hand: `api/internal/httpapi/v1/api.gen.go`, `web/src/lib/api/v1.d.ts`, `web/pnpm-lock.yaml`, `pnpm-lock.yaml`.
+- `.github/workflows/dependabot-auto-merge.yml` and `.github/dependabot.yml`, whose comments the owner keeps.
 
 Do not add a comment to satisfy a linter. The doc-comment lint rules are disabled in `api/.golangci.yml`.
 
@@ -40,7 +41,7 @@ Run from the repo root. `make help` lists every target.
 - `make migrate`: apply goose and River migrations to `DATABASE_URL`.
 - `make generate` / `make generate-check`: regenerate code; fail if it differs from what is committed.
 - `make prepush`: install, every linter, unit tests, codegen drift and build. No Docker needed.
-- `make lint`: `openapi-lint`, `lint-migrations`, `lint-api`, `lint-web`. `lint-api` builds the golangci-lint version CI uses into `api/bin/` on first use; do not use a globally installed one.
+- `make lint`: `openapi-lint`, `lint-migrations`, `lint-api`, `lint-web`, `lint-comments` and `lint-scripts`, with the pinned tools they use (golangci-lint, deadcode, shellcheck, actionlint) fetched into `api/bin/` on first use; do not use globally installed ones.
 - `make test`: unit tests. `make test-integration`: migrates, then runs the API integration tests (needs `make dev-db`).
 - `make coverage`: unit and integration coverage for both sides, failing below the minimums (needs `make dev-db`). See "CI and coverage" in `README.md`.
 - `make build`: build both sides.

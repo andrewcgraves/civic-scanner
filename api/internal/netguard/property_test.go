@@ -18,6 +18,7 @@ var nonPublicRanges = map[string][]netip.Prefix{
 	"multicast":    {netip.MustParsePrefix("224.0.0.0/4"), netip.MustParsePrefix("ff00::/8")},
 	"NAT64":        {netip.MustParsePrefix("64:ff9b::/96"), netip.MustParsePrefix("64:ff9b:1::/48")},
 	"6to4":         {netip.MustParsePrefix("2002::/16")},
+	"Teredo":       {netip.MustParsePrefix("2001::/32")},
 	"site-local":   {netip.MustParsePrefix("fec0::/10")},
 }
 

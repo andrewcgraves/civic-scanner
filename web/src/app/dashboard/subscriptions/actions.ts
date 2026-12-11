@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
+import { accept, isWebhookDeliveryList } from "@/lib/api/guards";
 
 import {
   DEFAULT_EVENT_TYPE,
@@ -65,7 +66,10 @@ function formFailure(
         values,
         ...rejection(result.error, values.template),
       };
-    default:
+    case "failed":
+    case "forbidden":
+    case "ok":
+    case "unavailable":
       return { kind: "unavailable", values };
   }
 }
@@ -78,7 +82,12 @@ function actionFailure(result: UserApiResult<unknown>): ActionState {
       return { kind: "gone" };
     case "payment-required":
       return { kind: "upgrade" };
-    default:
+    case "conflict":
+    case "failed":
+    case "forbidden":
+    case "ok":
+    case "rejected":
+    case "unavailable":
       return { kind: "unavailable" };
   }
 }
@@ -130,7 +139,7 @@ export async function createSubscription(
       body: {
         agency: values.agency,
         url: values.url.trim(),
-        format: isFormat(values.format) ? values.format : undefined,
+        ...(isFormat(values.format) ? { format: values.format } : {}),
         ...sentTemplate(values),
         ...createdPrompt(formData, values),
       },
@@ -184,7 +193,7 @@ export async function updateSubscription(
       params: { path: { id } },
       body: {
         url: values.url.trim(),
-        format: isFormat(values.format) ? values.format : undefined,
+        ...(isFormat(values.format) ? { format: values.format } : {}),
         ...sentTemplate(values),
         ...updatedPrompt(formData, values),
       },
@@ -293,7 +302,11 @@ function testFailure(
         return { kind: "limited", retryAfter: readRetryAfter(retryAfter) };
       }
       return { kind: "unavailable" };
-    default:
+    case "conflict":
+    case "failed":
+    case "forbidden":
+    case "ok":
+    case "unavailable":
       return { kind: "unavailable" };
   }
 }
@@ -331,10 +344,12 @@ export async function readTest(id: string, testId: string): Promise<TestState> {
   ) {
     return { kind: "gone" };
   }
-  const result = await callApiAsUser((api) =>
-    api.GET("/webhook-subscriptions/{id}/deliveries", {
-      params: { path: { id }, query: { limit: DELIVERIES_PAGE_SIZE } },
-    }),
+  const result = await callApiAsUser(
+    (api) =>
+      api.GET("/webhook-subscriptions/{id}/deliveries", {
+        params: { path: { id }, query: { limit: DELIVERIES_PAGE_SIZE } },
+      }),
+    accept(isWebhookDeliveryList),
   );
   switch (result.status) {
     case "ok":
@@ -343,7 +358,11 @@ export async function readTest(id: string, testId: string): Promise<TestState> {
     case "not-found":
     case "payment-required":
       return testFailure(result, null);
-    default:
+    case "conflict":
+    case "failed":
+    case "forbidden":
+    case "rejected":
+    case "unavailable":
       return { kind: "queued", testId };
   }
 }

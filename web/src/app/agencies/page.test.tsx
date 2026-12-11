@@ -17,15 +17,14 @@ vi.mock("@/lib/api/coming-soon", () => ({
   findComingSoon: comingSoon.find,
 }));
 
-const agencies = [
-  agency({ id: "7f1c1f0e-5d1b-4c62-9d55-0d6b6c2d9a01" }),
-  agency({
-    id: "0b6f3c55-8f8e-4a0e-9a55-2f4c1f9d7b02",
-    slug: "metrolink",
-    name: "Metrolink",
-    website: "not a url",
-  }),
-];
+const LA_METRO = agency({ id: "7f1c1f0e-5d1b-4c62-9d55-0d6b6c2d9a01" });
+const METROLINK = agency({
+  id: "0b6f3c55-8f8e-4a0e-9a55-2f4c1f9d7b02",
+  slug: "metrolink",
+  name: "Metrolink",
+  website: "not a url",
+});
+const agencies = [LA_METRO, METROLINK];
 
 async function renderWithFetch(fetchImpl: typeof fetch) {
   const fetchMock = vi.fn(fetchImpl);
@@ -77,7 +76,7 @@ describe("AgenciesPage", () => {
 
   it("marks agencies without meetings as coming soon, still linked", async () => {
     flags.on = ["agency-pages"];
-    comingSoon.ids = new Set([agencies[1]!.id]);
+    comingSoon.ids = new Set([METROLINK.id]);
     await respondWithAgencies();
 
     expect(comingSoon.find).toHaveBeenCalledWith(agencies);

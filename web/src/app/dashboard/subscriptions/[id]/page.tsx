@@ -7,6 +7,11 @@ import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { readApiAsUser, type UserApiResult } from "@/lib/auth/api";
+import {
+  accept,
+  isWebhookDeliveryList,
+  parseWebhookSubscription,
+} from "@/lib/api/guards";
 import type { components } from "@/lib/api/v1";
 
 import { DeliveryLog } from "../_components/delivery-log";
@@ -135,19 +140,23 @@ export default async function SubscriptionPage({
   const query = await searchParams;
   const cursor = readCursor(query);
   const [result, log, choices, prompts] = await Promise.all([
-    readApiAsUser((api) =>
-      api.GET("/webhook-subscriptions/{id}", { params: { path: { id } } }),
+    readApiAsUser(
+      (api) =>
+        api.GET("/webhook-subscriptions/{id}", { params: { path: { id } } }),
+      parseWebhookSubscription,
     ),
-    readApiAsUser((api) =>
-      api.GET("/webhook-subscriptions/{id}/deliveries", {
-        params: {
-          path: { id },
-          query: {
-            limit: DELIVERIES_PAGE_SIZE,
-            ...(cursor === undefined ? {} : { cursor }),
+    readApiAsUser(
+      (api) =>
+        api.GET("/webhook-subscriptions/{id}/deliveries", {
+          params: {
+            path: { id },
+            query: {
+              limit: DELIVERIES_PAGE_SIZE,
+              ...(cursor === undefined ? {} : { cursor }),
+            },
           },
-        },
-      }),
+        }),
+      accept(isWebhookDeliveryList),
     ),
     loadAgencyChoices(),
     isDirectedPromptsEnabled(),

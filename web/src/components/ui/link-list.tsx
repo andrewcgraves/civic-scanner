@@ -56,7 +56,7 @@ export function LinkListItem({
   aside,
   description,
 }: {
-  href?: string;
+  href?: string | undefined;
   title: ReactNode;
   meta?: ReactNode;
   aside?: ReactNode;
