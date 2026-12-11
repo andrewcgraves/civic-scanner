@@ -14,7 +14,7 @@ import (
 
 var sharedWithWeb = []Key{Accounts, AgencyFeeds, AgencySubmissions, Billing, DirectedPrompts, WebhookSubscriptions}
 
-var webOnly = []string{"agency-pages", "meeting-pages", "meeting-transcripts", "test-only-flag"}
+var webOnly = []string{"agency-pages", "meeting-pages", "meeting-transcripts"}
 
 func goKeys(t *testing.T) map[string]bool {
 	t.Helper()
