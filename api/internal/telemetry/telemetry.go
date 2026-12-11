@@ -50,7 +50,7 @@ func Start(ctx context.Context, cfg config.Telemetry, service, version string, l
 	other := newFailureLog(logger, "telemetry error", "")
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		if !errors.As(err, new(reportedError)) {
-			_ = other.report(err)
+			_ = other.report(context.WithoutCancel(ctx), err)
 		}
 	}))
 	logger.InfoContext(ctx, "telemetry exporting over OTLP", "traces", cfg.Traces, "metrics", cfg.Metrics)

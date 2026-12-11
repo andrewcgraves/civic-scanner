@@ -32,7 +32,7 @@ func newFailureLog(logger *slog.Logger, msg, signal string) *failureLog {
 	return &failureLog{logger: logger, msg: msg, signal: signal}
 }
 
-func (f *failureLog) report(err error) error {
+func (f *failureLog) report(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -41,7 +41,7 @@ func (f *failureLog) report(err error) error {
 		if f.signal != "" {
 			attrs = append(attrs, "signal", f.signal)
 		}
-		f.logger.Warn(f.msg, attrs...)
+		f.logger.WarnContext(ctx, f.msg, attrs...)
 	})
 	return reportedError{err}
 }
@@ -60,7 +60,7 @@ func (e spanExporter) ExportSpans(ctx context.Context, spans []sdktrace.ReadOnly
 	for i, s := range spans {
 		redacted[i] = redactedSpan{s}
 	}
-	return e.failures.report(e.SpanExporter.ExportSpans(ctx, redacted))
+	return e.failures.report(ctx, e.SpanExporter.ExportSpans(ctx, redacted))
 }
 
 type redactedSpan struct {
@@ -79,5 +79,5 @@ type metricExporter struct {
 }
 
 func (e metricExporter) Export(ctx context.Context, rm *metricdata.ResourceMetrics) error {
-	return e.failures.report(e.Exporter.Export(ctx, rm))
+	return e.failures.report(ctx, e.Exporter.Export(ctx, rm))
 }
