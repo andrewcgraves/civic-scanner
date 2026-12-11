@@ -160,11 +160,11 @@ func (s *Store) CreateWebhookSubscription(ctx context.Context, in WebhookSubscri
 		created, err = scanWebhookSubscription(tx.QueryRow(ctx, `
 WITH w AS (
     INSERT INTO webhook_subscriptions (id, user_id, agency_id, url, payload_version, format, secret_ciphertext, prompt, template)
-    SELECT $1, $2, a.id, $4, $5, $6, $7, NULLIF($8, ''), $9 FROM agencies a WHERE a.slug = $3 AND a.status = 'live'
+    SELECT $1, $2, a.id, $4, $5, $6, $7, NULLIF($8, ''), $9 FROM agencies a WHERE a.slug = $3 AND a.status = $10
     RETURNING *
 )
 SELECT `+webhookColumns+` FROM w JOIN agencies a ON a.id = w.agency_id`,
-			in.ID, in.UserID, in.AgencySlug, in.URL, in.PayloadVersion, in.Format, in.SecretCiphertext, in.Prompt, in.Template))
+			in.ID, in.UserID, in.AgencySlug, in.URL, in.PayloadVersion, in.Format, in.SecretCiphertext, in.Prompt, in.Template, AgencyStatusLive))
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			return ErrUnknownAgency

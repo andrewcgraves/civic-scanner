@@ -65,16 +65,16 @@ func (s *Store) CreateAgencySubmission(ctx context.Context, in AgencySubmissionI
 		err := tx.QueryRow(ctx, `
 SELECT count(*)
 FROM agency_submissions s
-JOIN agencies a ON a.id = s.agency_id AND a.status = 'pending'
-WHERE s.submitted_by = $1`, in.UserID).Scan(&pending)
+JOIN agencies a ON a.id = s.agency_id AND a.status = $2
+WHERE s.submitted_by = $1`, in.UserID, AgencyStatusPending).Scan(&pending)
 		if err != nil {
 			return fmt.Errorf("count pending submissions: %w", err)
 		}
 		if pending >= MaxPendingSubmissionsPerUser {
 			return ErrSubmissionLimit
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO agencies (id, slug, name, status, website) VALUES ($1, $2, $3, 'pending', $4)`,
-			sub.AgencyID, sub.Slug, sub.Name, sub.Website); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO agencies (id, slug, name, status, website) VALUES ($1, $2, $3, $4, $5)`,
+			sub.AgencyID, sub.Slug, sub.Name, AgencyStatusPending, sub.Website); err != nil {
 			return fmt.Errorf("insert agency: %w", err)
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO agency_websites (agency_id, site_key) VALUES ($1, $2)`, sub.AgencyID, in.WebsiteKey)

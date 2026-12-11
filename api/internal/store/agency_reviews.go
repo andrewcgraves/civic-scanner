@@ -61,10 +61,10 @@ func (s *Store) ListPendingAgencySubmissions(ctx context.Context) ([]PendingAgen
 	rows, err := s.pool.Query(ctx, `
 SELECT a.id, a.name, a.website, s.submitted_at, u.id, u.email
 FROM agency_submissions s
-JOIN agencies a ON a.id = s.agency_id AND a.status = 'pending'
+JOIN agencies a ON a.id = s.agency_id AND a.status = $2
 JOIN users u ON u.id = s.submitted_by
 ORDER BY s.submitted_at, a.id
-LIMIT $1`, MaxPendingSubmissionsListed)
+LIMIT $1`, MaxPendingSubmissionsListed, AgencyStatusPending)
 	if err != nil {
 		return nil, fmt.Errorf("query pending submissions: %w", err)
 	}

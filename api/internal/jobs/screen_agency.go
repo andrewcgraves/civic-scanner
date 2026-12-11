@@ -95,7 +95,7 @@ func (w *ScreenAgencyWorker) Work(ctx context.Context, job *river.Job[ScreenAgen
 	if err != nil {
 		return err
 	}
-	if target.Status != "pending" {
+	if target.Status != store.AgencyStatusPending {
 		logger.InfoContext(ctx, "agency screening skipped: no longer pending", "status", target.Status)
 		return nil
 	}

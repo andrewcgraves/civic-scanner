@@ -40,7 +40,7 @@ type AgencyScreening struct {
 
 type ScreeningTarget struct {
 	AgencyID uuid.UUID
-	Status   string
+	Status   AgencyStatus
 	Website  string
 }
 

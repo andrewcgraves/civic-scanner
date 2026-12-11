@@ -209,7 +209,7 @@ func (s *Store) ListUntranscribedRecordings(ctx context.Context, p Untranscribed
 SELECT r.id
 FROM recordings r
 JOIN meetings m ON m.id = r.meeting_id
-JOIN agencies a ON a.id = m.agency_id AND a.status = 'live'
+JOIN agencies a ON a.id = m.agency_id AND a.status = $4
 WHERE r.audio_key IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM transcripts t WHERE t.recording_id = r.id)
   AND NOT EXISTS (
@@ -220,7 +220,7 @@ WHERE r.audio_key IS NOT NULL
       AND j.finalized_at >= now() - $2::interval
   )
 ORDER BY m.starts_at DESC, r.seq
-LIMIT $3`, p.FailedKind, p.FailedWithin, p.Limit)
+LIMIT $3`, p.FailedKind, p.FailedWithin, p.Limit, AgencyStatusLive)
 	if err != nil {
 		return nil, fmt.Errorf("list untranscribed recordings: %w", err)
 	}
@@ -358,7 +358,7 @@ SELECT t.id
 FROM transcripts t
 JOIN recordings r ON r.id = t.recording_id
 JOIN meetings m ON m.id = r.meeting_id
-JOIN agencies a ON a.id = m.agency_id AND a.status = 'live'
+JOIN agencies a ON a.id = m.agency_id AND a.status = $6
 WHERE t.summary IS NULL
   AND m.starts_at >= $1 AND m.starts_at <= $2
   AND NOT EXISTS (
@@ -369,7 +369,7 @@ WHERE t.summary IS NULL
       AND j.finalized_at >= now() - $4::interval
   )
 ORDER BY m.starts_at DESC, r.seq
-LIMIT $5`, p.From, p.To, p.FailedKind, p.FailedWithin, p.Limit)
+LIMIT $5`, p.From, p.To, p.FailedKind, p.FailedWithin, p.Limit, AgencyStatusLive)
 	if err != nil {
 		return nil, fmt.Errorf("list unsummarized transcripts: %w", err)
 	}
