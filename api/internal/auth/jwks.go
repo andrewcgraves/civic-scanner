@@ -62,11 +62,11 @@ func (j *jwks) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 		return set.keys[kid], nil
 	}
 	if set != nil && set.keys[kid] != nil && now.Sub(set.fetchedAt) < jwksMaxStale {
-		j.startRefreshLocked(now)
+		j.startRefreshLocked(ctx, now)
 		j.mu.Unlock()
 		return set.keys[kid], nil
 	}
-	wait := j.startRefreshLocked(now)
+	wait := j.startRefreshLocked(ctx, now)
 	j.mu.Unlock()
 
 	if wait != nil {
@@ -98,7 +98,7 @@ func (j *jwks) lookup(kid string, refreshed bool) (*rsa.PublicKey, error) {
 	return nil, fmt.Errorf("%w: %w", ErrInvalidToken, errUnknownKey)
 }
 
-func (j *jwks) startRefreshLocked(now time.Time) chan struct{} {
+func (j *jwks) startRefreshLocked(ctx context.Context, now time.Time) chan struct{} {
 	if j.inflight != nil {
 		return j.inflight
 	}
@@ -108,16 +108,16 @@ func (j *jwks) startRefreshLocked(now time.Time) chan struct{} {
 	j.lastAttempt = now
 	done := make(chan struct{})
 	j.inflight = done
-	go j.refresh(done)
+	go j.refresh(context.WithoutCancel(ctx), done)
 	return done
 }
 
-func (j *jwks) refresh(done chan struct{}) {
-	keys, err := j.fetch()
+func (j *jwks) refresh(ctx context.Context, done chan struct{}) {
+	keys, err := j.fetch(ctx)
 	j.mu.Lock()
 	if err != nil {
 		j.lastErr = err
-		j.logger.Warn("WorkOS key set refresh failed", "error", err)
+		j.logger.WarnContext(ctx, "WorkOS key set refresh failed", "error", err)
 	} else {
 		j.set = &keySet{keys: keys, fetchedAt: j.now()}
 		j.lastErr = nil
@@ -127,8 +127,8 @@ func (j *jwks) refresh(done chan struct{}) {
 	close(done)
 }
 
-func (j *jwks) fetch() (map[string]*rsa.PublicKey, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), jwksFetchTimeout)
+func (j *jwks) fetch(ctx context.Context) (map[string]*rsa.PublicKey, error) {
+	ctx, cancel := context.WithTimeout(ctx, jwksFetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, j.url, nil)
 	if err != nil {

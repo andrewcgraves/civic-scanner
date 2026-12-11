@@ -42,7 +42,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return passThrough(request);
   }
 
-  let refreshed = false;
+  let refreshed = false as boolean;
   const { session, headers } = await authkit(request, {
     redirectUri: config.redirectUri,
     onSessionRefreshSuccess: () => {

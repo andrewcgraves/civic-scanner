@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { Notice } from "@/components/ui/notice";
@@ -91,9 +92,9 @@ function ListBody({
         title="Your subscriptions cannot be loaded right now"
       >
         Please try again later. Nothing about your subscriptions has changed.{" "}
-        <a href={SUBSCRIPTIONS_PATH} className="underline">
+        <Link href={SUBSCRIPTIONS_PATH} className="underline">
           Try again
-        </a>
+        </Link>
       </Notice>
     );
   }

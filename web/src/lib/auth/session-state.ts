@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/v1";
 
-export type UserRole = components["schemas"]["User"]["role"];
+type UserRole = components["schemas"]["User"]["role"];
 
 export type UserPlan = components["schemas"]["User"]["plan"] | "granted";
 

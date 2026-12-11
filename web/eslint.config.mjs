@@ -4,13 +4,22 @@ import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 import tseslint from "typescript-eslint";
 
+const ENV_MESSAGE =
+  "Read the environment in next.config.ts or a src/lib/**/config.ts module.";
+
+const PROCESS_IMPORTS = ["process", "node:process"].map((name) => ({
+  name,
+  importNames: ["default", "env"],
+  message: ENV_MESSAGE,
+}));
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
     files: ["**/*.ts", "**/*.tsx"],
     extends: [
-      tseslint.configs.recommendedTypeChecked,
+      tseslint.configs.strictTypeChecked,
       tseslint.configs.stylisticTypeChecked,
     ],
     languageOptions: {
@@ -21,6 +30,92 @@ export default defineConfig([
     },
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/restrict-template-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowBoolean: false,
+          allowNever: false,
+          allowNullish: false,
+          allowRegExp: false,
+          allowNumber: true,
+        },
+      ],
+      "@typescript-eslint/switch-exhaustiveness-check": [
+        "error",
+        {
+          allowDefaultCaseForExhaustiveSwitch: false,
+          considerDefaultExhaustiveForUnions: false,
+        },
+      ],
+    },
+  },
+  {
+    files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        { object: "process", property: "env", message: ENV_MESSAGE },
+        { object: "globalThis", property: "process", message: ENV_MESSAGE },
+      ],
+      "no-restricted-imports": ["error", { paths: PROCESS_IMPORTS }],
+    },
+  },
+  {
+    files: ["next.config.ts", "src/lib/**/config.ts"],
+    rules: {
+      "no-restricted-properties": "off",
+    },
+  },
+  {
+    files: ["**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
+        ].map((selector) => ({
+          selector,
+          message: "Link to pages with next/link.",
+        })),
+      ],
+    },
+  },
+  {
+    files: ["src/components/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: PROCESS_IMPORTS,
+          patterns: [
+            {
+              regex: "^(@/|(\\.\\./)+)app(/|$)",
+              message: "Components must not import from app.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/lib/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: PROCESS_IMPORTS,
+          patterns: [
+            {
+              regex: "^(@/|(\\.\\./)+)(app|components)(/|$)",
+              message: "lib must not import from app or components.",
+            },
+          ],
+        },
+      ],
     },
   },
   prettier,

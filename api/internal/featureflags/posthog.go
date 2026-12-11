@@ -71,7 +71,7 @@ func (p *posthogProvider) Init(openfeature.EvaluationContext) error {
 
 func (p *posthogProvider) Shutdown() {
 	if err := p.client.Close(); err != nil {
-		p.logger.Warn("posthog client close failed", "error", err)
+		p.logger.WarnContext(context.Background(), "posthog client close failed", "error", err)
 	}
 }
 

@@ -97,9 +97,10 @@ func (a modelAttempt) matches(got store.WebhookAttempt) bool {
 		return got.Succeeded && status == a.status && problem == ""
 	case classRejected:
 		return !got.Succeeded && status == a.status && strings.Contains(problem, strconv.Itoa(a.status))
-	default:
+	case classRefused:
 		return !got.Succeeded && status == 0 && problem == a.problem
 	}
+	return false
 }
 
 type modelSubscription struct {

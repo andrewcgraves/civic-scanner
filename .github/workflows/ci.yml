@@ -30,6 +30,7 @@ jobs:
       migrations: ${{ steps.filter.outputs.migrations }}
       migration_compat: ${{ steps.filter.outputs.migration_compat }}
       migration_files: ${{ steps.filter.outputs.migration_files_files }}
+      scripts: ${{ steps.filter.outputs.scripts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,6 +70,29 @@ jobs:
               - 'api/migrations/**'
             migration_files:
               - added|modified: 'api/migrations/*.sql'
+            scripts:
+              - '.github/workflows/**'
+              - '.github/scripts/*.sh'
+              - '.claude/skills/*/scripts/**'
+              - '.claude/hooks/**'
+              - '.githooks/**'
+              - 'Makefile'
+
+  scripts-lint:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache: false
+      - name: shellcheck and actionlint
+        run: make lint-scripts
 
   openapi-lint:
     needs: changes
@@ -342,6 +366,27 @@ jobs:
       - name: Build
         run: make build-web
 
+  comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: No comments outside the allowed directives
+        run: make lint-comments
+
   coverage-comment:
     needs:
       - api
@@ -399,6 +444,8 @@ jobs:
       - migrations-lint
       - migrations-compat
       - web
+      - comments
+      - scripts-lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

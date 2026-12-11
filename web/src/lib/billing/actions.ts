@@ -28,7 +28,12 @@ function destination(
       return BILLING_SIGN_IN_PATH;
     case "conflict":
       return billingErrorPath(conflict);
-    default:
+    case "failed":
+    case "forbidden":
+    case "not-found":
+    case "payment-required":
+    case "rejected":
+    case "unavailable":
       return billingErrorPath("unavailable");
   }
 }

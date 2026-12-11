@@ -13,8 +13,7 @@ function analyticsOrigins(): string[] {
   return [new URL(project.host).origin];
 }
 
-export function contentSecurityPolicy(): string {
-  const development = process.env.NODE_ENV === "development";
+export function contentSecurityPolicy(development: boolean): string {
   const directives: Record<string, readonly string[]> = {
     "default-src": ["'self'"],
     "script-src": [
@@ -35,9 +34,12 @@ export function contentSecurityPolicy(): string {
     .join("; ");
 }
 
-export function securityHeaders(): Header[] {
+export function securityHeaders(development: boolean): Header[] {
   return [
-    { key: "Content-Security-Policy", value: contentSecurityPolicy() },
+    {
+      key: "Content-Security-Policy",
+      value: contentSecurityPolicy(development),
+    },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {
       key: "Permissions-Policy",

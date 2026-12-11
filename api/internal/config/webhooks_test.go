@@ -94,7 +94,7 @@ func TestWebhookKeyNeverPrints(t *testing.T) {
 		t.Fatalf("Load: %v, configured %v", err, cfg.Webhooks.Configured())
 	}
 	var logs bytes.Buffer
-	slog.New(slog.NewJSONHandler(&logs, nil)).Info("config", "webhooks", cfg.Webhooks)
+	slog.New(slog.NewJSONHandler(&logs, nil)).InfoContext(t.Context(), "config", "webhooks", cfg.Webhooks)
 	for _, out := range []string{fmt.Sprintf("%v %+v %#v %s", cfg, cfg, cfg, cfg.Webhooks.SecretKey), logs.String()} {
 		if strings.Contains(out, marker) {
 			t.Errorf("the webhook key was printed: %s", out)

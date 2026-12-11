@@ -145,7 +145,7 @@ describe("ReviewItem", () => {
   });
 
   it("disables both buttons while a review is being saved", async () => {
-    let finish = () => undefined as void;
+    let finish: () => void = () => undefined;
     mocks.pending = new Promise<void>((resolve) => {
       finish = resolve;
     });

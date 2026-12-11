@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Subscription } from "../state";
 
@@ -74,7 +74,8 @@ describe("SubscriptionList", () => {
 
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    const [first, second] = items as [HTMLElement, HTMLElement];
+    const [first, second] = items;
+    assert(first && second);
     expect(
       within(first).getByRole("heading", { level: 3, name: "LA Metro" }),
     ).toBeVisible();
@@ -153,12 +154,16 @@ describe("SubscriptionList", () => {
       />,
     );
 
-    const rows = screen.getAllByRole("listitem");
-    const line = within(rows[0]!).getByText("Directed prompt:").closest("p");
+    const rows = screen.getAllByRole("listitem") as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    const line = within(rows[0]).getByText("Directed prompt:").closest("p");
     expect(line).toHaveTextContent(`Directed prompt: ${prompt}`);
     expect(line).toHaveClass("line-clamp-2");
-    expect(within(rows[1]!).queryByText(/Directed prompt/)).toBeNull();
-    expect(within(rows[2]!).queryByText(/Directed prompt/)).toBeNull();
+    expect(within(rows[1]).queryByText(/Directed prompt/)).toBeNull();
+    expect(within(rows[2]).queryByText(/Directed prompt/)).toBeNull();
   });
 
   it("hides a saved prompt while directed prompts are off", () => {

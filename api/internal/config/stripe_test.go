@@ -190,8 +190,8 @@ func TestSecretsNeverPrint(t *testing.T) {
 	} {
 		var buf bytes.Buffer
 		logger := slog.New(handler(&buf))
-		logger.Info("config", "config", cfg, "stripe", cfg.Stripe, "key", cfg.Stripe.SecretKey)
-		logger.Info("grouped", slog.Group("billing", "key", cfg.Stripe.SecretKey))
+		logger.InfoContext(t.Context(), "config", "config", cfg, "stripe", cfg.Stripe, "key", cfg.Stripe.SecretKey)
+		logger.InfoContext(t.Context(), "grouped", slog.Group("billing", "key", cfg.Stripe.SecretKey))
 		outputs = append(outputs, name+": "+buf.String())
 	}
 

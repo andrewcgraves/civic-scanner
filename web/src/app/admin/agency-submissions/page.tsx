@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -24,12 +25,12 @@ function OutcomeNotice({ outcome }: { outcome: ReviewOutcome }) {
       {outcome.kind === "approved" ? (
         <Notice title="The agency is live">
           It is listed on the site at{" "}
-          <a
+          <Link
             href={`/agencies/${encodeURIComponent(outcome.slug)}`}
             className="link"
           >
             /agencies/{outcome.slug}
-          </a>
+          </Link>
           . Its meetings appear once a source adapter is registered for this
           slug.
         </Notice>
