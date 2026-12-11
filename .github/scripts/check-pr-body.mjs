@@ -20,6 +20,11 @@ const HTML_TAG = /<\/?[A-Za-z][^<>]*>/g;
 const URL = /https?:\/\/\S*/g;
 const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]\])?(?=\s|$)/;
 const WORD = /[\p{L}\p{N}]/u;
+const EMPHASIS = /[*_]/g;
+const NON_ANSWER = /^(?:n\/?a|none|nothing|tbd|todo)\.?$/i;
+const DOOR = /\b(one|two)[- ]way\b/i;
+const DOOR_WORD = /\bdoors?\b/gi;
+const RATING = /\b(?:small|medium|large)\b/i;
 
 function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -97,25 +102,129 @@ function checklistProblems(lines, items) {
     .map((item) => `its checklist is missing the item "${item}"`);
 }
 
-function textProblems(name, lines, templateLines) {
-  const text = normalize(lines.join("\n"));
-  if (text === "") return [`its \`## ${name}\` section is empty`];
-  if (text === normalize(templateLines.join("\n"))) {
-    return [`its \`## ${name}\` section is still the template's text`];
+function field(line) {
+  const text = line.replace(LIST_MARKER, "").replace(EMPHASIS, "");
+  const colon = text.indexOf(":");
+  if (colon === -1) return null;
+  const label = text.slice(0, colon);
+  const paren = label.indexOf("(");
+  const name = paren === -1 ? label : label.slice(0, paren);
+  return { key: normalize(name).toLowerCase(), rest: text.slice(colon + 1) };
+}
+
+function templateFields(lines) {
+  const code = inCode(lines);
+  return lines.flatMap((line, i) => {
+    const found = code[i] ? null : field(line);
+    if (found === null || hasText(found.rest)) return [];
+    return [
+      { key: found.key, label: normalize(line.replace(LIST_MARKER, "")) },
+    ];
+  });
+}
+
+function answers(lines, fields) {
+  const keys = new Set(fields.map(({ key }) => key));
+  const code = inCode(lines);
+  const free = [];
+  const given = new Map();
+  let current = free;
+  for (const [i, line] of lines.entries()) {
+    const found = code[i] || keys.size === 0 ? null : field(line);
+    if (found !== null && keys.has(found.key)) {
+      current = given.get(found.key) ?? [];
+      given.set(found.key, current);
+      current.push(found.rest);
+    } else {
+      current.push(line);
+    }
   }
-  if (!lines.some(hasText)) return [`its \`## ${name}\` section has no text`];
-  return [];
+  return { free, given };
+}
+
+function said(lines) {
+  return normalize(
+    lines
+      .filter(hasText)
+      .map((line) => line.replace(LIST_MARKER, ""))
+      .join(" "),
+  );
+}
+
+function doorProblem(text) {
+  const door = DOOR.exec(text);
+  if (door === null) return "does not say one-way or two-way";
+  if (door[1].toLowerCase() === "two") return null;
+  const rest =
+    text.slice(0, door.index) + text.slice(door.index + door[0].length);
+  return hasText(rest.replace(DOOR_WORD, ""))
+    ? null
+    : "says one-way but not what is irreversible";
+}
+
+function ratingProblem(text) {
+  return RATING.test(text)
+    ? null
+    : "does not rate the risk small, medium or large";
+}
+
+const ANSWER_RULES = new Map([
+  ["one-way or two-way", doorProblem],
+  ["rating", ratingProblem],
+]);
+
+function answerProblem(lines, rule, label) {
+  const after = label === undefined ? "" : ` after "${label}"`;
+  if (!lines.some(hasText)) return `has nothing${after}`;
+  const text = said(lines);
+  if (NON_ANSWER.test(text)) return `only says "${text}"${after}`;
+  return rule === undefined ? null : rule(text);
+}
+
+function fieldProblems(given, fields) {
+  return fields.map(({ key, label }) => {
+    const lines = given.get(key);
+    if (lines === undefined) return `has no "${label}" line`;
+    return answerProblem(lines, ANSWER_RULES.get(key), label);
+  });
+}
+
+function textProblems(lines, { text: templateText, fields }) {
+  const text = normalize(lines.join("\n"));
+  if (text === "") return ["is empty"];
+  if (text === templateText) return ["is still the template's text"];
+  const { free, given } = answers(lines, fields);
+  const values = [free, ...given.values()];
+  if (!values.some((value) => value.some(hasText))) return ["has no text"];
+  if (fields.length === 0) return [answerProblem(free)];
+  return fieldProblems(given, fields);
+}
+
+function templateSections(template) {
+  return [...sections(template)].map(([name, lines]) => {
+    const items = checklistItems(lines);
+    return {
+      name,
+      items,
+      text: normalize(lines.join("\n")),
+      fields: items.length > 0 ? [] : templateFields(lines),
+    };
+  });
 }
 
 export function bodyProblems(body, template) {
   const given = sections(body);
-  return [...sections(template)].flatMap(([name, templateLines]) => {
-    const lines = given.get(name);
-    if (lines === undefined) return [`it has no \`## ${name}\` section`];
-    const items = checklistItems(templateLines);
-    return items.length > 0
-      ? checklistProblems(lines, items)
-      : textProblems(name, lines, templateLines);
+  return templateSections(template).flatMap((section) => {
+    const lines = given.get(section.name);
+    if (lines === undefined) {
+      return [`it has no \`## ${section.name}\` section`];
+    }
+    if (section.items.length > 0) {
+      return checklistProblems(lines, section.items);
+    }
+    return textProblems(lines, section)
+      .filter((problem) => problem !== null)
+      .map((problem) => `its \`## ${section.name}\` section ${problem}`);
   });
 }
 

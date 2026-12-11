@@ -43,11 +43,17 @@ When the change touches migrations, the store, jobs or anything else integration
 
 ## Pull requests
 
-Pull requests are public. Follow `.github/pull_request_template.md`: a short `## Summary` of what changed, then the checklist. `gh pr create --body` bypasses the template, so write its sections into the body.
-The `pr-body` check fails a body that lacks a filled-in `## Summary` or any checklist item; `gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs` runs it locally.
+Pull requests are public. Follow `.github/pull_request_template.md`: a short `## Summary` of what changed and any merge-order constraint, the four sections below, then the checklist. `gh pr create --body` bypasses the template, so write its sections into the body.
+
+- `## Door`: two-way, or one-way and what the merge does that a revert cannot undo.
+- `## Verification`: how the change was checked, listing only checks that ran; screenshots go here.
+- `## Risk`: one rating, small, medium or large, drawn from the blast radius, behavioral complexity and potential damage lines.
+- `## Revert`: how to undo the merge; "N/A" fails, so at least say "revert the merge commit".
+
+The `pr-body` check fails a body that lacks a section or a checklist item, or leaves a section unfilled; `gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs` runs it locally.
 After fixing a description, let the edit or a push rerun the check; its Re-run button replays the old body.
 
-Keep the description to the change itself, plus anything the story requires in the pull request and any merge-order constraint. Leave out how the work was produced, review findings, test logs, and risk or caveat notes; report those to the user instead.
+Leave out how the work was produced, review findings and raw test logs; report those to the user instead.
 
 ## Migrations
 
