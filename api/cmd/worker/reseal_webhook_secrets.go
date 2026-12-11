@@ -50,7 +50,7 @@ func resealWebhookSecrets(ctx context.Context, args []string, stdout io.Writer) 
 	}
 	cfg, err := config.Load()
 	if err != nil {
-		return err
+		return fmt.Errorf("%w; %s", err, nothingChanged)
 	}
 	if !cfg.Webhooks.Configured() {
 		return errResealNoKey
