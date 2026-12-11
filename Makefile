@@ -151,4 +151,4 @@ prepush: install lint test generate-check build ## Run before every push: instal
 
 .PHONY: ci
 ci: install lint test generate-check build ## Everything CI runs, on its own Postgres and object store so checkouts can run it at once
-	.github/scripts/with-test-services.sh $(MAKE) coverage
+	$(if $(findstring n,$(firstword -$(MAKEFLAGS))),,+).github/scripts/with-test-services.sh $(MAKE_COMMAND) coverage
