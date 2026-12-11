@@ -12,5 +12,8 @@ func New(timeout time.Duration) *http.Client {
 }
 
 func Guarded(timeout time.Duration, transport *http.Transport, redirect RedirectPolicy) *http.Client {
+	if transport == nil {
+		panic("httpclient: Guarded needs a transport")
+	}
 	return &http.Client{Timeout: timeout, Transport: transport, CheckRedirect: redirect}
 }

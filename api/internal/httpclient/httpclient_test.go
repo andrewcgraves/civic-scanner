@@ -41,6 +41,15 @@ func TestGuardedUsesItsTransportAndRedirectPolicy(t *testing.T) {
 	}
 }
 
+func TestGuardedRefusesANilTransport(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("Guarded with a nil transport returned a client")
+		}
+	}()
+	Guarded(time.Second, nil, nil)
+}
+
 func TestOnlyThisPackageConstructsHTTPClients(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
