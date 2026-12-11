@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 	"github.com/andrewcgraves/civic-scanner/api/internal/netguard"
 )
 
@@ -88,20 +89,17 @@ func NewSender(userAgent string, opts ...SenderOption) *Sender {
 		opt(s, tlsConfig)
 	}
 	s.dialer.Timeout = s.timeout
-	s.client = &http.Client{
-		Transport: &http.Transport{
-			Proxy:                  nil,
-			DialContext:            s.dialer.DialContext,
-			TLSClientConfig:        tlsConfig,
-			TLSHandshakeTimeout:    s.timeout,
-			ResponseHeaderTimeout:  s.timeout,
-			MaxResponseHeaderBytes: maxResponseBytes,
-			ForceAttemptHTTP2:      true,
-			MaxIdleConns:           20,
-			IdleConnTimeout:        90 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	s.client = httpclient.Guarded(0, &http.Transport{
+		Proxy:                  nil,
+		DialContext:            s.dialer.DialContext,
+		TLSClientConfig:        tlsConfig,
+		TLSHandshakeTimeout:    s.timeout,
+		ResponseHeaderTimeout:  s.timeout,
+		MaxResponseHeaderBytes: maxResponseBytes,
+		ForceAttemptHTTP2:      true,
+		MaxIdleConns:           20,
+		IdleConnTimeout:        90 * time.Second,
+	}, func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse })
 	return s
 }
 

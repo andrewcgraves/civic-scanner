@@ -9,15 +9,24 @@ linters:
   enable:
     - bodyclose
     - errorlint
+    - forbidigo
     - gosec
     - misspell
     - revive
     - sqlclosecheck
+  settings:
+    forbidigo:
+      forbid:
+        - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
+          msg: build clients with internal/httpclient
   exclusions:
     generated: lax
     paths:
       - '.*\.gen\.go$'
     rules:
+      - linters:
+          - forbidigo
+        path: _test\.go
       - linters:
           - revive
         text: "^(exported|package-comments):"

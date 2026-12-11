@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
 
 const (
@@ -32,7 +33,7 @@ type gateway struct {
 }
 
 func newGateway(cfg config.Transcription) *gateway {
-	return &gateway{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}}
+	return &gateway{cfg: cfg, http: httpclient.New(cfg.Timeout)}
 }
 
 func (g *gateway) acceptsDirect(path string) bool {

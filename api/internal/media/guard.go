@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 	"github.com/andrewcgraves/civic-scanner/api/internal/netguard"
 )
 
@@ -78,22 +79,18 @@ func (g Guard) checkURL(u *url.URL, hosts []string) error {
 }
 
 func (g Guard) client(hosts []string, userAgent string, timeout time.Duration) *http.Client {
-	return &http.Client{
-		Timeout:   timeout,
-		Transport: g.Transport(),
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) > maxRedirects {
-				return fetch.ErrTooManyRedirects
-			}
-			if err := g.checkURL(req.URL, hosts); err != nil {
-				return err
-			}
-			if userAgent != "" {
-				req.Header.Set("User-Agent", userAgent)
-			}
-			return nil
-		},
-	}
+	return httpclient.Guarded(timeout, g.Transport(), func(req *http.Request, via []*http.Request) error {
+		if len(via) > maxRedirects {
+			return fetch.ErrTooManyRedirects
+		}
+		if err := g.checkURL(req.URL, hosts); err != nil {
+			return err
+		}
+		if userAgent != "" {
+			req.Header.Set("User-Agent", userAgent)
+		}
+		return nil
+	})
 }
 
 type PageFetcher struct {

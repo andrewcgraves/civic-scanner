@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
 
 type plain struct {
@@ -26,7 +27,7 @@ func NewPlain(cfg config.Fetch, opts ...Option) Fetcher {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	transport.DialContext = p.opts.guard().DialContext
-	p.http = &http.Client{Timeout: cfg.Timeout, Transport: transport, CheckRedirect: p.checkRedirect}
+	p.http = httpclient.Guarded(cfg.Timeout, transport, p.checkRedirect)
 	return p
 }
 

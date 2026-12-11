@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
 
 const (
@@ -85,7 +86,7 @@ func New(cfg config.WorkOS, opts ...Option) (*Verifier, error) {
 	}
 	client := o.client
 	if client == nil {
-		client = &http.Client{}
+		client = httpclient.New(0)
 	}
 	pinned := *client
 	pinned.Timeout = jwksFetchTimeout
