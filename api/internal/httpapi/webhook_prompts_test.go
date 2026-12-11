@@ -84,7 +84,7 @@ func TestWebhookPromptIsRefused(t *testing.T) {
 			flags = []featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions, featureflags.DirectedPrompts}
 		}
 		env := newWebhookEnv(t, store.PlanPaid, webhookFlags(flags...))
-		mine := env.add(t, env.user.ID)
+		mine := env.add(t, env.user.ID.UUID)
 		create, _ := json.Marshal(map[string]string{"agency": "la-metro", "url": "https://hooks.example.com/x", "prompt": tc.prompt})
 		update, _ := json.Marshal(map[string]string{"prompt": tc.prompt})
 
@@ -108,7 +108,7 @@ func TestWebhookPromptIsRefused(t *testing.T) {
 
 func TestUpdateWebhookSubscriptionPrompt(t *testing.T) {
 	env := directedEnv(t)
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	path := "/v1/webhook-subscriptions/" + mine.ID.String()
 
 	rec := env.do(t, http.MethodPatch, path, "Bearer good", `{"prompt":"Service changes\non the K Line\tand buses"}`)
@@ -130,7 +130,7 @@ func TestUpdateWebhookSubscriptionPrompt(t *testing.T) {
 	}
 
 	off := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions))
-	theirs := off.add(t, off.user.ID)
+	theirs := off.add(t, off.user.ID.UUID)
 	if rec := off.do(t, http.MethodPatch, "/v1/webhook-subscriptions/"+theirs.ID.String(), "Bearer good", `{"prompt":" "}`); rec.Code != http.StatusOK {
 		t.Errorf("clearing with the flag off: status %d, body %s", rec.Code, rec.Body)
 	}

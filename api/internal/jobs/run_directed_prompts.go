@@ -29,8 +29,8 @@ const (
 var errUnsupportedDirectedEvent = errors.New("event has no text to read")
 
 type RunDirectedPromptsArgs struct {
-	SubscriptionID uuid.UUID `json:"subscription_id"`
-	EventID        uuid.UUID `json:"event_id"`
+	SubscriptionID store.WebhookSubscriptionID `json:"subscription_id"`
+	EventID        store.EventID               `json:"event_id"`
 }
 
 func (RunDirectedPromptsArgs) Kind() string { return "run_paid_prompts" }
@@ -43,7 +43,7 @@ func (RunDirectedPromptsArgs) InsertOpts() river.InsertOpts {
 }
 
 type directedPromptStore interface {
-	WebhookDelivery(ctx context.Context, subscriptionID, eventID uuid.UUID) (store.WebhookDelivery, error)
+	WebhookDelivery(ctx context.Context, subscriptionID store.WebhookSubscriptionID, eventID store.EventID) (store.WebhookDelivery, error)
 	GetAgendaVersion(ctx context.Context, versionID uuid.UUID) (store.AgendaVersion, error)
 	GetTranscriptByID(ctx context.Context, transcriptID uuid.UUID) (store.Transcript, error)
 	RecordDirectedRun(ctx context.Context, in store.DirectedRunInput) (store.DirectedRun, error)

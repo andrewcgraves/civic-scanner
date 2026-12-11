@@ -94,7 +94,7 @@ func TestQueueWebhookTestCountsTheUsersRecentTests(t *testing.T) {
 	if _, err := s.QueueWebhookTest(ctx, testRequest(user, otherSub, q)); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("another user's subscription: %v", err)
 	}
-	if n := storedTests(t, pool, user.ID); n != 10 || len(q.queued()) != 11 {
+	if n := storedTests(t, pool, user.ID.UUID); n != 10 || len(q.queued()) != 11 {
 		t.Errorf("stored %d, queued %d; want 10 and 11", n, len(q.queued()))
 	}
 
@@ -115,7 +115,7 @@ func TestQueueWebhookTestCountsTheUsersRecentTests(t *testing.T) {
 	if _, err := s.QueueWebhookTest(ctx, testRequest(other, otherSub, q)); err == nil {
 		t.Error("a test was queued without its job")
 	}
-	if n := storedTests(t, pool, other.ID); n != 1 {
+	if n := storedTests(t, pool, other.ID.UUID); n != 1 {
 		t.Errorf("a test without its job was stored: %d", n)
 	}
 }
@@ -143,8 +143,8 @@ func TestQueueWebhookTestLimitHoldsAcrossPools(t *testing.T) {
 			t.Errorf("attempt %d: %v", i, err)
 		}
 	}
-	if accepted != 10 || storedTests(t, pools[1], user.ID) != 10 || len(q.queued()) != 10 {
-		t.Errorf("accepted %d, stored %d, queued %d; want 10 each", accepted, storedTests(t, pools[1], user.ID), len(q.queued()))
+	if accepted != 10 || storedTests(t, pools[1], user.ID.UUID) != 10 || len(q.queued()) != 10 {
+		t.Errorf("accepted %d, stored %d, queued %d; want 10 each", accepted, storedTests(t, pools[1], user.ID.UUID), len(q.queued()))
 	}
 }
 
@@ -177,7 +177,7 @@ func TestWebhookTestResultIsRecordedOnce(t *testing.T) {
 		t.Fatalf("log = %+v, %v", page, err)
 	}
 	d := page.Deliveries[0]
-	if d.EventID != id || !d.Test || d.Succeeded || d.EventType != store.EventAgendaChanged || d.Meeting.Title != "Sample" || !d.FirstAttemptAt.Equal(result.StartedAt) ||
+	if d.EventID.UUID != id || !d.Test || d.Succeeded || d.EventType != store.EventAgendaChanged || d.Meeting.Title != "Sample" || !d.FirstAttemptAt.Equal(result.StartedAt) ||
 		len(d.Attempts) != 1 || d.Attempts[0].Duration != result.Duration || d.Attempts[0].Error == nil || *d.Attempts[0].Error != result.Error {
 		t.Errorf("logged test = %+v", d)
 	}
@@ -192,7 +192,7 @@ func TestWebhookTestResultIsRecordedOnce(t *testing.T) {
 	if _, err := s.QueuedWebhookTest(ctx, waiting); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("a test of a deleted subscription is still queued: %v", err)
 	}
-	if n := storedTests(t, pool, user.ID); n != 2 {
+	if n := storedTests(t, pool, user.ID.UUID); n != 2 {
 		t.Errorf("deleting the subscription dropped tests that still count toward the limit: %d left", n)
 	}
 }

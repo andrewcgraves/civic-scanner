@@ -46,14 +46,14 @@ func (c *webhookCalls) find(userID, id uuid.UUID) (int, error) {
 		return 0, c.err
 	}
 	for i, s := range c.subs {
-		if s.ID == id && s.UserID == userID {
+		if s.ID.UUID == id && s.UserID.UUID == userID {
 			return i, nil
 		}
 	}
 	return 0, store.ErrNotFound
 }
 
-func (f fakeStore) ListWebhookSubscriptions(_ context.Context, userID uuid.UUID) ([]store.WebhookSubscription, error) {
+func (f fakeStore) ListWebhookSubscriptions(_ context.Context, userID store.UserID) ([]store.WebhookSubscription, error) {
 	if f.webhooks == nil {
 		return nil, errors.New("unexpected ListWebhookSubscriptions")
 	}
@@ -84,18 +84,18 @@ func (f fakeStore) CreateWebhookSubscription(_ context.Context, in store.Webhook
 	return sub, nil
 }
 
-func (f fakeStore) GetWebhookSubscription(_ context.Context, userID, id uuid.UUID) (store.WebhookSubscription, error) {
+func (f fakeStore) GetWebhookSubscription(_ context.Context, userID store.UserID, id store.WebhookSubscriptionID) (store.WebhookSubscription, error) {
 	if f.webhooks == nil {
 		return store.WebhookSubscription{}, errors.New("unexpected GetWebhookSubscription")
 	}
-	i, err := f.webhooks.find(userID, id)
+	i, err := f.webhooks.find(userID.UUID, id.UUID)
 	if err != nil {
 		return store.WebhookSubscription{}, err
 	}
 	return f.webhooks.subs[i], nil
 }
 
-func (f fakeStore) UpdateWebhookSubscription(_ context.Context, userID, id uuid.UUID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error) {
+func (f fakeStore) UpdateWebhookSubscription(_ context.Context, userID store.UserID, id store.WebhookSubscriptionID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error) {
 	if f.webhooks == nil {
 		return store.WebhookSubscription{}, errors.New("unexpected UpdateWebhookSubscription")
 	}
@@ -103,7 +103,7 @@ func (f fakeStore) UpdateWebhookSubscription(_ context.Context, userID, id uuid.
 	if f.webhooks.updateErr != nil {
 		return store.WebhookSubscription{}, f.webhooks.updateErr
 	}
-	i, err := f.webhooks.find(userID, id)
+	i, err := f.webhooks.find(userID.UUID, id.UUID)
 	if err != nil {
 		return store.WebhookSubscription{}, err
 	}
@@ -133,24 +133,24 @@ func (f fakeStore) UpdateWebhookSubscription(_ context.Context, userID, id uuid.
 	return *sub, nil
 }
 
-func (f fakeStore) RotateWebhookSubscriptionSecret(_ context.Context, userID, id uuid.UUID, ciphertext []byte) (store.WebhookSubscription, error) {
+func (f fakeStore) RotateWebhookSubscriptionSecret(_ context.Context, userID store.UserID, id store.WebhookSubscriptionID, ciphertext []byte) (store.WebhookSubscription, error) {
 	if f.webhooks == nil {
 		return store.WebhookSubscription{}, errors.New("unexpected RotateWebhookSubscriptionSecret")
 	}
 	f.webhooks.rotated = append(f.webhooks.rotated, ciphertext)
-	i, err := f.webhooks.find(userID, id)
+	i, err := f.webhooks.find(userID.UUID, id.UUID)
 	if err != nil {
 		return store.WebhookSubscription{}, err
 	}
 	return f.webhooks.subs[i], nil
 }
 
-func (f fakeStore) DeleteWebhookSubscription(_ context.Context, userID, id uuid.UUID) error {
+func (f fakeStore) DeleteWebhookSubscription(_ context.Context, userID store.UserID, id store.WebhookSubscriptionID) error {
 	if f.webhooks == nil {
 		return errors.New("unexpected DeleteWebhookSubscription")
 	}
-	f.webhooks.deleted = append(f.webhooks.deleted, id)
-	i, err := f.webhooks.find(userID, id)
+	f.webhooks.deleted = append(f.webhooks.deleted, id.UUID)
+	i, err := f.webhooks.find(userID.UUID, id.UUID)
 	if err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ type webhookEnv struct {
 
 func newWebhookEnv(t *testing.T, plan store.Plan, flags featureflags.Func, opts ...HandlerOption) webhookEnv {
 	t.Helper()
-	user := store.User{ID: uuid.New(), WorkOSUserID: "user_01", Plan: plan}
+	user := store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01", Plan: plan}
 	users := &userCalls{user: user}
 	calls := &webhookCalls{}
 	sealer := testWebhookSealer(t)
@@ -229,7 +229,7 @@ func (e webhookEnv) add(t *testing.T, userID uuid.UUID) store.WebhookSubscriptio
 	t.Helper()
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	sub := store.WebhookSubscription{
-		ID: uuid.New(), UserID: userID, AgencyID: uuid.New(), AgencySlug: "la-metro", AgencyName: "LA Metro",
+		ID: store.WebhookSubscriptionID{UUID: uuid.New()}, UserID: store.UserID{UUID: userID}, AgencyID: uuid.New(), AgencySlug: "la-metro", AgencyName: "LA Metro",
 		URL: "https://hooks.example.com/" + uuid.NewString(), PayloadVersion: "v1", Format: store.WebhookFormatStandard, Status: store.WebhookActive,
 		SecretRotatedAt: at, CreatedAt: at, UpdatedAt: at.Add(time.Hour),
 	}
@@ -296,8 +296,8 @@ func TestWebhookRoutesAreGated(t *testing.T) {
 		{"free plan", store.PlanFree, both, "Bearer good", http.StatusPaymentRequired, "payment_required", true},
 	} {
 		env := newWebhookEnv(t, tc.plan, tc.flags)
-		sub := env.add(t, env.user.ID)
-		for _, route := range webhookRoutes(sub.ID) {
+		sub := env.add(t, env.user.ID.UUID)
+		for _, route := range webhookRoutes(sub.ID.UUID) {
 			rec := env.do(t, route.method, route.path, tc.authorization, route.body)
 			if rec.Code != tc.status || decodeError(t, rec).Code != tc.code {
 				t.Errorf("%s, %s: status %d, body %s; want %d %s", tc.name, route.name, rec.Code, rec.Body, tc.status, tc.code)
@@ -373,10 +373,10 @@ func TestCreateWebhookSubscription(t *testing.T) {
 		t.Fatalf("created %d", len(env.calls.created))
 	}
 	in := env.calls.created[0]
-	if in.UserID != env.user.ID || in.AgencySlug != "la-metro" || in.URL != "https://hooks.example.com/In?Token=AbC" || in.PayloadVersion != "v1" || in.Format != store.WebhookFormatStandard || in.ID == uuid.Nil {
+	if in.UserID != env.user.ID || in.AgencySlug != "la-metro" || in.URL != "https://hooks.example.com/In?Token=AbC" || in.PayloadVersion != "v1" || in.Format != store.WebhookFormatStandard || in.ID.UUID == uuid.Nil {
 		t.Errorf("store input = %+v", in)
 	}
-	if got.Id != in.ID || got.Agency != "la-metro" || got.Url != in.URL || got.PayloadVersion != v1.WebhookPayloadV1 || got.Format != v1.WebhookFormatStandard || got.Status != v1.WebhookSubscriptionActive {
+	if got.Id != in.ID.UUID || got.Agency != "la-metro" || got.Url != in.URL || got.PayloadVersion != v1.WebhookPayloadV1 || got.Format != v1.WebhookFormatStandard || got.Status != v1.WebhookSubscriptionActive {
 		t.Errorf("response = %+v", got)
 	}
 	if got.CreatedAt.Location() != time.UTC || !got.CreatedAt.Equal(time.Date(2026, 11, 20, 9, 2, 3, 0, time.UTC)) {
@@ -525,7 +525,7 @@ func TestCreateWebhookSubscriptionChecksTheAddressAfterTheBody(t *testing.T) {
 func TestUpdateWebhookSubscriptionChecksOnlyANewURL(t *testing.T) {
 	var asked []string
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions), withResolver(webhookResolver{asked: &asked, answers: map[string][]string{"hooks.example.com": {"10.0.0.9"}}}))
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	path := "/v1/webhook-subscriptions/" + mine.ID.String()
 
 	for _, body := range []string{`{"status":"paused"}`, `{"status":"paused","url":"` + mine.URL + `"}`, `{"url":" ` + strings.Replace(mine.URL, "hooks.example.com", "HOOKS.example.com", 1) + `"}`} {
@@ -547,8 +547,8 @@ func TestUpdateWebhookSubscriptionChecksOnlyANewURL(t *testing.T) {
 
 func TestWebhookSecretsNeedAKey(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions), WithWebhookSealer(nil))
-	sub := env.add(t, env.user.ID)
-	for _, route := range []webhookRoute{webhookRoutes(sub.ID)[1], webhookRoutes(sub.ID)[5]} {
+	sub := env.add(t, env.user.ID.UUID)
+	for _, route := range []webhookRoute{webhookRoutes(sub.ID.UUID)[1], webhookRoutes(sub.ID.UUID)[5]} {
 		rec := env.do(t, route.method, route.path, "Bearer good", route.body)
 		if rec.Code != http.StatusServiceUnavailable || decodeError(t, rec).Code != "webhooks_not_configured" {
 			t.Errorf("%s: status %d, body %s", route.name, rec.Code, rec.Body)
@@ -557,7 +557,7 @@ func TestWebhookSecretsNeedAKey(t *testing.T) {
 	if len(env.calls.created)+len(env.calls.rotated) != 0 {
 		t.Error("the store was called without a key")
 	}
-	for _, route := range []webhookRoute{webhookRoutes(sub.ID)[0], webhookRoutes(sub.ID)[2], webhookRoutes(sub.ID)[3], webhookRoutes(sub.ID)[4]} {
+	for _, route := range []webhookRoute{webhookRoutes(sub.ID.UUID)[0], webhookRoutes(sub.ID.UUID)[2], webhookRoutes(sub.ID.UUID)[3], webhookRoutes(sub.ID.UUID)[4]} {
 		if rec := env.do(t, route.method, route.path, "Bearer good", route.body); rec.Code >= 300 {
 			t.Errorf("%s without a key: status %d, body %s", route.name, rec.Code, rec.Body)
 		}
@@ -566,16 +566,16 @@ func TestWebhookSecretsNeedAKey(t *testing.T) {
 
 func TestListWebhookSubscriptionsShowsOnlyTheUsersOwn(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions))
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	env.add(t, uuid.New())
-	second := env.add(t, env.user.ID)
+	second := env.add(t, env.user.ID.UUID)
 
 	rec := env.do(t, http.MethodGet, "/v1/webhook-subscriptions", "Bearer good", "")
 	var list v1.WebhookSubscriptionList
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); rec.Code != http.StatusOK || err != nil || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
 	}
-	if len(list.Subscriptions) != 2 || list.Subscriptions[0].Id != mine.ID || list.Subscriptions[1].Id != second.ID {
+	if len(list.Subscriptions) != 2 || list.Subscriptions[0].Id != mine.ID.UUID || list.Subscriptions[1].Id != second.ID.UUID {
 		t.Fatalf("list = %+v", list)
 	}
 	got := list.Subscriptions[0]
@@ -599,12 +599,12 @@ func TestListWebhookSubscriptionsShowsOnlyTheUsersOwn(t *testing.T) {
 
 func TestGetWebhookSubscription(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions))
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	theirs := env.add(t, uuid.New())
 
 	rec := env.do(t, http.MethodGet, "/v1/webhook-subscriptions/"+mine.ID.String(), "Bearer good", "")
 	var got v1.WebhookSubscription
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); rec.Code != http.StatusOK || err != nil || got.Id != mine.ID || strings.Contains(rec.Body.String(), "secret\"") {
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); rec.Code != http.StatusOK || err != nil || got.Id != mine.ID.UUID || strings.Contains(rec.Body.String(), "secret\"") {
 		t.Errorf("own: status %d, body %s", rec.Code, rec.Body)
 	}
 	for name, path := range map[string]string{"another user's": theirs.ID.String(), "unknown": uuid.NewString()} {
@@ -624,7 +624,7 @@ func TestGetWebhookSubscription(t *testing.T) {
 
 func TestUpdateWebhookSubscription(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions))
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	path := "/v1/webhook-subscriptions/" + mine.ID.String()
 
 	rec := env.do(t, http.MethodPatch, path, "Bearer good", `{"status":"paused"}`)
@@ -700,7 +700,7 @@ func TestUpdateWebhookSubscription(t *testing.T) {
 
 func TestDeleteWebhookSubscription(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions))
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	theirs := env.add(t, uuid.New())
 
 	if rec := env.do(t, http.MethodDelete, "/v1/webhook-subscriptions/"+theirs.ID.String(), "Bearer good", ""); rec.Code != http.StatusNotFound {
@@ -724,14 +724,14 @@ func TestDeleteWebhookSubscription(t *testing.T) {
 
 func TestRotateWebhookSubscriptionSecret(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions))
-	mine := env.add(t, env.user.ID)
+	mine := env.add(t, env.user.ID.UUID)
 	theirs := env.add(t, uuid.New())
 	path := "/v1/webhook-subscriptions/" + mine.ID.String() + "/secret"
 
 	first, _ := decodeWebhookWithSecret(t, env.do(t, http.MethodPost, path, "Bearer good", ""))
 	rec := env.do(t, http.MethodPost, path, "Bearer good", "")
 	second, _ := decodeWebhookWithSecret(t, rec)
-	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || second.Id != mine.ID {
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || second.Id != mine.ID.UUID {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
 	}
 	if !strings.HasPrefix(second.Secret, webhooks.SecretPrefix) || second.Secret == first.Secret {
@@ -744,7 +744,7 @@ func TestRotateWebhookSubscriptionSecret(t *testing.T) {
 	if strings.Contains(env.logs.String(), second.Secret) || !strings.Contains(env.logs.String(), "webhook secret rotated") {
 		t.Errorf("logs = %s", env.logs)
 	}
-	for name, id := range map[string]uuid.UUID{"another user's": theirs.ID, "unknown": uuid.New()} {
+	for name, id := range map[string]uuid.UUID{"another user's": theirs.ID.UUID, "unknown": uuid.New()} {
 		rec := env.do(t, http.MethodPost, "/v1/webhook-subscriptions/"+id.String()+"/secret", "Bearer good", "")
 		if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), webhooks.SecretPrefix) {
 			t.Errorf("%s: status %d, body %s", name, rec.Code, rec.Body)
@@ -821,7 +821,7 @@ func TestAPIWebhookSubscriptionShowsWhyItIsPaused(t *testing.T) {
 	pausedAt := time.Date(2026, 11, 19, 8, 0, 0, 0, time.FixedZone("PST", -8*3600))
 	reason := store.WebhookPausedFailedDeliveries
 	got := apiWebhookSubscription(store.WebhookSubscription{
-		ID: uuid.New(), Status: store.WebhookPaused, PausedReason: &reason, PausedAt: &pausedAt, ConsecutiveFailedEvents: 5,
+		ID: store.WebhookSubscriptionID{UUID: uuid.New()}, Status: store.WebhookPaused, PausedReason: &reason, PausedAt: &pausedAt, ConsecutiveFailedEvents: 5,
 	})
 	if got.Status != v1.WebhookSubscriptionPaused || got.PausedReason == nil || *got.PausedReason != v1.WebhookPausedFailedDeliveries ||
 		got.PausedAt == nil || !got.PausedAt.Equal(pausedAt) || got.PausedAt.Location() != time.UTC || got.ConsecutiveFailedEvents != 5 {

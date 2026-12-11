@@ -48,9 +48,9 @@ var liveStatuses = map[stripe.SubscriptionStatus]bool{
 }
 
 type CustomerStore interface {
-	StripeCustomerID(ctx context.Context, userID uuid.UUID) (string, error)
-	SetStripeCustomerID(ctx context.Context, userID uuid.UUID, customerID string) (string, error)
-	ClearStripeCustomerID(ctx context.Context, userID uuid.UUID, customerID string) error
+	StripeCustomerID(ctx context.Context, userID store.UserID) (string, error)
+	SetStripeCustomerID(ctx context.Context, userID store.UserID, customerID string) (string, error)
+	ClearStripeCustomerID(ctx context.Context, userID store.UserID, customerID string) error
 }
 
 type Service struct {

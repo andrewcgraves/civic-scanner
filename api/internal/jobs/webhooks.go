@@ -51,7 +51,7 @@ func (EnqueueWebhookFanOutsArgs) InsertOpts() river.InsertOpts {
 }
 
 type webhookSweepStore interface {
-	ListEventsAwaitingFanOut(ctx context.Context, p store.FanOutParams) ([]uuid.UUID, error)
+	ListEventsAwaitingFanOut(ctx context.Context, p store.FanOutParams) ([]store.EventID, error)
 }
 
 type EnqueueWebhookFanOutsWorker struct {
@@ -110,7 +110,7 @@ func periodicWebhookSweep(clock clock.Clock, queue string) river.PeriodicJobCons
 }
 
 type FanOutWebhooksArgs struct {
-	EventID uuid.UUID `json:"event_id"`
+	EventID store.EventID `json:"event_id"`
 }
 
 func (FanOutWebhooksArgs) Kind() string { return "fan_out_webhooks" }
@@ -123,8 +123,8 @@ func (FanOutWebhooksArgs) InsertOpts() river.InsertOpts {
 }
 
 type webhookFanOutStore interface {
-	WebhookFanOutTargets(ctx context.Context, eventID uuid.UUID) (store.WebhookFanOut, error)
-	ClaimWebhookFanOutTx(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, sequence int64, deliveries int) (bool, error)
+	WebhookFanOutTargets(ctx context.Context, eventID store.EventID) (store.WebhookFanOut, error)
+	ClaimWebhookFanOutTx(ctx context.Context, tx pgx.Tx, eventID store.EventID, sequence int64, deliveries int) (bool, error)
 }
 
 type FanOutWebhooksWorker struct {
@@ -203,8 +203,8 @@ func (w *FanOutWebhooksWorker) Work(ctx context.Context, job *river.Job[FanOutWe
 }
 
 type DeliverWebhookArgs struct {
-	SubscriptionID uuid.UUID `json:"subscription_id"`
-	EventID        uuid.UUID `json:"event_id"`
+	SubscriptionID store.WebhookSubscriptionID `json:"subscription_id"`
+	EventID        store.EventID               `json:"event_id"`
 }
 
 func (DeliverWebhookArgs) Kind() string { return "deliver_webhook" }

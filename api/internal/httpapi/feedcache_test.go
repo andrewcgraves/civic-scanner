@@ -257,7 +257,7 @@ func TestRendererReportsWriteErrors(t *testing.T) {
 
 func TestRendererSkipsUnknownEventTypes(t *testing.T) {
 	feed := goldenFeed()
-	feed.Items = append([]store.FeedItem{{EventID: uuid.New(), Type: "recording_found", OccurredAt: time.Now(), MeetingID: uuid.New()}}, feed.Items...)
+	feed.Items = append([]store.FeedItem{{EventID: store.EventID{UUID: uuid.New()}, Type: "recording_found", OccurredAt: time.Now(), MeetingID: uuid.New()}}, feed.Items...)
 	body, err := feedRenderer{webURL: testWebURL}.render(feed)
 	if err != nil {
 		t.Fatal(err)
@@ -301,7 +301,7 @@ func TestRenderedFeedSizeIsCapped(t *testing.T) {
 	feed := store.AgencyFeed{Agency: store.Agency{Slug: "big", Name: worst}}
 	for i := range store.MaxFeedItems {
 		feed.Items = append(feed.Items, store.FeedItem{
-			EventID: uuid.New(), Type: store.EventAgendaChanged, OccurredAt: time.Unix(int64(1_800_000_000-i), 0),
+			EventID: store.EventID{UUID: uuid.New()}, Type: store.EventAgendaChanged, OccurredAt: time.Unix(int64(1_800_000_000-i), 0),
 			MeetingID: uuid.New(), MeetingTitle: worst, AgendaSummary: ptr(worst), AgendaChange: ptr(worst),
 		})
 	}

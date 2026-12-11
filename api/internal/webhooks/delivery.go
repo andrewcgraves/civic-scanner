@@ -72,8 +72,8 @@ type Outcome struct {
 }
 
 type Attempt struct {
-	SubscriptionID uuid.UUID
-	EventID        uuid.UUID
+	SubscriptionID store.WebhookSubscriptionID
+	EventID        store.EventID
 	Number         int
 	Final          bool
 }
@@ -105,7 +105,7 @@ func (r Result) final() bool {
 }
 
 type endpoint struct {
-	subscriptionID uuid.UUID
+	subscriptionID store.WebhookSubscriptionID
 	url            string
 	format         store.WebhookFormat
 	version        store.PayloadVersion
@@ -242,7 +242,7 @@ func (d *Delivery) event(row store.WebhookDelivery) Event {
 		message = *row.DirectedMessage
 	}
 	return Event{
-		ID:         row.Event.ID,
+		ID:         row.Event.ID.UUID,
 		Type:       row.Event.Type,
 		Payload:    row.Event.Payload,
 		OccurredAt: row.Event.OccurredAt,

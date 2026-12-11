@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/google/uuid"
-
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -39,7 +37,7 @@ func (h *Handler) ListPendingAgencySubmissions(ctx context.Context, _ v1.ListPen
 			Name:        p.Name,
 			Website:     p.Website,
 			SubmittedAt: p.SubmittedAt.UTC(),
-			SubmittedBy: v1.Submitter{Id: p.SubmittedBy, Email: p.SubmitterEmail},
+			SubmittedBy: v1.Submitter{Id: p.SubmittedBy.UUID, Email: p.SubmitterEmail},
 		})
 	}
 	return v1.ListPendingAgencySubmissions200JSONResponse{Body: v1.PendingAgencySubmissionList{Submissions: submissions}}, nil
@@ -90,7 +88,7 @@ func (h *Handler) RejectAgencySubmission(ctx context.Context, request v1.RejectA
 	return v1.RejectAgencySubmission200JSONResponse{Body: reviewedBody(reviewed)}, nil
 }
 
-func (h *Handler) logReview(ctx context.Context, message string, reviewed store.ReviewedAgency, adminID uuid.UUID) {
+func (h *Handler) logReview(ctx context.Context, message string, reviewed store.ReviewedAgency, adminID store.UserID) {
 	h.logger.InfoContext(ctx, message, "agency_id", reviewed.ID, "slug", reviewed.Slug, "status", string(reviewed.Status), "admin_id", adminID)
 }
 

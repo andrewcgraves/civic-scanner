@@ -139,7 +139,7 @@ func TestRecordDirectedRunRefusesBadInput(t *testing.T) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
-	if _, err := s.RecordDirectedRun(ctx, store.DirectedRunInput{SubscriptionID: uuid.New(), EventID: f.event.ID}); err == nil {
+	if _, err := s.RecordDirectedRun(ctx, store.DirectedRunInput{SubscriptionID: store.WebhookSubscriptionID{UUID: uuid.New()}, EventID: f.event.ID}); err == nil {
 		t.Error("a run of a missing subscription was stored")
 	}
 	long := strings.Repeat("é", 3000)

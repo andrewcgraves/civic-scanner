@@ -75,7 +75,7 @@ func (s *eventStore) ApplyStripeEvent(_ context.Context, event store.StripeEvent
 			paid++
 		}
 	}
-	return store.StripeEventResult{Outcome: store.StripeEventApplied, UserID: userID, PreviousPlan: previous, Plan: s.plan(), PaidSubscriptions: paid}, nil
+	return store.StripeEventResult{Outcome: store.StripeEventApplied, UserID: store.UserID{UUID: userID}, PreviousPlan: previous, Plan: s.plan(), PaidSubscriptions: paid}, nil
 }
 
 func (s *eventStore) plan() store.Plan {

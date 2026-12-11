@@ -132,12 +132,12 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 	}
 	f.secret = webhooks.NewSecret()
 	id := uuid.New()
-	sealed, err := sealer.Seal(id, f.secret)
+	sealed, err := sealer.Seal(store.WebhookSubscriptionID{UUID: id}, f.secret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.sub, err = st.CreateWebhookSubscription(ctx, store.WebhookSubscriptionInput{
-		ID: id, UserID: f.user.ID, AgencySlug: f.slug, URL: "https://hooks.example.com/" + uuid.NewString(),
+		ID: store.WebhookSubscriptionID{UUID: id}, UserID: f.user.ID, AgencySlug: f.slug, URL: "https://hooks.example.com/" + uuid.NewString(),
 		PayloadVersion: store.WebhookPayloadV1, SecretCiphertext: sealed,
 	})
 	if err != nil {
@@ -306,7 +306,9 @@ func TestDeliverSkipsWhatShouldNotBeSent(t *testing.T) {
 		change func(f *deliveryFixture, a *webhooks.Attempt)
 		reason webhooks.SkipReason
 	}{
-		{"gone", func(_ *deliveryFixture, a *webhooks.Attempt) { a.SubscriptionID = uuid.New() }, webhooks.SubscriptionGone},
+		{"gone", func(_ *deliveryFixture, a *webhooks.Attempt) {
+			a.SubscriptionID = store.WebhookSubscriptionID{UUID: uuid.New()}
+		}, webhooks.SubscriptionGone},
 		{"paused", func(f *deliveryFixture, _ *webhooks.Attempt) {
 			f.exec(`UPDATE webhook_subscriptions SET status = 'paused' WHERE id = $1`, f.sub.ID)
 		}, webhooks.SubscriptionPaused},
@@ -640,7 +642,7 @@ func TestTestSendSignsAMarkedSampleAsARealDelivery(t *testing.T) {
 		t.Fatalf("logged tests = %+v", logged)
 	}
 	entry := logged[0]
-	if entry.EventID != sent.Event.ID || entry.EventType != store.EventAgendaPublished || !entry.Succeeded || entry.Meeting.ID != body.Meeting.Id ||
+	if entry.EventID.UUID != sent.Event.ID || entry.EventType != store.EventAgendaPublished || !entry.Succeeded || entry.Meeting.ID != body.Meeting.Id ||
 		entry.Meeting.Title != webhooks.SampleMeetingTitle || !entry.Meeting.StartsAt.Equal(body.Meeting.StartsAt) || !entry.FirstAttemptAt.Equal(deliveryNow) {
 		t.Errorf("log entry = %+v", entry)
 	}

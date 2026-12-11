@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 func testSealer(t *testing.T, fill byte) *Sealer {
@@ -53,26 +54,26 @@ func TestSealOpensOnlyForTheSameSubscriptionAndKey(t *testing.T) {
 	s := testSealer(t, 1)
 	id := uuid.New()
 	secret := NewSecret()
-	sealed, err := s.Seal(id, secret)
+	sealed, err := s.Seal(store.WebhookSubscriptionID{UUID: id}, secret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(sealed, []byte(secret.Reveal())) || bytes.Contains(sealed, []byte(strings.TrimPrefix(secret.Reveal(), SecretPrefix))) {
 		t.Fatal("the sealed value contains the secret")
 	}
-	opened, err := s.Open(id, sealed)
+	opened, err := s.Open(store.WebhookSubscriptionID{UUID: id}, sealed)
 	if err != nil || opened.Reveal() != secret.Reveal() {
 		t.Fatalf("Open = %v, %v", opened, err)
 	}
-	again, err := s.Seal(id, secret)
+	again, err := s.Seal(store.WebhookSubscriptionID{UUID: id}, secret)
 	if err != nil || bytes.Equal(again, sealed) {
 		t.Errorf("sealing twice gave the same bytes (%v): the nonce is not random", err)
 	}
 
-	if _, err := s.Open(uuid.New(), sealed); !errors.Is(err, ErrUnreadable) {
+	if _, err := s.Open(store.WebhookSubscriptionID{UUID: uuid.New()}, sealed); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("another subscription's id: err = %v, want ErrUnreadable", err)
 	}
-	if _, err := testSealer(t, 2).Open(id, sealed); !errors.Is(err, ErrUnreadable) {
+	if _, err := testSealer(t, 2).Open(store.WebhookSubscriptionID{UUID: id}, sealed); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("another key: err = %v, want ErrUnreadable", err)
 	}
 	for name, bad := range map[string][]byte{
@@ -83,7 +84,7 @@ func TestSealOpensOnlyForTheSameSubscriptionAndKey(t *testing.T) {
 		"truncated":   sealed[:len(sealed)-1],
 		"only header": sealed[:1+12],
 	} {
-		if _, err := s.Open(id, bad); !errors.Is(err, ErrUnreadable) {
+		if _, err := s.Open(store.WebhookSubscriptionID{UUID: id}, bad); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%s: err = %v, want ErrUnreadable", name, err)
 		}
 	}
@@ -96,13 +97,13 @@ func TestSealerNeedsAKey(t *testing.T) {
 		}
 	}
 	var s *Sealer
-	if _, err := s.Seal(uuid.New(), NewSecret()); !errors.Is(err, ErrNotConfigured) {
+	if _, err := s.Seal(store.WebhookSubscriptionID{UUID: uuid.New()}, NewSecret()); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("nil Seal: %v", err)
 	}
-	if _, err := s.Open(uuid.New(), []byte{1}); !errors.Is(err, ErrNotConfigured) {
+	if _, err := s.Open(store.WebhookSubscriptionID{UUID: uuid.New()}, []byte{1}); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("nil Open: %v", err)
 	}
-	if _, _, err := s.Reseal(uuid.New(), []byte{1}); !errors.Is(err, ErrNotConfigured) {
+	if _, _, err := s.Reseal(store.WebhookSubscriptionID{UUID: uuid.New()}, []byte{1}); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("nil Reseal: %v", err)
 	}
 	if _, err := NewSealer(testKey(1), config.NewSecret("short")); !errors.Is(err, ErrNotConfigured) {
@@ -124,42 +125,42 @@ func TestRotatedSealerOpensBothKeysAndSealsUnderTheCurrentOne(t *testing.T) {
 	id := uuid.New()
 	secret := NewSecret()
 
-	underOld, err := old.Seal(id, secret)
+	underOld, err := old.Seal(store.WebhookSubscriptionID{UUID: id}, secret)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opened, err := rotated.Open(id, underOld); err != nil || opened.Reveal() != secret.Reveal() {
+	if opened, err := rotated.Open(store.WebhookSubscriptionID{UUID: id}, underOld); err != nil || opened.Reveal() != secret.Reveal() {
 		t.Fatalf("rotated Open of a secret sealed under the previous key = %v", err)
 	}
-	if _, err := rotated.Open(uuid.New(), underOld); !errors.Is(err, ErrUnreadable) {
+	if _, err := rotated.Open(store.WebhookSubscriptionID{UUID: uuid.New()}, underOld); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("rotated Open with another subscription's id: err = %v, want ErrUnreadable", err)
 	}
 
-	underNew, err := rotated.Seal(id, secret)
+	underNew, err := rotated.Seal(store.WebhookSubscriptionID{UUID: id}, secret)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opened, err := onlyNew.Open(id, underNew); err != nil || opened.Reveal() != secret.Reveal() {
+	if opened, err := onlyNew.Open(store.WebhookSubscriptionID{UUID: id}, underNew); err != nil || opened.Reveal() != secret.Reveal() {
 		t.Fatalf("a secret sealed by the rotated sealer does not open under the current key alone: %v", err)
 	}
-	if _, err := old.Open(id, underNew); !errors.Is(err, ErrUnreadable) {
+	if _, err := old.Open(store.WebhookSubscriptionID{UUID: id}, underNew); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("a secret sealed by the rotated sealer opens under the previous key: %v", err)
 	}
 
-	resealed, changed, err := rotated.Reseal(id, underOld)
+	resealed, changed, err := rotated.Reseal(store.WebhookSubscriptionID{UUID: id}, underOld)
 	if err != nil || !changed {
 		t.Fatalf("Reseal of a previous-key secret = changed %v, %v", changed, err)
 	}
-	if opened, err := onlyNew.Open(id, resealed); err != nil || opened.Reveal() != secret.Reveal() {
+	if opened, err := onlyNew.Open(store.WebhookSubscriptionID{UUID: id}, resealed); err != nil || opened.Reveal() != secret.Reveal() {
 		t.Fatalf("the resealed secret does not open under the current key alone: %v", err)
 	}
-	if same, changed, err := rotated.Reseal(id, underNew); err != nil || changed || !bytes.Equal(same, underNew) {
+	if same, changed, err := rotated.Reseal(store.WebhookSubscriptionID{UUID: id}, underNew); err != nil || changed || !bytes.Equal(same, underNew) {
 		t.Errorf("Reseal of a current-key secret = changed %v, %v", changed, err)
 	}
-	if _, _, err := rotated.Reseal(id, append([]byte{sealVersion}, bytes.Repeat([]byte{3}, 40)...)); !errors.Is(err, ErrUnreadable) {
+	if _, _, err := rotated.Reseal(store.WebhookSubscriptionID{UUID: id}, append([]byte{sealVersion}, bytes.Repeat([]byte{3}, 40)...)); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("Reseal of garbage: err = %v, want ErrUnreadable", err)
 	}
-	if _, _, err := onlyNew.Reseal(id, underOld); !errors.Is(err, ErrUnreadable) {
+	if _, _, err := onlyNew.Reseal(store.WebhookSubscriptionID{UUID: id}, underOld); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("Reseal without a previous key of a previous-key secret: err = %v, want ErrUnreadable", err)
 	}
 }

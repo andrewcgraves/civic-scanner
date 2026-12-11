@@ -44,7 +44,7 @@ type MeetingEventInput struct {
 }
 
 type MeetingEvent struct {
-	ID         uuid.UUID
+	ID         EventID
 	Sequence   int64
 	Type       EventType
 	MeetingID  uuid.UUID

@@ -31,7 +31,7 @@ type SubmissionFollowUp interface {
 }
 
 type AgencySubmissionInput struct {
-	UserID     uuid.UUID
+	UserID     UserID
 	Name       string
 	Website    string
 	WebsiteKey string
@@ -43,7 +43,7 @@ type AgencySubmission struct {
 	Slug        string
 	Name        string
 	Website     string
-	SubmittedBy uuid.UUID
+	SubmittedBy UserID
 	SubmittedAt time.Time
 }
 
@@ -52,7 +52,7 @@ func SubmittedSlug(id uuid.UUID) string {
 }
 
 func (s *Store) CreateAgencySubmission(ctx context.Context, in AgencySubmissionInput) (AgencySubmission, error) {
-	if in.UserID == uuid.Nil || in.Name == "" || in.Website == "" || in.WebsiteKey == "" {
+	if in.UserID.UUID == uuid.Nil || in.Name == "" || in.Website == "" || in.WebsiteKey == "" {
 		return AgencySubmission{}, fmt.Errorf("create agency submission: %w", ErrInvalidInput)
 	}
 	id := uuid.New()

@@ -25,8 +25,8 @@ func (o DirectedOutcome) Final() bool { return o == DirectedRelevant || o == Dir
 var ErrInvalidDirectedRun = errors.New("invalid directed prompt run")
 
 type DirectedRunInput struct {
-	SubscriptionID uuid.UUID
-	EventID        uuid.UUID
+	SubscriptionID WebhookSubscriptionID
+	EventID        EventID
 	Outcome        DirectedOutcome
 	Message        string
 	Model          string
@@ -36,8 +36,8 @@ type DirectedRunInput struct {
 }
 
 type DirectedRun struct {
-	SubscriptionID uuid.UUID
-	EventID        uuid.UUID
+	SubscriptionID WebhookSubscriptionID
+	EventID        EventID
 	Outcome        *DirectedOutcome
 	Message        *string
 	Model          string
@@ -82,7 +82,7 @@ func recordDirectedRun(ctx context.Context, q querier, in DirectedRunInput) (Dir
 	default:
 		return DirectedRun{}, fmt.Errorf("record directed prompt run: outcome %q: %w", in.Outcome, ErrInvalidDirectedRun)
 	}
-	if in.SubscriptionID == uuid.Nil || in.EventID == uuid.Nil || in.Calls < 0 || in.InputTokens < 0 || in.OutputTokens < 0 {
+	if in.SubscriptionID.UUID == uuid.Nil || in.EventID.UUID == uuid.Nil || in.Calls < 0 || in.InputTokens < 0 || in.OutputTokens < 0 {
 		return DirectedRun{}, fmt.Errorf("record directed prompt run: %w", ErrInvalidDirectedRun)
 	}
 	r, err := scanDirectedRun(q.QueryRow(ctx, `
@@ -104,7 +104,7 @@ RETURNING `+directedRunColumns,
 	return r, nil
 }
 
-func (s *Store) GetDirectedRun(ctx context.Context, subscriptionID, eventID uuid.UUID) (DirectedRun, error) {
+func (s *Store) GetDirectedRun(ctx context.Context, subscriptionID WebhookSubscriptionID, eventID EventID) (DirectedRun, error) {
 	r, err := scanDirectedRun(s.pool.QueryRow(ctx, `SELECT `+directedRunColumns+` FROM webhook_directed_prompt_runs
 WHERE subscription_id = $1 AND event_id = $2`, subscriptionID, eventID))
 	if errors.Is(err, pgx.ErrNoRows) {

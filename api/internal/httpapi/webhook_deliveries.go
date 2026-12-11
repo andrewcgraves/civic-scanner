@@ -52,7 +52,7 @@ func apiWebhookDelivery(d store.WebhookDeliveryLogEntry) v1.WebhookDelivery {
 		meeting.SourceUrl = &d.Meeting.SourceURL
 	}
 	return v1.WebhookDelivery{
-		EventId:        d.EventID,
+		EventId:        d.EventID.UUID,
 		Type:           v1.WebhookEventType(d.EventType),
 		Meeting:        meeting,
 		Test:           d.Test,
@@ -81,7 +81,7 @@ func (h *Handler) ListWebhookDeliveries(ctx context.Context, req v1.ListWebhookD
 	if req.Params.Cursor != nil {
 		params.Cursor = *req.Params.Cursor
 	}
-	page, err := h.store.ListWebhookDeliveries(ctx, user.ID, req.Id, params)
+	page, err := h.store.ListWebhookDeliveries(ctx, user.ID, store.WebhookSubscriptionID{UUID: req.Id}, params)
 	switch {
 	case errors.Is(err, store.ErrInvalidCursor):
 		return v1.ListWebhookDeliveries400JSONResponse{BadRequestJSONResponse: v1.BadRequestJSONResponse{
@@ -122,7 +122,7 @@ func (h *Handler) SendWebhookTest(ctx context.Context, req v1.SendWebhookTestReq
 	}
 	id, err := h.store.QueueWebhookTest(ctx, store.WebhookTestRequest{
 		UserID:         user.ID,
-		SubscriptionID: req.Id,
+		SubscriptionID: store.WebhookSubscriptionID{UUID: req.Id},
 		EventType:      eventType,
 		Limit:          maxWebhookTestsPerUser,
 		Window:         webhookTestWindow,

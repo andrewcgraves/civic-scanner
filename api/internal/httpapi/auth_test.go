@@ -72,7 +72,7 @@ func decodeError(t *testing.T, rec *httptest.ResponseRecorder) v1.Error {
 func TestGetMeReturnsTheSignedInUser(t *testing.T) {
 	email := "ada@example.com"
 	created := time.Date(2026, 11, 18, 4, 0, 0, 0, time.FixedZone("PST", -8*3600))
-	user := store.User{ID: uuid.New(), WorkOSUserID: "user_01", Email: &email, CreatedAt: created}
+	user := store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01", Email: &email, CreatedAt: created}
 	calls := &userCalls{user: user}
 	a := &fakeAuth{tokens: map[string]auth.Identity{"good": {UserID: "user_01", Email: email}}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(a), WithFlags(flagsOn(true)))
@@ -85,7 +85,7 @@ func TestGetMeReturnsTheSignedInUser(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Id != user.ID || body.Email == nil || *body.Email != email || !body.CreatedAt.Equal(created) || body.CreatedAt.Location() != time.UTC {
+	if body.Id != user.ID.UUID || body.Email == nil || *body.Email != email || !body.CreatedAt.Equal(created) || body.CreatedAt.Location() != time.UTC {
 		t.Errorf("body = %+v", body)
 	}
 	if want := []store.UserInput{{WorkOSUserID: "user_01", Email: email}}; len(calls.inputs) != 1 || calls.inputs[0] != want[0] {
@@ -100,7 +100,7 @@ func TestGetMeReturnsTheSignedInUser(t *testing.T) {
 }
 
 func TestGetMeNullEmail(t *testing.T) {
-	calls := &userCalls{user: store.User{ID: uuid.New(), WorkOSUserID: "user_01"}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01"}}
 	a := &fakeAuth{tokens: map[string]auth.Identity{"good": {UserID: "user_01"}}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(a), WithFlags(flagsOn(true)))
 
@@ -149,7 +149,7 @@ func TestGetMeRejects(t *testing.T) {
 }
 
 func TestBearerSchemeIsCaseInsensitive(t *testing.T) {
-	calls := &userCalls{user: store.User{ID: uuid.New()}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}}}
 	a := &fakeAuth{tokens: map[string]auth.Identity{"good": {UserID: "user_01"}}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(a), WithFlags(flagsOn(true)))
 
@@ -247,7 +247,7 @@ func TestFlagIsEvaluatedOnlyForAVerifiedUser(t *testing.T) {
 		targeting = append(targeting, openfeature.TransactionContext(ctx).TargetingKey())
 		return ctx.Value(authContextKey{}).(authResult).identity.UserID == "user_01"
 	}
-	calls := &userCalls{user: store.User{ID: uuid.New()}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}}}
 	a := &fakeAuth{tokens: map[string]auth.Identity{"good": {UserID: "user_01"}, "other": {UserID: "user_02"}}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(a), WithFlags(enabled))
 

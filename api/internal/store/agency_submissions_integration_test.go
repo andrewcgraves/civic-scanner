@@ -83,7 +83,7 @@ JOIN agency_submissions s ON s.agency_id = a.id
 WHERE a.id = $1`, sub.AgencyID).Scan(&status, &slug, &name, &website, &storedKey, &by, &at); err != nil {
 		t.Fatal(err)
 	}
-	if status != "pending" || slug != sub.Slug || name != sub.Name || website != sub.Website || storedKey != key || by != user.ID || !at.Equal(sub.SubmittedAt) {
+	if status != "pending" || slug != sub.Slug || name != sub.Name || website != sub.Website || storedKey != key || by != user.ID.UUID || !at.Equal(sub.SubmittedAt) {
 		t.Errorf("row = %s %s %s %s %s %s %s", status, slug, name, website, storedKey, by, at)
 	}
 }
@@ -270,7 +270,7 @@ func TestCreateAgencySubmissionRefusesIncompleteInput(t *testing.T) {
 	}
 
 	in := full
-	in.UserID = uuid.New()
+	in.UserID = store.UserID{UUID: uuid.New()}
 	if _, err := s.CreateAgencySubmission(t.Context(), in); err == nil || errors.Is(err, store.ErrWebsiteOnFile) {
 		t.Errorf("unknown user: err = %v, want a foreign key error", err)
 	}

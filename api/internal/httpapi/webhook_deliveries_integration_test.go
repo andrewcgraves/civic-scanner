@@ -255,7 +255,7 @@ func TestWebhookDeliveryLogAndQueuedTestAgainstPostgres(t *testing.T) {
 	for i, e := range events {
 		for attempt := 1; attempt <= i+1; attempt++ {
 			if err := db.RecordWebhookAttempt(ctx, store.WebhookAttemptInput{
-				SubscriptionID: created.Id, EventID: e.ID, Attempt: attempt, StartedAt: at.Add(time.Duration(i)*time.Minute + time.Duration(attempt)*time.Second),
+				SubscriptionID: store.WebhookSubscriptionID{UUID: created.Id}, EventID: e.ID, Attempt: attempt, StartedAt: at.Add(time.Duration(i)*time.Minute + time.Duration(attempt)*time.Second),
 				Duration: 20 * time.Millisecond, StatusCode: 500,
 			}); err != nil {
 				t.Fatal(err)
@@ -289,7 +289,7 @@ func TestWebhookDeliveryLogAndQueuedTestAgainstPostgres(t *testing.T) {
 	}
 	for i, d := range listed[1:] {
 		want := events[len(events)-1-i]
-		if d.EventId != want.ID || d.Test || d.Type != v1.WebhookTranscriptReady || d.Meeting.Id != meeting.ID || d.Succeeded || len(d.Attempts) != len(events)-i {
+		if d.EventId != want.ID.UUID || d.Test || d.Type != v1.WebhookTranscriptReady || d.Meeting.Id != meeting.ID || d.Succeeded || len(d.Attempts) != len(events)-i {
 			t.Errorf("delivery %d = %+v", i, d)
 		}
 	}

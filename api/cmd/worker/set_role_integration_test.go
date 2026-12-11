@@ -58,7 +58,7 @@ func TestSetRoleCommandPromotesAndDemotes(t *testing.T) {
 	if err != nil || !strings.HasPrefix(out, "user "+u.ID.String()+": role is now admin (was user)\n  email "+email+", WorkOS user "+u.WorkOSUserID+", first seen ") {
 		t.Fatalf("promote: output %q, err %v", out, err)
 	}
-	if got := storedRole(t, pool, u.ID); got != "admin" {
+	if got := storedRole(t, pool, u.ID.UUID); got != "admin" {
 		t.Errorf("role after promote = %q, want admin", got)
 	}
 
@@ -69,7 +69,7 @@ func TestSetRoleCommandPromotesAndDemotes(t *testing.T) {
 	if out, err := runSetRole(t, u.ID.String(), "user"); err != nil || !strings.Contains(out, "role is now user (was admin)") {
 		t.Errorf("demote: output %q, err %v", out, err)
 	}
-	if got := storedRole(t, pool, u.ID); got != "user" {
+	if got := storedRole(t, pool, u.ID.UUID); got != "user" {
 		t.Errorf("role after demote = %q, want user", got)
 	}
 }
@@ -93,7 +93,7 @@ func TestSetRoleCommandRefusals(t *testing.T) {
 		t.Errorf("unknown email: output %q, err %v", out, err)
 	}
 	for _, u := range []store.User{a, b} {
-		if got := storedRole(t, pool, u.ID); got != "user" {
+		if got := storedRole(t, pool, u.ID.UUID); got != "user" {
 			t.Errorf("user %s role = %q, want user, unchanged", u.ID, got)
 		}
 	}
@@ -146,7 +146,7 @@ func TestSetRoleCommandGivesUpOnALockedUser(t *testing.T) {
 	if err := holder.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := storedRole(t, pool, u.ID); got != "user" {
+	if got := storedRole(t, pool, u.ID.UUID); got != "user" {
 		t.Errorf("role = %q, want user, unchanged", got)
 	}
 }
@@ -155,7 +155,7 @@ func TestSetRoleCommandReportsOtherDatabaseErrors(t *testing.T) {
 	pool := testdb.Pool(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	err := applyRole(ctx, pool, roleTarget{ref: store.UserRef{ID: uuid.New()}, role: store.RoleAdmin}, time.Second, io.Discard)
+	err := applyRole(ctx, pool, roleTarget{ref: store.UserRef{ID: store.UserID{UUID: uuid.New()}}, role: store.RoleAdmin}, time.Second, io.Discard)
 	if err == nil || !strings.HasSuffix(err.Error(), "; nothing changed") {
 		t.Errorf("err = %v, want a database error ending in nothing changed", err)
 	}

@@ -111,17 +111,17 @@ func TestAdminOnlyMatrix(t *testing.T) {
 		{name: "no token with accounts off", auth: goodAuth(), wantStatus: http.StatusUnauthorized, wantCode: "unauthorized"},
 		{name: "not configured", auth: &fakeAuth{unconfigured: true}, flagOn: true, authorization: "Bearer good", wantStatus: http.StatusServiceUnavailable, wantCode: "auth_not_configured"},
 		{name: "keys unavailable", auth: &fakeAuth{err: fmt.Errorf("%w: down", auth.ErrUnavailable)}, flagOn: true, authorization: "Bearer good", wantStatus: http.StatusServiceUnavailable, wantCode: "auth_unavailable"},
-		{name: "accounts off", auth: goodAuth(), user: store.User{ID: adminID, Role: store.RoleAdmin}, authorization: "Bearer good", wantStatus: http.StatusNotFound, wantCode: "not_found"},
-		{name: "user role", auth: goodAuth(), flagOn: true, user: store.User{ID: uuid.New(), Role: store.RoleUser}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "missing role", auth: goodAuth(), flagOn: true, user: store.User{ID: uuid.New()}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "unknown role", auth: goodAuth(), flagOn: true, user: store.User{ID: uuid.New(), Role: "superuser"}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "role in another case", auth: goodAuth(), flagOn: true, user: store.User{ID: uuid.New(), Role: "Admin"}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "impersonated admin", auth: goodAuth(), flagOn: true, user: store.User{ID: adminID, Role: store.RoleAdmin}, authorization: "Bearer impersonating", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "impersonated admin, act without subject", auth: goodAuth(), flagOn: true, user: store.User{ID: adminID, Role: store.RoleAdmin}, authorization: "Bearer act-no-sub", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "admin with an actor but no impersonation flag", auth: goodAuth(), flagOn: true, user: store.User{ID: adminID, Role: store.RoleAdmin}, authorization: "Bearer actor-only", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "user whose token claims admin", auth: goodAuth(), flagOn: true, user: store.User{ID: uuid.New(), Role: store.RoleUser}, authorization: "Bearer role-claim", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
-		{name: "user lookup fails", auth: goodAuth(), flagOn: true, user: store.User{ID: adminID, Role: store.RoleAdmin}, storeErr: errors.New("connection refused"), authorization: "Bearer good", wantStatus: http.StatusInternalServerError, wantCode: "internal_error", wantLookup: true},
-		{name: "admin", auth: goodAuth(), flagOn: true, user: store.User{ID: adminID, Role: store.RoleAdmin}, authorization: "Bearer good", wantStatus: http.StatusOK, wantLookup: true},
+		{name: "accounts off", auth: goodAuth(), user: store.User{ID: store.UserID{UUID: adminID}, Role: store.RoleAdmin}, authorization: "Bearer good", wantStatus: http.StatusNotFound, wantCode: "not_found"},
+		{name: "user role", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleUser}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "missing role", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: uuid.New()}}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "unknown role", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: "superuser"}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "role in another case", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: "Admin"}, authorization: "Bearer good", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "impersonated admin", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: adminID}, Role: store.RoleAdmin}, authorization: "Bearer impersonating", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "impersonated admin, act without subject", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: adminID}, Role: store.RoleAdmin}, authorization: "Bearer act-no-sub", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "admin with an actor but no impersonation flag", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: adminID}, Role: store.RoleAdmin}, authorization: "Bearer actor-only", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "user whose token claims admin", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleUser}, authorization: "Bearer role-claim", wantStatus: http.StatusForbidden, wantCode: "forbidden", wantLookup: true},
+		{name: "user lookup fails", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: adminID}, Role: store.RoleAdmin}, storeErr: errors.New("connection refused"), authorization: "Bearer good", wantStatus: http.StatusInternalServerError, wantCode: "internal_error", wantLookup: true},
+		{name: "admin", auth: goodAuth(), flagOn: true, user: store.User{ID: store.UserID{UUID: adminID}, Role: store.RoleAdmin}, authorization: "Bearer good", wantStatus: http.StatusOK, wantLookup: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -140,7 +140,7 @@ func TestAdminOnlyMatrix(t *testing.T) {
 				t.Errorf("EnsureUser calls = %+v, want lookup %v", calls.inputs, tt.wantLookup)
 			}
 			if tt.wantStatus == http.StatusOK {
-				if probe.calls != 1 || !probe.ok || probe.admin.ID != adminID {
+				if probe.calls != 1 || !probe.ok || probe.admin.ID.UUID != adminID {
 					t.Errorf("handler saw %+v (calls %d, ok %v), want admin %s", probe.admin, probe.calls, probe.ok, adminID)
 				}
 				return
@@ -163,7 +163,7 @@ func TestAdminOnlyMatrix(t *testing.T) {
 }
 
 func TestAdminOnlyReadsTheRoleOnEveryRequest(t *testing.T) {
-	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleUser}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleUser}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
 	router := adminTestRouter(h, probe, testAdminRoutes)
@@ -215,7 +215,7 @@ func TestAdminFromFailsClosed(t *testing.T) {
 	if _, ok := adminFrom(context.WithValue(ctx, adminContextKey{}, "admin")); ok {
 		t.Error("adminFrom accepted a value that is not a user")
 	}
-	admin := store.User{ID: uuid.New(), Role: store.RoleAdmin}
+	admin := store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleAdmin}
 	if got, ok := adminFrom(context.WithValue(ctx, adminContextKey{}, admin)); !ok || got.ID != admin.ID {
 		t.Errorf("adminFrom = (%+v, %v), want the admin", got, ok)
 	}
@@ -225,7 +225,7 @@ func TestRouterRunsTheAdminGate(t *testing.T) {
 	adminOperations["GetMe"] = adminRoute{method: http.MethodGet, pattern: "/v1/me"}
 	t.Cleanup(func() { delete(adminOperations, "GetMe") })
 
-	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleUser}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleUser}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 
 	if rec := request(t, h, "/v1/me", ""); rec.Code != http.StatusUnauthorized {
@@ -253,7 +253,7 @@ func TestGetMeRole(t *testing.T) {
 		{"superuser", v1.UserRoleUser},
 	} {
 		t.Run(string(tt.stored), func(t *testing.T) {
-			calls := &userCalls{user: store.User{ID: uuid.New(), Role: tt.stored}}
+			calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: tt.stored}}
 			h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 			rec := request(t, h, "/v1/me", "Bearer good")
 			var me v1.User

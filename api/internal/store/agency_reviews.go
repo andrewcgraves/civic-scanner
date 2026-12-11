@@ -40,7 +40,7 @@ type PendingAgencySubmission struct {
 	Name           string
 	Website        string
 	SubmittedAt    time.Time
-	SubmittedBy    uuid.UUID
+	SubmittedBy    UserID
 	SubmitterEmail *string
 }
 

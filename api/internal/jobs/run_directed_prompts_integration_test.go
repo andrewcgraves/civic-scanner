@@ -153,17 +153,17 @@ func TestDirectedPromptSubscriptionsGetATailoredMessageOrNothing(t *testing.T) {
 	}, slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	event := agendaEvent(t, pool, meeting.ID, injectedAgendaText)
-	h.fanOut(event.ID)
+	h.fanOut(event.ID.UUID)
 
-	prompts := h.jobsOfKind("run_paid_prompts", event.ID)
-	if len(prompts) != 2 || prompts[fares.sub.ID] == 0 || prompts[bikes.sub.ID] == 0 {
+	prompts := h.jobsOfKind("run_paid_prompts", event.ID.UUID)
+	if len(prompts) != 2 || prompts[fares.sub.ID.UUID] == 0 || prompts[bikes.sub.ID.UUID] == 0 {
 		t.Fatalf("prompt jobs = %v, want one each for the two directed subscriptions with the flag on", prompts)
 	}
 	for _, id := range prompts {
 		testdb.WaitForJobState(t, pool, id, "completed")
 	}
-	deliveries := h.jobsOfKind("deliver_webhook", event.ID)
-	if len(deliveries) != 3 || deliveries[fares.sub.ID] == 0 || deliveries[standard.sub.ID] == 0 || deliveries[flagOff.sub.ID] == 0 {
+	deliveries := h.jobsOfKind("deliver_webhook", event.ID.UUID)
+	if len(deliveries) != 3 || deliveries[fares.sub.ID.UUID] == 0 || deliveries[standard.sub.ID.UUID] == 0 || deliveries[flagOff.sub.ID.UUID] == 0 {
 		t.Fatalf("delivery jobs = %v, want fares, standard and flag-off", deliveries)
 	}
 	for _, id := range deliveries {
@@ -267,11 +267,11 @@ func TestADirectedPromptThatKeepsFailingFallsBackToTheStandardDelivery(t *testin
 	})
 
 	event := agendaEvent(t, pool, meeting.ID, "REGULAR BOARD MEETING\n1. Student fares")
-	h.fanOut(event.ID)
-	for _, id := range h.jobsOfKind("run_paid_prompts", event.ID) {
+	h.fanOut(event.ID.UUID)
+	for _, id := range h.jobsOfKind("run_paid_prompts", event.ID.UUID) {
 		testdb.WaitForJobState(t, pool, id, "cancelled")
 	}
-	deliveries := h.jobsOfKind("deliver_webhook", event.ID)
+	deliveries := h.jobsOfKind("deliver_webhook", event.ID.UUID)
 	if len(deliveries) != 1 {
 		t.Fatalf("delivery jobs = %v", deliveries)
 	}

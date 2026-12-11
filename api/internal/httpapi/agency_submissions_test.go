@@ -35,7 +35,7 @@ type submissionFixture struct {
 
 func newSubmissionFixture(a *fakeAuth, flags featureflags.Func) submissionFixture {
 	f := submissionFixture{
-		users:       &userCalls{user: store.User{ID: uuid.New(), WorkOSUserID: "user_01"}},
+		users:       &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01"}},
 		submissions: &submissionCalls{},
 	}
 	if a == nil {

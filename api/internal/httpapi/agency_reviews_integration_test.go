@@ -72,7 +72,7 @@ DELETE FROM agencies WHERE id IN (
 	if err := json.Unmarshal(raw, &me); err != nil || status != http.StatusOK {
 		t.Fatalf("GET /v1/me as the admin: %d %s", status, raw)
 	}
-	if _, err := store.New(pool).SetUserRole(ctx, store.UserRef{ID: me.Id}, store.RoleAdmin, time.Second); err != nil {
+	if _, err := store.New(pool).SetUserRole(ctx, store.UserRef{ID: store.UserID{UUID: me.Id}}, store.RoleAdmin, time.Second); err != nil {
 		t.Fatal(err)
 	}
 

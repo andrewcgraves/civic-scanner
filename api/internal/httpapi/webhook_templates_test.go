@@ -96,7 +96,7 @@ func TestCreateWebhookSubscriptionTakesATemplateNearTheCap(t *testing.T) {
 
 func TestUpdateWebhookSubscriptionTemplate(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	path := "/v1/webhook-subscriptions/" + sub.ID.String()
 
 	rec := env.do(t, http.MethodPatch, path, "Bearer good", `{"format":"custom"}`)
@@ -131,7 +131,7 @@ func TestUpdateWebhookSubscriptionTemplate(t *testing.T) {
 
 func TestUpdateWebhookSubscriptionTemplateRaceIsRefused(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	template := validTemplate
 	env.calls.subs[0].Template = &template
 	env.calls.updateErr = store.ErrWebhookTemplateRequired

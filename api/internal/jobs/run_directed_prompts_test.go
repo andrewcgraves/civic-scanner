@@ -33,7 +33,7 @@ type fakePromptStore struct {
 	recordErr  error
 }
 
-func (s *fakePromptStore) WebhookDelivery(context.Context, uuid.UUID, uuid.UUID) (store.WebhookDelivery, error) {
+func (s *fakePromptStore) WebhookDelivery(context.Context, store.WebhookSubscriptionID, store.EventID) (store.WebhookDelivery, error) {
 	return s.delivery, s.err
 }
 
@@ -59,15 +59,15 @@ func directedFixture(t *testing.T) store.WebhookDelivery {
 	payload, _ := json.Marshal(store.AgendaEventPayload{AgendaVersionID: uuid.New(), Version: 1})
 	focus := ownerFocus
 	return store.WebhookDelivery{
-		SubscriptionID: uuid.New(),
-		UserID:         uuid.New(),
+		SubscriptionID: store.WebhookSubscriptionID{UUID: uuid.New()},
+		UserID:         store.UserID{UUID: uuid.New()},
 		WorkOSUserID:   "user_paid",
 		Plan:           store.PlanPaid,
 		URL:            "https://hooks.example/a",
 		PayloadVersion: "v1",
 		Status:         store.WebhookActive,
 		Prompt:         &focus,
-		Event:          store.MeetingEvent{ID: uuid.New(), Type: store.EventAgendaPublished, Payload: payload, OccurredAt: webhookNow},
+		Event:          store.MeetingEvent{ID: store.EventID{UUID: uuid.New()}, Type: store.EventAgendaPublished, Payload: payload, OccurredAt: webhookNow},
 		AgencySlug:     "agency",
 		AgencyName:     "Agency",
 		Meeting:        store.Meeting{ID: uuid.New(), Title: "Board", StartsAt: webhookNow},

@@ -16,7 +16,7 @@ type AgencyFeed struct {
 }
 
 type FeedItem struct {
-	EventID         uuid.UUID
+	EventID         EventID
 	Type            EventType
 	OccurredAt      time.Time
 	MeetingID       uuid.UUID
@@ -69,7 +69,7 @@ func (s *Store) GetLiveAgencyFeed(ctx context.Context, slug string) (AgencyFeed,
 	for rows.Next() {
 		var (
 			a          = &feed.Agency
-			eventID    *uuid.UUID
+			eventID    *EventID
 			eventType  *string
 			occurredAt *time.Time
 			meetingID  *uuid.UUID

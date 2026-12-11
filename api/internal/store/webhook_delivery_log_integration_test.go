@@ -15,7 +15,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
 )
 
-func recordAttempt(t *testing.T, s *store.Store, subID, eventID uuid.UUID, attempt int, at time.Time, status int, succeeded bool) {
+func recordAttempt(t *testing.T, s *store.Store, subID store.WebhookSubscriptionID, eventID store.EventID, attempt int, at time.Time, status int, succeeded bool) {
 	t.Helper()
 	in := store.WebhookAttemptInput{
 		SubscriptionID: subID, EventID: eventID, Attempt: attempt, StartedAt: at,
@@ -52,9 +52,9 @@ func TestWebhookDeliveryLogGroupsAttemptsNewestFirst(t *testing.T) {
 	if page.NextCursor != "" || len(page.Deliveries) != 3 {
 		t.Fatalf("page = %d deliveries, cursor %q", len(page.Deliveries), page.NextCursor)
 	}
-	order := []uuid.UUID{third.ID, second.ID, f.event.ID}
+	order := []uuid.UUID{third.ID.UUID, second.ID.UUID, f.event.ID.UUID}
 	for i, d := range page.Deliveries {
-		if d.EventID != order[i] {
+		if d.EventID.UUID != order[i] {
 			t.Errorf("delivery %d is event %s, want %s", i, d.EventID, order[i])
 		}
 	}
@@ -90,13 +90,13 @@ func TestWebhookDeliveryLogPagesWithoutSkipsOrRepeats(t *testing.T) {
 	user, sub := paidSubscription(t, pool, f.slug, "https://hooks.example.com/pages", true)
 	base := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 
-	events := []uuid.UUID{f.event.ID}
+	events := []uuid.UUID{f.event.ID.UUID}
 	for range 4 {
-		events = append(events, recordEvent(t, pool, f.meeting.ID).ID)
+		events = append(events, recordEvent(t, pool, f.meeting.ID).ID.UUID)
 	}
 	for i, id := range events {
 		at := base.Add(time.Duration(i/2) * time.Minute)
-		recordAttempt(t, s, sub.ID, id, 1, at, 500, false)
+		recordAttempt(t, s, sub.ID, store.EventID{UUID: id}, 1, at, 500, false)
 	}
 
 	seen := map[uuid.UUID]bool{}
@@ -113,14 +113,14 @@ func TestWebhookDeliveryLogPagesWithoutSkipsOrRepeats(t *testing.T) {
 		if pages == 0 {
 			late := recordEvent(t, pool, f.meeting.ID)
 			recordAttempt(t, s, sub.ID, late.ID, 1, base.Add(time.Hour), 200, true)
-			recordAttempt(t, s, sub.ID, events[0], 2, base.Add(2*time.Hour), 200, true)
+			recordAttempt(t, s, sub.ID, store.EventID{UUID: events[0]}, 2, base.Add(2*time.Hour), 200, true)
 		}
 		for _, d := range page.Deliveries {
-			if seen[d.EventID] {
+			if seen[d.EventID.UUID] {
 				t.Errorf("event %s repeated", d.EventID)
 			}
-			seen[d.EventID] = true
-			got = append(got, d.EventID)
+			seen[d.EventID.UUID] = true
+			got = append(got, d.EventID.UUID)
 		}
 		if page.NextCursor == "" {
 			break
@@ -162,7 +162,7 @@ func TestWebhookDeliveryLogIsTheOwnersAlone(t *testing.T) {
 	if _, err := s.ListWebhookDeliveries(ctx, other.ID, sub.ID, store.ListWebhookDeliveriesParams{}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("another user's log: err = %v", err)
 	}
-	if _, err := s.ListWebhookDeliveries(ctx, owner.ID, uuid.New(), store.ListWebhookDeliveriesParams{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ListWebhookDeliveries(ctx, owner.ID, store.WebhookSubscriptionID{UUID: uuid.New()}, store.ListWebhookDeliveriesParams{}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown subscription: err = %v", err)
 	}
 	page, err := s.ListWebhookDeliveries(ctx, owner.ID, sub.ID, store.ListWebhookDeliveriesParams{})
@@ -218,12 +218,12 @@ func TestWebhookDeliveryLogClampsTheLimit(t *testing.T) {
 	f := seedDeliveryFixture(t, pool)
 	user, sub := paidSubscription(t, pool, f.slug, "https://hooks.example.com/clamp", true)
 	at := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
-	events := []uuid.UUID{f.event.ID}
+	events := []uuid.UUID{f.event.ID.UUID}
 	for range store.DefaultWebhookDeliveriesLimit {
-		events = append(events, recordEvent(t, pool, f.meeting.ID).ID)
+		events = append(events, recordEvent(t, pool, f.meeting.ID).ID.UUID)
 	}
 	for i, id := range events {
-		recordAttempt(t, s, sub.ID, id, 1, at.Add(time.Duration(i)*time.Second), 200, true)
+		recordAttempt(t, s, sub.ID, store.EventID{UUID: id}, 1, at.Add(time.Duration(i)*time.Second), 200, true)
 	}
 	page, err := s.ListWebhookDeliveries(ctx, user.ID, sub.ID, store.ListWebhookDeliveriesParams{})
 	if err != nil || len(page.Deliveries) != store.DefaultWebhookDeliveriesLimit || page.NextCursor == "" {

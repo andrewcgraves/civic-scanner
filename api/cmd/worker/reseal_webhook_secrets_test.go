@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 func encodedWebhookKey(fill byte) string {
@@ -52,12 +53,12 @@ func TestReportReseal(t *testing.T) {
 	}{
 		"all done": {resealResult{total: 3, changed: 2}, "re-encrypted 2 of 3 webhook secrets under the current key\n", ""},
 		"raced": {
-			resealResult{total: 2, changed: 1, raced: []uuid.UUID{raced}},
+			resealResult{total: 2, changed: 1, raced: []store.WebhookSubscriptionID{{UUID: raced}}},
 			"re-encrypted 1 of 2 webhook secrets under the current key\nsubscription " + raced.String() + ": changed or deleted while this ran; run again to check it\n",
 			"1 webhook secrets changed while this ran",
 		},
 		"unreadable": {
-			resealResult{total: 2, unreadable: []uuid.UUID{broken}},
+			resealResult{total: 2, unreadable: []store.WebhookSubscriptionID{{UUID: broken}}},
 			"re-encrypted 0 of 2 webhook secrets under the current key\nsubscription " + broken.String() + ": opens under neither key\n",
 			"1 webhook secrets open under neither",
 		},

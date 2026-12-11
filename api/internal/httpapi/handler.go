@@ -31,13 +31,13 @@ type Store interface {
 	ListPendingAgencySubmissions(ctx context.Context) ([]store.PendingAgencySubmission, error)
 	ApproveAgencySubmission(ctx context.Context, id uuid.UUID, slug string) (store.ReviewedAgency, error)
 	RejectAgencySubmission(ctx context.Context, id uuid.UUID) (store.ReviewedAgency, error)
-	ListWebhookSubscriptions(ctx context.Context, userID uuid.UUID) ([]store.WebhookSubscription, error)
+	ListWebhookSubscriptions(ctx context.Context, userID store.UserID) ([]store.WebhookSubscription, error)
 	CreateWebhookSubscription(ctx context.Context, in store.WebhookSubscriptionInput) (store.WebhookSubscription, error)
-	GetWebhookSubscription(ctx context.Context, userID, id uuid.UUID) (store.WebhookSubscription, error)
-	UpdateWebhookSubscription(ctx context.Context, userID, id uuid.UUID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error)
-	RotateWebhookSubscriptionSecret(ctx context.Context, userID, id uuid.UUID, ciphertext []byte) (store.WebhookSubscription, error)
-	DeleteWebhookSubscription(ctx context.Context, userID, id uuid.UUID) error
-	ListWebhookDeliveries(ctx context.Context, userID, subscriptionID uuid.UUID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error)
+	GetWebhookSubscription(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID) (store.WebhookSubscription, error)
+	UpdateWebhookSubscription(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error)
+	RotateWebhookSubscriptionSecret(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID, ciphertext []byte) (store.WebhookSubscription, error)
+	DeleteWebhookSubscription(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID) error
+	ListWebhookDeliveries(ctx context.Context, userID store.UserID, subscriptionID store.WebhookSubscriptionID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error)
 	QueueWebhookTest(ctx context.Context, in store.WebhookTestRequest) (uuid.UUID, error)
 }
 

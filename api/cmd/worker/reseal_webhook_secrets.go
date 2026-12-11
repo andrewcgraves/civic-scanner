@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/google/uuid"
-
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
@@ -36,8 +34,8 @@ It needs DATABASE_URL and WEBHOOK_SECRET_KEY, and never starts the worker.
 type resealResult struct {
 	total      int
 	changed    int
-	raced      []uuid.UUID
-	unreadable []uuid.UUID
+	raced      []store.WebhookSubscriptionID
+	unreadable []store.WebhookSubscriptionID
 }
 
 func resealWebhookSecrets(ctx context.Context, args []string, stdout io.Writer) error {

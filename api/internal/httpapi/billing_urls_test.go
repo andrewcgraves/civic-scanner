@@ -21,26 +21,26 @@ type customerMap struct {
 	m  map[uuid.UUID]string
 }
 
-func (c *customerMap) StripeCustomerID(_ context.Context, id uuid.UUID) (string, error) {
+func (c *customerMap) StripeCustomerID(_ context.Context, id store.UserID) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.m[id], nil
+	return c.m[id.UUID], nil
 }
 
-func (c *customerMap) SetStripeCustomerID(_ context.Context, id uuid.UUID, customer string) (string, error) {
+func (c *customerMap) SetStripeCustomerID(_ context.Context, id store.UserID, customer string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.m[id] == "" {
-		c.m[id] = customer
+	if c.m[id.UUID] == "" {
+		c.m[id.UUID] = customer
 	}
-	return c.m[id], nil
+	return c.m[id.UUID], nil
 }
 
-func (c *customerMap) ClearStripeCustomerID(_ context.Context, id uuid.UUID, customer string) error {
+func (c *customerMap) ClearStripeCustomerID(_ context.Context, id store.UserID, customer string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.m[id] == customer {
-		delete(c.m, id)
+	if c.m[id.UUID] == customer {
+		delete(c.m, id.UUID)
 	}
 	return nil
 }
@@ -53,7 +53,7 @@ func TestBillingAnswers502UnlessStripeReturnsAnHTTPSURL(t *testing.T) {
 	} {
 		fake := stripetest.New(t)
 		fake.ReturnSessionURL(link)
-		user := store.User{ID: uuid.New(), WorkOSUserID: "user_01"}
+		user := store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01"}
 		customers := &customerMap{m: map[uuid.UUID]string{}}
 		biller := billing.New(config.Stripe{SecretKey: config.NewSecret(stripetest.SecretKey), PriceID: "price_test"}, "https://civic.example", customers, billing.WithAPIURL(fake.URL), billing.WithoutRetryDelay())
 		h := NewHandler(fakeStore{users: &userCalls{user: user}}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(billingFlags(true, true)), WithBilling(biller))

@@ -53,7 +53,7 @@ type UserInput struct {
 }
 
 type User struct {
-	ID           uuid.UUID
+	ID           UserID
 	WorkOSUserID string
 	Email        *string
 	Role         Role
@@ -99,7 +99,7 @@ RETURNING `+userColumns+`, xmax = 0`,
 }
 
 type UserRef struct {
-	ID    uuid.UUID
+	ID    UserID
 	Email string
 }
 
@@ -115,7 +115,7 @@ func (s *Store) SetUserRole(ctx context.Context, ref UserRef, role Role, lockTim
 	if lockTimeout < time.Millisecond {
 		return RoleChange{}, fmt.Errorf("set user role: lock timeout %s is below 1ms", lockTimeout)
 	}
-	if (ref.ID == uuid.Nil) == (ref.Email == "") {
+	if (ref.ID.UUID == uuid.Nil) == (ref.Email == "") {
 		return RoleChange{}, fmt.Errorf("set user role: give exactly one of an id or an email: %w", ErrInvalidUser)
 	}
 	var change RoleChange
@@ -148,7 +148,7 @@ RETURNING `+userColumns, target.ID, string(role)))
 
 func lockUserRef(ctx context.Context, tx pgx.Tx, ref UserRef) (User, error) {
 	query, arg := `SELECT `+userColumns+` FROM users WHERE id = $1 FOR UPDATE`, any(ref.ID)
-	if ref.ID == uuid.Nil {
+	if ref.ID.UUID == uuid.Nil {
 		query, arg = `SELECT `+userColumns+` FROM users WHERE lower(email) = lower($1) ORDER BY created_at, id FOR UPDATE`, ref.Email
 	}
 	rows, err := tx.Query(ctx, query, arg)
