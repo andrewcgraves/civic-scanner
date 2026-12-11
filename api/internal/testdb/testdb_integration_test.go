@@ -66,3 +66,51 @@ func TestBuildingATemplateDropsOnlyStaleTemplates(t *testing.T) {
 		}
 	}
 }
+
+func TestPackageDatabaseClonesTheNamedTemplate(t *testing.T) {
+	base := os.Getenv("DATABASE_URL")
+	if base == "" {
+		t.Fatal("DATABASE_URL must be set for integration tests")
+	}
+	admin, err := pgx.Connect(t.Context(), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = admin.Close(context.WithoutCancel(t.Context())) })
+	source := "civic_source_" + strconv.Itoa(os.Getpid())
+	createDatabases(t, admin, source)
+	sourceURL, err := withDatabase(base, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed, err := pgx.Connect(t.Context(), sourceURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := seed.Exec(t.Context(), `CREATE TABLE marker (note text); INSERT INTO marker VALUES ('from source')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	url, err := createPackageDatabase(t.Context(), base, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clone, err := pgx.Connect(t.Context(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = clone.Close(context.WithoutCancel(t.Context()))
+		_ = dropDatabase(context.WithoutCancel(t.Context()), admin, databasePrefix+strconv.Itoa(os.Getpid()))
+	})
+	var note string
+	if err := clone.QueryRow(t.Context(), `SELECT note FROM marker`).Scan(&note); err != nil {
+		t.Fatalf("read marker from the package database: %v", err)
+	}
+	if note != "from source" {
+		t.Errorf("marker = %q, want %q", note, "from source")
+	}
+}
