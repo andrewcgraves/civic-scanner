@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -109,8 +110,8 @@ func TestConfigDefaultsTheAgendaRefreshGrace(t *testing.T) {
 
 func TestEverySourceMeetingStatusIsAStoreStatus(t *testing.T) {
 	for _, s := range []sources.Status{sources.StatusScheduled, sources.StatusHeld, sources.StatusCancelled} {
-		if _, err := store.ParseMeetingStatus(string(s)); err != nil {
-			t.Errorf("source status %q: %v", s, err)
+		if !slices.Contains(store.MeetingStatuses, store.MeetingStatus(s)) {
+			t.Errorf("source status %q is not a store meeting status", s)
 		}
 	}
 }

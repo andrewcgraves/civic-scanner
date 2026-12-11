@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,9 +20,8 @@ const (
 )
 
 var (
-	ErrNotFound             = errors.New("not found")
-	ErrInvalidCursor        = errors.New("invalid cursor")
-	ErrInvalidMeetingStatus = errors.New("invalid meeting status")
+	ErrNotFound      = errors.New("not found")
+	ErrInvalidCursor = errors.New("invalid cursor")
 )
 
 type MeetingStatus string
@@ -35,13 +33,6 @@ const (
 )
 
 var MeetingStatuses = []MeetingStatus{MeetingScheduled, MeetingHeld, MeetingCancelled}
-
-func ParseMeetingStatus(s string) (MeetingStatus, error) {
-	if !slices.Contains(MeetingStatuses, MeetingStatus(s)) {
-		return "", fmt.Errorf("%w: %q", ErrInvalidMeetingStatus, s)
-	}
-	return MeetingStatus(s), nil
-}
 
 type Meeting struct {
 	ID        uuid.UUID
