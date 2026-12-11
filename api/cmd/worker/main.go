@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -143,12 +144,19 @@ func run(ctx context.Context) error {
 	if err := client.Start(context.WithoutCancel(ctx)); err != nil {
 		return err
 	}
+	if cfg.WorkerHealth.Enabled() {
+		stopHealth, err := serveHealth(cfg.WorkerHealth.Port, health{ping: pool.Ping, stopped: client.Stopped(), logger: logger})
+		if err != nil {
+			return errors.Join(fmt.Errorf("worker health: %w", err), client.Stop(context.WithoutCancel(ctx)))
+		}
+		defer func() { _ = stopHealth(context.WithoutCancel(ctx)) }()
+	}
 	logger.InfoContext(ctx, "worker started", "version", version, "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
 		"agenda_refresh_grace", cfg.Ingest.AgendaRefreshGrace.String(),
 		"pdf_extractor", pdfExtractor.Binary, "agenda_summary_tier", cfg.Summary.AgendaTier, "llm_configured", summarizer != nil, "llm_provider", cfg.LLM.Provider,
 		"audio_limit", audio.Tool.Limit, "ffmpeg", audio.Tool.FFmpeg, "yt_dlp", audio.Tool.YTDLP,
 		"storage_configured", cfg.Storage.Configured(), "transcription_configured", transcriber != nil,
-		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns)
+		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns, "health_port", cfg.WorkerHealth.Port)
 	if _, err := os.Stat(pdfExtractor.Binary); err != nil {
 		logger.WarnContext(ctx, "pdf extractor not found: PDF agendas will be cancelled; build it next to the worker or set EXTRACT_PDF_BINARY",
 			"pdf_extractor", pdfExtractor.Binary, "error", err)
