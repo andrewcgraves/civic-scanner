@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -522,20 +523,104 @@ func TestGatewayCanceledContextIsRetryable(t *testing.T) {
 	}
 }
 
-func TestGatewayRefusesAReplyOutOfTimeOrder(t *testing.T) {
+func elevenLabsReply(entries ...string) string {
+	return `{"text":"a b c","durationInSeconds":10,"providerMetadata":{"elevenlabs":{"words":[` + strings.Join(entries, ",") + `]}}}`
+}
+
+const (
+	wordA   = `{"text":"Call","type":"word","start":1,"end":2,"speaker_id":"speaker_0"}`
+	spaceA  = `{"text":" ","type":"spacing","start":2,"end":2.1,"speaker_id":"speaker_0"}`
+	wordB   = `{"text":"to","type":"word","start":2.1,"end":3,"speaker_id":"speaker_0"}`
+	spaceB  = `{"text":" ","type":"spacing","start":3,"end":3.1,"speaker_id":"speaker_0"}`
+	wordC   = `{"text":"order.","type":"word","start":3.1,"end":4,"speaker_id":"speaker_0"}`
+	laughs  = `{"text":"(laughs)","type":"audio_event","start":0.2,"end":0.8,"speaker_id":"speaker_0"}`
+	spaceLa = `{"text":" ","type":"spacing","start":0.8,"end":1,"speaker_id":"speaker_0"}`
+)
+
+func TestGatewaySortsAReplyOutOfTimeOrder(t *testing.T) {
+	for name, tc := range map[string]struct{ shuffled, sorted string }{
+		"segments": {
+			`{"text": "b a", "segments": [
+				{"text": "b", "startSecond": 2, "endSecond": 3},
+				{"text": "a", "startSecond": 0, "endSecond": 1}
+			]}`,
+			`{"text": "a b", "segments": [
+				{"text": "a", "startSecond": 0, "endSecond": 1},
+				{"text": "b", "startSecond": 2, "endSecond": 3}
+			]}`,
+		},
+		"azure phrases": {
+			`{"text": "b a", "providerMetadata": {"azure": {"phrases": [
+				{"text": "b", "offsetMilliseconds": 2000, "durationMilliseconds": 500},
+				{"text": "a", "offsetMilliseconds": 0, "durationMilliseconds": 500}
+			]}}}`,
+			`{"text": "a b", "providerMetadata": {"azure": {"phrases": [
+				{"text": "a", "offsetMilliseconds": 0, "durationMilliseconds": 500},
+				{"text": "b", "offsetMilliseconds": 2000, "durationMilliseconds": 500}
+			]}}}`,
+		},
+		"elevenlabs words with spacing and audio events": {
+			elevenLabsReply(wordC, wordA, spaceA, laughs, spaceLa, wordB),
+			elevenLabsReply(laughs, spaceLa, wordA, spaceA, wordB, spaceB, wordC),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			want := transcribeReply(t, tc.sorted)
+
+			got := transcribeReply(t, tc.shuffled)
+
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("shuffled reply = %+v\nsorted reply = %+v", got, want)
+			}
+		})
+	}
+}
+
+func transcribeReply(t *testing.T, reply string) transcribe.Transcript {
+	t.Helper()
+	srv := gatewayServer(t, reply)
+	defer srv.Close()
+	got, err := transcribe.New(gatewayConfig(srv.URL)).Transcribe(t.Context(), audioFile(t, "audio"))
+	if err != nil {
+		t.Fatalf("Transcribe: %v", err)
+	}
+	return got
+}
+
+func TestGatewayStitchesAChunkOutOfTimeOrderLikeTheSortedChunk(t *testing.T) {
+	first := elevenLabsReply(wordA, spaceA, wordB, spaceB, wordC)
+	transcribeChunks := func(second string) transcribe.Transcript {
+		t.Helper()
+		isolatedTempDir(t)
+		srv := gatewayChunkServer(t, map[string]string{"chunk@0s": first, "chunk@8s": second})
+		defer srv.Close()
+		got, err := gatewayChunkedClient(gatewayConfig(srv.URL), &transcribetest.FakeSplitter{Total: 18 * time.Second}).Transcribe(t.Context(), bigAudio(t))
+		if err != nil {
+			t.Fatalf("Transcribe: %v", err)
+		}
+		return got
+	}
+
+	want := transcribeChunks(elevenLabsReply(laughs, spaceLa, wordA, spaceA, wordB, spaceB, wordC))
+	got := transcribeChunks(elevenLabsReply(wordB, spaceB, wordC, laughs, spaceLa, wordA, spaceA))
+
+	if !reflect.DeepEqual(got, want) || len(want.Segments) == 0 {
+		t.Errorf("shuffled chunk = %+v\nsorted chunk = %+v", got, want)
+	}
+}
+
+func TestGatewayRefusesAReplyWithTimesThatCannotBeRead(t *testing.T) {
 	for name, reply := range map[string]string{
-		"segments": `{"text": "b a", "segments": [
-			{"text": "b", "startSecond": 2, "endSecond": 3},
-			{"text": "a", "startSecond": 0, "endSecond": 1}
-		]}`,
-		"azure phrases": `{"text": "b a", "providerMetadata": {"azure": {"phrases": [
-			{"text": "b", "offsetMilliseconds": 2000, "durationMilliseconds": 500},
-			{"text": "a", "offsetMilliseconds": 0, "durationMilliseconds": 500}
+		"negative segment start":        `{"text": "a", "segments": [{"text": "a", "startSecond": -1, "endSecond": 1}]}`,
+		"segment end past any duration": `{"text": "a", "segments": [{"text": "a", "startSecond": 0, "endSecond": 1e300}]}`,
+		"negative azure offset": `{"text": "a", "providerMetadata": {"azure": {"phrases": [
+			{"text": "a", "offsetMilliseconds": -5, "durationMilliseconds": 500}
 		]}}}`,
-		"elevenlabs words": `{"text": "b a", "providerMetadata": {"elevenlabs": {"words": [
-			{"text": "b", "type": "word", "start": 2, "end": 3},
-			{"text": "a", "type": "word", "start": 0, "end": 1}
+		"negative azure duration": `{"text": "a", "providerMetadata": {"azure": {"phrases": [
+			{"text": "a", "offsetMilliseconds": 5, "durationMilliseconds": -500}
 		]}}}`,
+		"negative word end":             elevenLabsReply(`{"text":"a","type":"word","start":0,"end":-2}`),
+		"audio event past any duration": elevenLabsReply(`{"text":"(music)","type":"audio_event","start":1e12,"end":1e12}`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := gatewayServer(t, reply)
@@ -547,6 +632,14 @@ func TestGatewayRefusesAReplyOutOfTimeOrder(t *testing.T) {
 				t.Errorf("Transcribe = %+v, %v; want a final ErrInvalidReply", got, err)
 			}
 		})
+	}
+}
+
+func TestGatewayIgnoresTheTimesOfSpacing(t *testing.T) {
+	got := transcribeReply(t, elevenLabsReply(wordA, `{"text":" ","type":"spacing","start":-1,"end":0}`, wordB))
+
+	if got.Text != "Call to" {
+		t.Errorf("text = %q", got.Text)
 	}
 }
 
