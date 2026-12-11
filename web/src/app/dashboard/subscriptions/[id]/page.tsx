@@ -7,7 +7,11 @@ import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { readApiAsUser, type UserApiResult } from "@/lib/auth/api";
-import { isWebhookDeliveryList, isWebhookSubscription } from "@/lib/api/guards";
+import {
+  accept,
+  isWebhookDeliveryList,
+  parseWebhookSubscription,
+} from "@/lib/api/guards";
 import type { components } from "@/lib/api/v1";
 
 import { DeliveryLog } from "../_components/delivery-log";
@@ -139,7 +143,7 @@ export default async function SubscriptionPage({
     readApiAsUser(
       (api) =>
         api.GET("/webhook-subscriptions/{id}", { params: { path: { id } } }),
-      isWebhookSubscription,
+      parseWebhookSubscription,
     ),
     readApiAsUser(
       (api) =>
@@ -152,7 +156,7 @@ export default async function SubscriptionPage({
             },
           },
         }),
-      isWebhookDeliveryList,
+      accept(isWebhookDeliveryList),
     ),
     loadAgencyChoices(),
     isDirectedPromptsEnabled(),

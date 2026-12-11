@@ -129,23 +129,57 @@ function isNullableDateTime(value: unknown): boolean {
   return value === null || isDateTime(value);
 }
 
-function isOneOf<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-): value is T {
-  return isString(value) && (allowed as readonly string[]).includes(value);
+type Tolerant<T extends string> = T | "unknown";
+
+type Wire<T, K extends keyof T> = Omit<T, K> & Record<K, string>;
+
+function member<T extends string>(
+  value: string,
+  known: readonly T[],
+): Tolerant<T> {
+  return known.find((item) => item === value) ?? "unknown";
 }
 
-export function isUser(value: unknown): value is Schemas["User"] {
+export function accept<T>(
+  guard: (value: unknown) => value is T,
+): (value: unknown) => T | undefined {
+  return (value) => (guard(value) ? value : undefined);
+}
+
+type UserRole = Schemas["User"]["role"];
+
+export type User = Omit<Schemas["User"], "role" | "plan"> & {
+  role: Tolerant<UserRole>;
+  plan: Tolerant<Schemas["User"]["plan"]>;
+};
+
+const USER_ROLES: readonly UserRole[] = ["user", "admin"];
+
+const USER_PLANS: readonly Schemas["User"]["plan"][] = ["free", "paid"];
+
+function isUserWire(
+  value: unknown,
+): value is Wire<Schemas["User"], "role" | "plan"> {
   return (
     isObject(value) &&
     isString(value.id) &&
     isNullableString(value.email) &&
-    isOneOf(value.role, ["user", "admin"]) &&
-    isOneOf(value.plan, ["free", "paid"]) &&
+    isString(value.role) &&
+    isString(value.plan) &&
     isBoolean(value.planGranted) &&
     isDateTime(value.createdAt)
   );
+}
+
+export function parseUser(value: unknown): User | undefined {
+  if (!isUserWire(value)) {
+    return undefined;
+  }
+  return {
+    ...value,
+    role: member(value.role, USER_ROLES),
+    plan: member(value.plan, USER_PLANS),
+  };
 }
 
 export function isBillingRedirect(
@@ -154,9 +188,30 @@ export function isBillingRedirect(
   return isObject(value) && isString(value.url);
 }
 
-export function isWebhookSubscription(
+export type WebhookFormat = Schemas["WebhookFormat"];
+
+type WebhookStatus = Schemas["WebhookSubscription"]["status"];
+
+export type WebhookSubscription = Omit<
+  Schemas["WebhookSubscription"],
+  "format" | "status"
+> & {
+  format: Tolerant<WebhookFormat>;
+  status: Tolerant<WebhookStatus>;
+};
+
+export const WEBHOOK_FORMATS: readonly WebhookFormat[] = [
+  "standard",
+  "discord",
+  "slack",
+  "custom",
+];
+
+const WEBHOOK_STATUSES: readonly WebhookStatus[] = ["active", "paused"];
+
+function isWebhookSubscriptionWire(
   value: unknown,
-): value is Schemas["WebhookSubscription"] {
+): value is Wire<Schemas["WebhookSubscription"], "format" | "status"> {
   return (
     isObject(value) &&
     isString(value.id) &&
@@ -164,9 +219,9 @@ export function isWebhookSubscription(
     isString(value.agency) &&
     isString(value.url) &&
     isString(value.payloadVersion) &&
-    isOneOf(value.format, ["standard", "discord", "slack", "custom"]) &&
+    isString(value.format) &&
     isNullableString(value.template) &&
-    isOneOf(value.status, ["active", "paused"]) &&
+    isString(value.status) &&
     (value.prompt === undefined || isString(value.prompt)) &&
     isNullableString(value.pausedReason) &&
     isNullableDateTime(value.pausedAt) &&
@@ -177,12 +232,29 @@ export function isWebhookSubscription(
   );
 }
 
-export function isWebhookSubscriptionList(
+export function parseWebhookSubscription(
   value: unknown,
-): value is Schemas["WebhookSubscriptionList"] {
-  return (
-    isObject(value) && isArrayOf(value.subscriptions, isWebhookSubscription)
-  );
+): WebhookSubscription | undefined {
+  if (!isWebhookSubscriptionWire(value)) {
+    return undefined;
+  }
+  return {
+    ...value,
+    format: member(value.format, WEBHOOK_FORMATS),
+    status: member(value.status, WEBHOOK_STATUSES),
+  };
+}
+
+export function parseWebhookSubscriptionList(
+  value: unknown,
+): { subscriptions: WebhookSubscription[] } | undefined {
+  if (!isObject(value) || !Array.isArray(value.subscriptions)) {
+    return undefined;
+  }
+  const subscriptions = value.subscriptions.map(parseWebhookSubscription);
+  return subscriptions.every((item) => item !== undefined)
+    ? { subscriptions }
+    : undefined;
 }
 
 function isDeliveryAttempt(

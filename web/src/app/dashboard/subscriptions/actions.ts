@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
-import { isWebhookDeliveryList } from "@/lib/api/guards";
+import { accept, isWebhookDeliveryList } from "@/lib/api/guards";
 
 import {
   DEFAULT_EVENT_TYPE,
@@ -337,7 +337,7 @@ export async function readTest(id: string, testId: string): Promise<TestState> {
       api.GET("/webhook-subscriptions/{id}/deliveries", {
         params: { path: { id }, query: { limit: DELIVERIES_PAGE_SIZE } },
       }),
-    isWebhookDeliveryList,
+    accept(isWebhookDeliveryList),
   );
   switch (result.status) {
     case "ok":

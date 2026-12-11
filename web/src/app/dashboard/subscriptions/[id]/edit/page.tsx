@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
-import { isWebhookSubscription } from "@/lib/api/guards";
+import { parseWebhookSubscription } from "@/lib/api/guards";
 
 import { SubscriptionForm } from "../../_components/subscription-form";
 import {
@@ -46,7 +46,7 @@ export default async function EditSubscriptionPage({
     readApiAsUser(
       (api) =>
         api.GET("/webhook-subscriptions/{id}", { params: { path: { id } } }),
-      isWebhookSubscription,
+      parseWebhookSubscription,
     ),
     loadAgencyChoices(),
     isDirectedPromptsEnabled(),

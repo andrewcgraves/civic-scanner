@@ -3,7 +3,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
-import { isBillingRedirect } from "@/lib/api/guards";
+import { accept, isBillingRedirect } from "@/lib/api/guards";
 import type { components } from "@/lib/api/v1";
 
 import {
@@ -40,7 +40,7 @@ export async function startCheckoutAction(): Promise<void> {
   }
   const result = await callApiAsUser(
     (api) => api.POST("/billing/checkout-session"),
-    isBillingRedirect,
+    accept(isBillingRedirect),
   );
   redirect(destination(result, "already-subscribed"));
 }
@@ -51,7 +51,7 @@ export async function openBillingPortalAction(): Promise<void> {
   }
   const result = await callApiAsUser(
     (api) => api.POST("/billing/portal-session"),
-    isBillingRedirect,
+    accept(isBillingRedirect),
   );
   redirect(destination(result, "no-subscription"));
 }

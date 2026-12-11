@@ -30,6 +30,8 @@ vi.mock("./paused-notice", () => ({
   ),
 }));
 
+import { parseWebhookSubscriptionList } from "@/lib/api/guards";
+
 const { AddButton, SubscriptionList } = await import("./subscription-list");
 
 function subscription(
@@ -91,6 +93,38 @@ describe("SubscriptionList", () => {
     expect(second).toHaveTextContent(/Discord · added/);
     expect(second).toHaveTextContent("actions for metrolink, paused");
     expect(screen.getByText("You are using 2 of 25.")).toBeVisible();
+  });
+
+  it("shows a subscription in a format or status this build does not know beside the others", () => {
+    const parsed = parseWebhookSubscriptionList({
+      subscriptions: [
+        subscription(1),
+        { ...subscription(2), format: "teams", status: "archived" },
+        subscription(3, { format: "slack" }),
+      ],
+    });
+
+    render(
+      <SubscriptionList
+        subscriptions={parsed?.subscriptions ?? []}
+        names={NAMES}
+      />,
+    );
+
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    const [first, second, third] = items as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    expect(within(first).getByText(/Standard JSON · added/)).toBeVisible();
+    expect(within(second).getByText(/Unknown format · added/)).toBeVisible();
+    expect(within(second).getByText("Status unknown")).toBeVisible();
+    expect(
+      within(second).getByText("actions for LA Metro, no status button"),
+    ).toBeVisible();
+    expect(within(third).getByText(/Slack · added/)).toBeVisible();
   });
 
   it("shows why each subscription is paused or failing", () => {
