@@ -68,10 +68,13 @@ linters:
     exhaustive:
       ignore-types: ^(golang\.org/x/net/html|syscall|github\.com/anthropics/anthropic-sdk-go)
     forbidigo:
+      analyze-types: true
       forbid:
         - pattern: ^os\.(Getenv|LookupEnv|Environ)$
           msg: read the environment in internal/config
-        - pattern: ^http\.(DefaultClient|Get|Post)$
+        - pattern: ^syscall\.Getenv$
+          msg: read the environment in internal/config
+        - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
           msg: use an http.Client with a timeout
     sloglint:
       context: all
@@ -86,7 +89,7 @@ linters:
         text: read the environment in internal/config
       - linters:
           - forbidigo
-        path: _test\.go$
+        path: (_test\.go|internal/fetch/plain\.go)$
         text: use an http.Client with a timeout
       - linters:
           - revive
