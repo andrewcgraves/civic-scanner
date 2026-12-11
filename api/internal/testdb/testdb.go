@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	TemplateEnv    = "TESTDB_TEMPLATE"
 	databasePrefix = "civic_test_"
 	templatePrefix = "civic_template_"
 	setupLockID    = 7_241_905_317
@@ -41,7 +42,7 @@ func URL(t testing.TB) string {
 		t.Fatal("DATABASE_URL must be set for integration tests")
 	}
 	setupOnce.Do(func() {
-		packageURL, errPackageDB = createPackageDatabase(context.Background(), base)
+		packageURL, errPackageDB = createPackageDatabase(context.Background(), base, os.Getenv(TemplateEnv))
 	})
 	if errPackageDB != nil {
 		t.Fatalf("test database: %v", errPackageDB)
@@ -63,12 +64,7 @@ func Pool(t testing.TB) *pgxpool.Pool {
 	return pool
 }
 
-func createPackageDatabase(ctx context.Context, base string) (string, error) {
-	fingerprint, err := migrations.Fingerprint()
-	if err != nil {
-		return "", err
-	}
-	template := templatePrefix + fingerprint[:16]
+func createPackageDatabase(ctx context.Context, base, template string) (string, error) {
 	name := databasePrefix + strconv.Itoa(os.Getpid())
 
 	admin, err := pgx.Connect(ctx, base)
@@ -80,8 +76,10 @@ func createPackageDatabase(ctx context.Context, base string) (string, error) {
 		return "", fmt.Errorf("lock: %w", err)
 	}
 
-	if err := ensureTemplate(ctx, admin, base, template); err != nil {
-		return "", err
+	if template == "" {
+		if template, err = ensureTemplate(ctx, admin, base); err != nil {
+			return "", err
+		}
 	}
 	if err := dropAbandoned(ctx, admin); err != nil {
 		return "", err
@@ -95,29 +93,34 @@ func createPackageDatabase(ctx context.Context, base string) (string, error) {
 	return withDatabase(base, name)
 }
 
-func ensureTemplate(ctx context.Context, admin *pgx.Conn, base, template string) error {
+func ensureTemplate(ctx context.Context, admin *pgx.Conn, base string) (string, error) {
+	fingerprint, err := migrations.Fingerprint()
+	if err != nil {
+		return "", err
+	}
+	template := templatePrefix + fingerprint[:16]
 	var exists bool
 	if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, template).Scan(&exists); err != nil {
-		return fmt.Errorf("find template: %w", err)
+		return "", fmt.Errorf("find template: %w", err)
 	}
 	if !exists {
 		if _, err := admin.Exec(ctx, `CREATE DATABASE `+ident(template)); err != nil {
-			return fmt.Errorf("create template: %w", err)
+			return "", fmt.Errorf("create template: %w", err)
 		}
 	}
 	templateURL, err := withDatabase(base, template)
 	if err != nil {
-		return err
+		return "", err
 	}
 	pool, err := store.Open(ctx, templateURL, 2)
 	if err != nil {
-		return fmt.Errorf("open template: %w", err)
+		return "", fmt.Errorf("open template: %w", err)
 	}
 	defer pool.Close()
 	if err := migrations.Up(ctx, pool, config.Migration{}, slog.New(slog.DiscardHandler)); err != nil {
-		return fmt.Errorf("migrate template: %w", err)
+		return "", fmt.Errorf("migrate template: %w", err)
 	}
-	return nil
+	return template, nil
 }
 
 func dropAbandoned(ctx context.Context, admin *pgx.Conn) error {
