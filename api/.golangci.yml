@@ -10,6 +10,7 @@ linters:
     - bodyclose
     - depguard
     - errorlint
+    - forbidigo
     - gosec
     - misspell
     - revive
@@ -62,11 +63,25 @@ linters:
           deny:
             - pkg: github.com/jackc/pgx
               desc: Postgres is used only through internal/store, internal/jobs and migrations
+    forbidigo:
+      forbid:
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          msg: read the environment in internal/config
+        - pattern: ^http\.(DefaultClient|Get|Post)$
+          msg: use an http.Client with a timeout
   exclusions:
     generated: lax
     paths:
       - '.*\.gen\.go$'
     rules:
+      - linters:
+          - forbidigo
+        path: (_test\.go|internal/(config|testbin|testdb)/.*\.go|internal/childenv/childenv\.go|internal/limit/limit\.go)$
+        text: read the environment in internal/config
+      - linters:
+          - forbidigo
+        path: _test\.go$
+        text: use an http.Client with a timeout
       - linters:
           - revive
         text: "^(exported|package-comments):"
