@@ -298,17 +298,17 @@ func TestDownloadAudioFailures(t *testing.T) {
 		err        error
 		state      string
 		downloads  int
-		failure    string
+		failure    store.DownloadFailureKind
 		retryAfter *time.Time
 	}{
-		"no media in the player":   {storagetest.New(), media.ErrNoMedia, "cancelled", 1, media.KindNoMedia, &daily},
-		"host not allowed":         {storagetest.New(), media.ErrForbiddenHost, "cancelled", 1, media.KindUnsupported, &weekly},
-		"not an http url":          {storagetest.New(), media.ErrInvalidURL, "cancelled", 1, media.KindInvalidURL, nil},
-		"incomplete":               {storagetest.New(), media.ErrIncomplete, "cancelled", 1, media.KindIncomplete, &daily},
+		"no media in the player":   {storagetest.New(), media.ErrNoMedia, "cancelled", 1, store.FailureNoMedia, &daily},
+		"host not allowed":         {storagetest.New(), media.ErrForbiddenHost, "cancelled", 1, store.FailureUnsupported, &weekly},
+		"not an http url":          {storagetest.New(), media.ErrInvalidURL, "cancelled", 1, store.FailureInvalidURL, nil},
+		"incomplete":               {storagetest.New(), media.ErrIncomplete, "cancelled", 1, store.FailureIncomplete, &daily},
 		"unrecognised":             {storagetest.New(), media.ErrUnrecognized, "retryable", 1, "", nil},
 		"bot check on the player":  {storagetest.New(), media.ErrBlocked, "retryable", 1, "", nil},
-		"media host refused":       {storagetest.New(), media.ErrRefused, "cancelled", 1, media.KindRefused, &weekly},
-		"too long":                 {storagetest.New(), media.ErrLimitExceeded, "cancelled", 1, media.KindLimit, &weekly},
+		"media host refused":       {storagetest.New(), media.ErrRefused, "cancelled", 1, store.FailureRefused, &weekly},
+		"too long":                 {storagetest.New(), media.ErrLimitExceeded, "cancelled", 1, store.FailureLimit, &weekly},
 		"network failure":          {storagetest.New(), media.ErrNetwork, "retryable", 1, "", nil},
 		"storage not configured":   {storagetest.Failing(storage.ErrNotConfigured), nil, "cancelled", 0, "", nil},
 		"storage refuses":          {storagetest.Failing(&minioLikeError{}), nil, "cancelled", 0, "", nil},
@@ -356,7 +356,7 @@ func TestDownloadAudioRecordsATransientFailureOnTheLastAttempt(t *testing.T) {
 	}
 	testdb.WaitForJobState(t, pool, res.Job.ID, "discarded")
 	got, _ := store.New(pool).GetRecording(t.Context(), rec.ID)
-	if got.Download.Failure != media.KindTransient || got.Download.RetryAfter == nil || !got.Download.RetryAfter.Equal(fixedNow.Add(12*time.Hour)) {
+	if got.Download.Failure != store.FailureTransient || got.Download.RetryAfter == nil || !got.Download.RetryAfter.Equal(fixedNow.Add(12*time.Hour)) {
 		t.Errorf("download state = %+v", got.Download)
 	}
 }
@@ -400,11 +400,11 @@ func TestFailedDownloadsAreRetriedOnTheirOwnSchedule(t *testing.T) {
 	waitForDownloads(4)
 
 	recs := recordingsOf(t, pool, meetingsOf(t, pool, agencyID)["refused"].ID)
-	if len(recs) != 1 || recs[0].Download.Attempts != 2 || recs[0].Download.Failure != media.KindRefused {
+	if len(recs) != 1 || recs[0].Download.Attempts != 2 || recs[0].Download.Failure != store.FailureRefused {
 		t.Errorf("refused recording = %+v", recs)
 	}
 	recs = recordingsOf(t, pool, meetingsOf(t, pool, agencyID)["no-media"].ID)
-	if len(recs) != 1 || recs[0].Download.Attempts != 2 || recs[0].Download.Failure != media.KindNoMedia {
+	if len(recs) != 1 || recs[0].Download.Attempts != 2 || recs[0].Download.Failure != store.FailureNoMedia {
 		t.Errorf("no-media recording = %+v", recs)
 	}
 	if calls := downloader.calls(); len(calls) != 4 {
@@ -432,7 +432,7 @@ func TestDownloadAudioSkipsARecordingThatIsBackingOff(t *testing.T) {
 	agencyID := seedAgency(t, pool, "jobs-test-audio-skip-"+randomSuffix(t), "live")
 	rec := seedRecording(t, pool, agencyID, "skip")
 	later := fixedNow.Add(time.Hour)
-	if _, err := store.New(pool).RecordDownloadFailure(t.Context(), rec.ID, store.DownloadFailure{Kind: media.KindRefused, RetryAfter: &later}); err != nil {
+	if _, err := store.New(pool).RecordDownloadFailure(t.Context(), rec.ID, store.DownloadFailure{Kind: store.FailureRefused, RetryAfter: &later}); err != nil {
 		t.Fatal(err)
 	}
 	downloader := &fakeDownloader{}

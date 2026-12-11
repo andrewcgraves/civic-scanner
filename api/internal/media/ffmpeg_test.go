@@ -20,6 +20,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
+	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testbin"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 )
@@ -124,7 +125,7 @@ func TestExtractAudioHandlesHLSStreamShapes(t *testing.T) {
 	t.Run("single-file byte ranges are refused before any download", func(t *testing.T) {
 		before := srv.requests.Load()
 		err := tool.ExtractAudio(t.Context(), srv.localhost()+"/single.m3u8", filepath.Join(t.TempDir(), "a.mp3"))
-		if !errors.Is(err, ErrUnsupported) || FailureKind(err) != KindUnsupported {
+		if !errors.Is(err, ErrUnsupported) || FailureKind(err) != store.FailureUnsupported {
 			t.Errorf("ExtractAudio = %v, want ErrUnsupported", err)
 		}
 		if n := srv.requests.Load() - before; n != 1 {
@@ -460,7 +461,7 @@ func TestExtractAudioStaysOnAllowedHosts(t *testing.T) {
 		before := srv.requests.Load()
 		target := srv.URL + "/meeting.mp4"
 		err := tool.ExtractAudio(t.Context(), srv.localhost()+"/redirect.mp4?to="+target, filepath.Join(t.TempDir(), "a.mp3"))
-		if !errors.Is(err, ErrForbiddenHost) || FailureKind(err) != KindUnsupported {
+		if !errors.Is(err, ErrForbiddenHost) || FailureKind(err) != store.FailureUnsupported {
 			t.Errorf("ExtractAudio = %v, want ErrForbiddenHost", err)
 		}
 		if n := srv.requests.Load() - before; n != 1 {
@@ -560,11 +561,11 @@ func TestExtractAudioOverHTTPSVerifiesCertificatesInGo(t *testing.T) {
 	untrusted := realTool(t)
 	untrusted.Hosts = []string{"127.0.0.1"}
 	err := untrusted.ExtractAudio(t.Context(), tlsSrv.URL+"/meeting.mp4", filepath.Join(t.TempDir(), "a.mp3"))
-	if err == nil || FailureKind(err) != KindTransient {
+	if err == nil || FailureKind(err) != store.FailureTransient {
 		t.Errorf("untrusted certificate = %v (kind %s), want a transient failure", err, FailureKind(err))
 	}
 	err = untrusted.ExtractAudio(t.Context(), tlsSrv.URL+"/playlist.m3u8", filepath.Join(t.TempDir(), "a.mp3"))
-	if err == nil || FailureKind(err) != KindTransient {
+	if err == nil || FailureKind(err) != store.FailureTransient {
 		t.Errorf("untrusted certificate for a playlist = %v (kind %s), want a transient failure", err, FailureKind(err))
 	}
 }

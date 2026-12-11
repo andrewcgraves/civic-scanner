@@ -107,7 +107,7 @@ type endpoint struct {
 	subscriptionID uuid.UUID
 	url            string
 	format         store.WebhookFormat
-	version        string
+	version        store.PayloadVersion
 	template       *string
 	sealed         []byte
 }

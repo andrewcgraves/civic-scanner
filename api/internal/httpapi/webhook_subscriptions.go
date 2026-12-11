@@ -62,7 +62,7 @@ func (h *Handler) webhookEndpointAddress(ctx context.Context, userID uuid.UUID, 
 	return &bad
 }
 
-func webhookPayloadVersion(version *v1.WebhookPayloadVersion) (string, *v1.InvalidWebhookSubscriptionJSONResponse) {
+func webhookPayloadVersion(version *v1.WebhookPayloadVersion) (store.PayloadVersion, *v1.InvalidWebhookSubscriptionJSONResponse) {
 	if version == nil || *version == v1.WebhookPayloadV1 {
 		return store.WebhookPayloadV1, nil
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
+	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 var (
@@ -27,47 +28,34 @@ var (
 	ErrUnrecognized  = errors.New("media: unrecognised failure")
 )
 
-const (
-	KindInvalidURL  = "invalid_url"
-	KindUnsupported = "unsupported"
-	KindNoMedia     = "no_media"
-	KindNoAudio     = "no_audio"
-	KindMalformed   = "malformed"
-	KindRefused     = "refused"
-	KindLimit       = "limit"
-	KindUnavailable = "unavailable"
-	KindIncomplete  = "incomplete"
-	KindTransient   = "transient"
-)
-
-func FailureKind(err error) string {
+func FailureKind(err error) store.DownloadFailureKind {
 	var fetchErr *fetch.Error
 	switch {
 	case errors.Is(err, ErrInvalidURL):
-		return KindInvalidURL
+		return store.FailureInvalidURL
 	case errors.Is(err, ErrUnsupported), errors.Is(err, ErrForbiddenHost), errors.Is(err, ErrForbiddenAddress),
 		errors.Is(err, fetch.ErrInvalidURL):
-		return KindUnsupported
+		return store.FailureUnsupported
 	case errors.Is(err, ErrNoMedia):
-		return KindNoMedia
+		return store.FailureNoMedia
 	case errors.Is(err, ErrNoAudio):
-		return KindNoAudio
+		return store.FailureNoAudio
 	case errors.Is(err, ErrLimitExceeded), errors.Is(err, fetch.ErrTooLarge):
-		return KindLimit
+		return store.FailureLimit
 	case errors.Is(err, ErrRefused), errors.Is(err, fetch.ErrTooManyRedirects):
-		return KindRefused
+		return store.FailureRefused
 	case errors.Is(err, ErrUnavailable), errors.Is(err, fetch.ErrNotConfigured):
-		return KindUnavailable
+		return store.FailureUnavailable
 	case errors.Is(err, ErrIncomplete):
-		return KindIncomplete
+		return store.FailureIncomplete
 	case IsRetryable(err):
-		return KindTransient
+		return store.FailureTransient
 	case errors.As(err, &fetchErr) && fetchErr.StatusCode >= 400:
-		return KindRefused
+		return store.FailureRefused
 	case errors.Is(err, ErrMalformed):
-		return KindMalformed
+		return store.FailureMalformed
 	}
-	return KindTransient
+	return store.FailureTransient
 }
 
 const DefaultMinBytes = 40_000

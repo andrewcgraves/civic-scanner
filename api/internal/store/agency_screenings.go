@@ -11,9 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+type ScreeningStatus string
+
 const (
-	ScreeningComplete = "complete"
-	ScreeningFailed   = "failed"
+	ScreeningComplete ScreeningStatus = "complete"
+	ScreeningFailed   ScreeningStatus = "failed"
 )
 
 type ScreeningEvidence struct {
@@ -30,7 +32,7 @@ type ScreeningPage struct {
 
 type AgencyScreening struct {
 	AgencyID   uuid.UUID
-	Status     string
+	Status     ScreeningStatus
 	Verdict    string
 	Evidence   []ScreeningEvidence
 	Pages      []ScreeningPage

@@ -90,25 +90,25 @@ func TestFailurePolicy(t *testing.T) {
 	recent := now.Add(-24 * time.Hour)
 	old := now.Add(-5 * 24 * time.Hour)
 	cases := []struct {
-		kind     string
+		kind     store.DownloadFailureKind
 		meeting  time.Time
-		previous string
+		previous store.DownloadFailureKind
 		wait     time.Duration
 	}{
-		{media.KindInvalidURL, recent, "", 0},
-		{media.KindUnsupported, recent, "", weekly},
-		{media.KindMalformed, recent, "", weekly},
-		{media.KindNoAudio, recent, "", weekly},
-		{media.KindRefused, recent, "", weekly},
-		{media.KindLimit, recent, "", weekly},
-		{media.KindNoMedia, recent, "", daily},
-		{media.KindNoMedia, time.Time{}, "", daily},
-		{media.KindNoMedia, old, "", weekly},
-		{media.KindIncomplete, recent, "", daily},
-		{media.KindIncomplete, recent, media.KindTransient, daily},
-		{media.KindIncomplete, recent, media.KindIncomplete, weekly},
-		{media.KindUnavailable, recent, "", daily},
-		{media.KindTransient, recent, "", daily},
+		{store.FailureInvalidURL, recent, "", 0},
+		{store.FailureUnsupported, recent, "", weekly},
+		{store.FailureMalformed, recent, "", weekly},
+		{store.FailureNoAudio, recent, "", weekly},
+		{store.FailureRefused, recent, "", weekly},
+		{store.FailureLimit, recent, "", weekly},
+		{store.FailureNoMedia, recent, "", daily},
+		{store.FailureNoMedia, time.Time{}, "", daily},
+		{store.FailureNoMedia, old, "", weekly},
+		{store.FailureIncomplete, recent, "", daily},
+		{store.FailureIncomplete, recent, store.FailureTransient, daily},
+		{store.FailureIncomplete, recent, store.FailureIncomplete, weekly},
+		{store.FailureUnavailable, recent, "", daily},
+		{store.FailureTransient, recent, "", daily},
 	}
 	for _, tc := range cases {
 		if got := PermanentFailure(tc.kind); got != (tc.wait == 0) {
@@ -121,13 +121,13 @@ func TestFailurePolicy(t *testing.T) {
 	}
 
 	later := now.Add(time.Hour)
-	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: media.KindRefused, RetryAfter: &later}}, now); !wait {
+	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: store.FailureRefused, RetryAfter: &later}}, now); !wait {
 		t.Error("waiting before retry_after = false")
 	}
-	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: media.KindRefused, RetryAfter: &now}}, later); wait {
+	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: store.FailureRefused, RetryAfter: &now}}, later); wait {
 		t.Error("waiting after retry_after = true")
 	}
-	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: media.KindInvalidURL}}, later); !wait {
+	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: store.FailureInvalidURL}}, later); !wait {
 		t.Error("waiting after a permanent failure = false")
 	}
 	if _, wait := waiting(store.Recording{}, now); wait {

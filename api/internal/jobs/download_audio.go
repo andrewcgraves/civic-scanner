@@ -57,31 +57,31 @@ func AudioKey(recordingID uuid.UUID) string {
 	return audioKeyPrefix + recordingID.String() + audioKeyFileExtension
 }
 
-func PermanentFailure(kind string) bool {
-	return kind == media.KindInvalidURL
+func PermanentFailure(kind store.DownloadFailureKind) bool {
+	return kind == store.FailureInvalidURL
 }
 
 type failureContext struct {
 	now          time.Time
 	meetingStart time.Time
-	previous     string
+	previous     store.DownloadFailureKind
 }
 
-func retryAfter(kind string, c failureContext) *time.Time {
+func retryAfter(kind store.DownloadFailureKind, c failureContext) *time.Time {
 	var wait time.Duration
 	switch kind {
-	case media.KindInvalidURL:
+	case store.FailureInvalidURL:
 		return nil
-	case media.KindUnavailable, media.KindTransient:
+	case store.FailureUnavailable, store.FailureTransient:
 		wait = dailyRetry
-	case media.KindNoMedia:
+	case store.FailureNoMedia:
 		wait = weeklyRetry
 		if c.meetingStart.IsZero() || c.now.Sub(c.meetingStart) < noMediaDailyFor {
 			wait = dailyRetry
 		}
-	case media.KindIncomplete:
+	case store.FailureIncomplete:
 		wait = dailyRetry
-		if c.previous == media.KindIncomplete {
+		if c.previous == store.FailureIncomplete {
 			wait = weeklyRetry
 		}
 	default:
@@ -94,9 +94,9 @@ func retryAfter(kind string, c failureContext) *time.Time {
 func waiting(rec store.Recording, now time.Time) (string, bool) {
 	switch {
 	case PermanentFailure(rec.Download.Failure):
-		return "permanent failure " + rec.Download.Failure, true
+		return "permanent failure " + string(rec.Download.Failure), true
 	case rec.Download.RetryAfter != nil && now.Before(*rec.Download.RetryAfter):
-		return "backing off after " + rec.Download.Failure, true
+		return "backing off after " + string(rec.Download.Failure), true
 	}
 	return "", false
 }

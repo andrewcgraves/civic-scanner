@@ -11,10 +11,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+type PayloadVersion string
+
+const WebhookPayloadV1 PayloadVersion = "v1"
+
 const (
 	MaxWebhookSubscriptionsPerUser  = 25
 	MaxWebhookPromptChars           = 500
-	WebhookPayloadV1                = "v1"
 	webhookUniqueConstraint         = "webhook_subscriptions_user_agency_url_unique"
 	webhookCustomTemplateConstraint = "webhook_subscriptions_custom_template_check"
 )
@@ -61,7 +64,7 @@ type WebhookSubscriptionInput struct {
 	UserID           uuid.UUID
 	AgencySlug       string
 	URL              string
-	PayloadVersion   string
+	PayloadVersion   PayloadVersion
 	Format           WebhookFormat
 	Template         *string
 	SecretCiphertext []byte
@@ -70,7 +73,7 @@ type WebhookSubscriptionInput struct {
 
 type WebhookSubscriptionUpdate struct {
 	URL            *string
-	PayloadVersion *string
+	PayloadVersion *PayloadVersion
 	Format         *WebhookFormat
 	Template       *string
 	Status         *WebhookStatus
@@ -88,7 +91,7 @@ type WebhookSubscription struct {
 	AgencySlug              string
 	AgencyName              string
 	URL                     string
-	PayloadVersion          string
+	PayloadVersion          PayloadVersion
 	Format                  WebhookFormat
 	Template                *string
 	Status                  WebhookStatus

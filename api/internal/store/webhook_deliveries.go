@@ -95,7 +95,7 @@ type WebhookDelivery struct {
 	WorkOSUserID     string
 	Plan             Plan
 	URL              string
-	PayloadVersion   string
+	PayloadVersion   PayloadVersion
 	Format           WebhookFormat
 	Template         *string
 	Status           WebhookStatus
