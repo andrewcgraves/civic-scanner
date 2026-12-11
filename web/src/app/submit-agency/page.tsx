@@ -1,13 +1,14 @@
 import { withAuth } from "@workos-inc/authkit-nextjs";
 import type { Metadata } from "next";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
-import { SESSION_STATE_HEADER, sessionCookieName } from "@/lib/auth/cookie";
+import { SESSION_STATE_HEADER } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { hasSessionCookie } from "@/lib/auth/session";
 import { requireFlag } from "@/lib/flags/server";
 import { routes } from "@/lib/routes";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 async function signedIn(): Promise<"yes" | "no" | "unknown"> {
-  if (!(await cookies()).has(sessionCookieName())) {
+  if (!(await hasSessionCookie())) {
     return "no";
   }
   const { user } = await withAuth();

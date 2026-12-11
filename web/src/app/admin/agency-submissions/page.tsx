@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -7,8 +6,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
-import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { hasSessionCookie } from "@/lib/auth/session";
 import { routes } from "@/lib/routes";
 
 import { ReviewItem } from "./_components/review-item";
@@ -49,7 +48,7 @@ export default async function ReviewAgenciesPage({
   if (!(await isSignInEnabled())) {
     notFound();
   }
-  if (!(await cookies()).has(sessionCookieName())) {
+  if (!(await hasSessionCookie())) {
     redirect(routes.signIn(routes.agencySubmissions));
   }
   const result = await readApiAsUser((api) =>

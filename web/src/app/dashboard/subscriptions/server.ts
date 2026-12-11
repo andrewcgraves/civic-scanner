@@ -1,12 +1,11 @@
 import "server-only";
 
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import type { Agency } from "@/lib/api/client";
 import { loadAgencies } from "@/lib/api/load";
-import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { hasSessionCookie } from "@/lib/auth/session";
 import { isFlagEnabled } from "@/lib/flags/server";
 import { routes } from "@/lib/routes";
 
@@ -24,7 +23,7 @@ export async function requireSubscriptions(): Promise<void> {
   if (!(await isSubscriptionsEnabled())) {
     notFound();
   }
-  if (!(await cookies()).has(sessionCookieName())) {
+  if (!(await hasSessionCookie())) {
     redirect(routes.signIn(routes.subscriptions));
   }
 }
