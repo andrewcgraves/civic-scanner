@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"context"
 	"log/slog"
 	"time"
 
@@ -36,7 +35,7 @@ type Config struct {
 	Clock          sources.Clock
 	CheckHourUTC   int
 	AgendaGrace    time.Duration
-	Enabled        func(ctx context.Context, flag string) bool
+	Enabled        featureflags.Func
 	FollowUp       FollowUp
 	AgendaFollowUp AgendaFollowUp
 	Storage        storage.Store

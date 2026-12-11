@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -120,7 +121,7 @@ func (NoTranscriptFollowUp) TranscriptSaved(context.Context, pgx.Tx, store.Trans
 
 type EnqueueTranscribeAudio struct {
 	Queue   string
-	Enabled func(ctx context.Context, flag string) bool
+	Enabled featureflags.Func
 	Logger  *slog.Logger
 }
 
@@ -154,7 +155,7 @@ type TranscribeAudioWorker struct {
 	store    *store.Store
 	storage  storage.Store
 	settings Transcription
-	enabled  func(context.Context, string) bool
+	enabled  featureflags.Func
 	tempDir  string
 }
 

@@ -14,7 +14,7 @@ import (
 
 const subscriber = "user_subscriber"
 
-func flagsFor(user string, on ...string) entitlement.Flags {
+func flagsFor(user string, on ...string) featureflags.Func {
 	return func(ctx context.Context, flag string) bool {
 		return openfeature.TransactionContext(ctx).TargetingKey() == user && slices.Contains(on, flag)
 	}

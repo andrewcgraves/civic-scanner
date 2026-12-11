@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage/storagetest"
@@ -81,7 +82,7 @@ func (s *fakeRetentionStore) MarkRecordingAudioDeleted(_ context.Context, id uui
 	return store.Recording{}, store.ErrNotFound
 }
 
-func retentionFlag(on bool) func(context.Context, string) bool {
+func retentionFlag(on bool) featureflags.Func {
 	return func(_ context.Context, name string) bool { return on && name == FlagAudioRetention }
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -88,7 +89,7 @@ type Delivery struct {
 	Sender    WebhookSender
 	Addresses AddressCheck
 	WebURL    string
-	Enabled   entitlement.Flags
+	Enabled   featureflags.Func
 	Now       func() time.Time
 	Logger    *slog.Logger
 }

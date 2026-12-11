@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage/storagetest"
@@ -27,7 +28,7 @@ func audioJob() *river.Job[DownloadAudioArgs] {
 	}
 }
 
-func audioFlag(on bool) func(context.Context, string) bool {
+func audioFlag(on bool) featureflags.Func {
 	return func(_ context.Context, name string) bool { return on && name == FlagDownloadAudio }
 }
 
@@ -182,7 +183,7 @@ func TestStorageErrorsRetryOnlyTransientFailures(t *testing.T) {
 
 func TestEnqueueDownloadAudioSkipsWithoutWork(t *testing.T) {
 	held := store.Meeting{ID: uuid.New(), Status: "held"}
-	never := func(*testing.T) func(context.Context, string) bool {
+	never := func(*testing.T) featureflags.Func {
 		return func(context.Context, string) bool {
 			t.Fatal("flag checked")
 			return false

@@ -16,6 +16,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/agendadiff"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -90,7 +91,7 @@ type ProcessAgendaWorker struct {
 	fetcher   fetch.Fetcher
 	fallback  fetch.Fetcher
 	extractor TextExtractor
-	enabled   func(context.Context, string) bool
+	enabled   featureflags.Func
 	followUp  AgendaFollowUp
 	queue     string
 }

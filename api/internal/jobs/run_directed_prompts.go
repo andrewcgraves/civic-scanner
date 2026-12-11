@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
@@ -57,7 +58,7 @@ type RunDirectedPromptsWorker struct {
 	store        directedPromptStore
 	llm          llm.Client
 	llmTimeout   time.Duration
-	enabled      func(context.Context, string) bool
+	enabled      featureflags.Func
 	deliverQueue string
 }
 

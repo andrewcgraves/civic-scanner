@@ -12,6 +12,8 @@ import (
 
 const Accounts = "accounts"
 
+type Func func(ctx context.Context, flag string) bool
+
 func Init(ctx context.Context, cfg config.FeatureFlags, logger *slog.Logger) (func(), error) {
 	provider, err := newProvider(cfg, logger)
 	if err != nil {

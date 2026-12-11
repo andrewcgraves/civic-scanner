@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -45,7 +46,7 @@ type EnqueueTranscriptSummariesWorker struct {
 	store   transcriptSummarySweepStore
 	clock   sources.Clock
 	llm     llm.Client
-	enabled func(context.Context, string) bool
+	enabled featureflags.Func
 	queue   string
 }
 

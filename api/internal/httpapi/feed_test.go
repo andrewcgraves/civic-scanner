@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -71,7 +72,7 @@ func goldenFeed() store.AgencyFeed {
 	}
 }
 
-func feedRouter(s Store, enabled func(context.Context, string) bool, webURL string) http.Handler {
+func feedRouter(s Store, enabled featureflags.Func, webURL string) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
 	return NewRouter(NewHandler(s, logger, "test", WithFlags(enabled), WithPublicWebURL(webURL)), logger)
 }

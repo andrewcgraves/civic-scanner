@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -66,7 +67,7 @@ type CheckAgencyWorker struct {
 	registry *sources.Registry
 	clock    sources.Clock
 	grace    time.Duration
-	enabled  func(context.Context, string) bool
+	enabled  featureflags.Func
 	followUp FollowUp
 }
 

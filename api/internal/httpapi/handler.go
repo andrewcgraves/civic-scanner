@@ -45,7 +45,7 @@ type Handler struct {
 	logger  *slog.Logger
 	version string
 	auth    Authenticator
-	enabled func(ctx context.Context, flag string) bool
+	enabled featureflags.Func
 	webURL  string
 	feeds   *feedCache
 	billing Biller
@@ -65,7 +65,7 @@ type HandlerOption func(*Handler)
 
 func WithAuthenticator(a Authenticator) HandlerOption { return func(h *Handler) { h.auth = a } }
 
-func WithFlags(enabled func(ctx context.Context, flag string) bool) HandlerOption {
+func WithFlags(enabled featureflags.Func) HandlerOption {
 	return func(h *Handler) { h.enabled = enabled }
 }
 

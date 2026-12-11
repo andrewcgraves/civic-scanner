@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
@@ -132,7 +133,7 @@ type FanOutWebhooksWorker struct {
 	logger       *slog.Logger
 	pool         *pgxpool.Pool
 	store        webhookFanOutStore
-	enabled      func(context.Context, string) bool
+	enabled      featureflags.Func
 	deliverQueue string
 	promptQueue  string
 }

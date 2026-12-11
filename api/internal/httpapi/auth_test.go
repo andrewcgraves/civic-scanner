@@ -44,7 +44,7 @@ func (f *fakeAuth) Verify(_ context.Context, token string) (auth.Identity, error
 	return id, nil
 }
 
-func flagsOn(on bool) func(context.Context, string) bool {
+func flagsOn(on bool) featureflags.Func {
 	return func(_ context.Context, flag string) bool { return on && flag == featureflags.Accounts }
 }
 

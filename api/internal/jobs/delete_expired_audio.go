@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -48,7 +49,7 @@ type DeleteExpiredAudioWorker struct {
 	store   audioRetentionStore
 	storage storage.Store
 	clock   sources.Clock
-	enabled func(context.Context, string) bool
+	enabled featureflags.Func
 }
 
 func (w *DeleteExpiredAudioWorker) Timeout(*river.Job[DeleteExpiredAudioArgs]) time.Duration {

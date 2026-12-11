@@ -7,6 +7,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -43,7 +44,7 @@ type DeleteOldWebhookAttemptsWorker struct {
 	logger  *slog.Logger
 	store   webhookAttemptRetentionStore
 	clock   sources.Clock
-	enabled func(context.Context, string) bool
+	enabled featureflags.Func
 }
 
 func (w *DeleteOldWebhookAttemptsWorker) Timeout(*river.Job[DeleteOldWebhookAttemptsArgs]) time.Duration {

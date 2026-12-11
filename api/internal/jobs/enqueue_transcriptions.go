@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
@@ -44,7 +45,7 @@ type EnqueueTranscriptionsWorker struct {
 	logger      *slog.Logger
 	store       transcriptSweepStore
 	transcriber transcribe.Client
-	enabled     func(context.Context, string) bool
+	enabled     featureflags.Func
 	queue       string
 }
 

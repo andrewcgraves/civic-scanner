@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/agendadiff"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -73,7 +74,7 @@ type DescribeAgendaChangeWorker struct {
 	llm        llm.Client
 	tier       llm.Tier
 	llmTimeout time.Duration
-	enabled    func(context.Context, string) bool
+	enabled    featureflags.Func
 }
 
 func (w *DescribeAgendaChangeWorker) Timeout(*river.Job[DescribeAgendaChangeArgs]) time.Duration {

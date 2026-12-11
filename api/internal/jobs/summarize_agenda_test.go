@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -111,7 +112,7 @@ func agendaVersion(meetingID uuid.UUID, n int, text string) store.AgendaVersion 
 	return store.AgendaVersion{ID: uuid.New(), MeetingID: meetingID, Version: n, Text: text, ContentHash: store.HashContent(text)}
 }
 
-func summaryFlag(on bool) func(context.Context, string) bool {
+func summaryFlag(on bool) featureflags.Func {
 	return func(_ context.Context, name string) bool { return on && name == FlagSummarizeAgendas }
 }
 

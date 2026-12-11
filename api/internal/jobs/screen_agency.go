@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/screen"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -47,7 +48,7 @@ type Inserter interface {
 type EnqueueScreenAgency struct {
 	Client  Inserter
 	Queue   string
-	Enabled func(ctx context.Context, flag string) bool
+	Enabled featureflags.Func
 }
 
 func (e EnqueueScreenAgency) AgencySubmitted(ctx context.Context, tx pgx.Tx, sub store.AgencySubmission) error {
@@ -74,7 +75,7 @@ type ScreenAgencyWorker struct {
 	store    *store.Store
 	screener screen.Screener
 	clock    sources.Clock
-	enabled  func(context.Context, string) bool
+	enabled  featureflags.Func
 }
 
 func (w *ScreenAgencyWorker) Timeout(*river.Job[ScreenAgencyArgs]) time.Duration {

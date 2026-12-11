@@ -159,7 +159,7 @@ func (f fakeStore) DeleteWebhookSubscription(_ context.Context, userID, id uuid.
 	return nil
 }
 
-func webhookFlags(flags ...string) func(context.Context, string) bool {
+func webhookFlags(flags ...string) featureflags.Func {
 	return func(_ context.Context, flag string) bool { return slices.Contains(flags, flag) }
 }
 
@@ -213,7 +213,7 @@ type webhookEnv struct {
 	logs   *bytes.Buffer
 }
 
-func newWebhookEnv(t *testing.T, plan store.Plan, flags func(context.Context, string) bool, opts ...HandlerOption) webhookEnv {
+func newWebhookEnv(t *testing.T, plan store.Plan, flags featureflags.Func, opts ...HandlerOption) webhookEnv {
 	t.Helper()
 	user := store.User{ID: uuid.New(), WorkOSUserID: "user_01", Plan: plan}
 	users := &userCalls{user: user}
@@ -284,7 +284,7 @@ func TestWebhookRoutesAreGated(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		plan          store.Plan
-		flags         func(context.Context, string) bool
+		flags         featureflags.Func
 		authorization string
 		status        int
 		code          string
@@ -321,7 +321,7 @@ func TestWebhookMalformedBodiesAreGatedFirst(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		plan          store.Plan
-		flags         func(context.Context, string) bool
+		flags         featureflags.Func
 		authorization string
 		status        int
 		code          string

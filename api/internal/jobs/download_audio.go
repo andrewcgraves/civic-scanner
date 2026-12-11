@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
@@ -117,7 +118,7 @@ type EnqueueDownloadAudio struct {
 	Queue   string
 	Store   *store.Store
 	Clock   sources.Clock
-	Enabled func(ctx context.Context, flag string) bool
+	Enabled featureflags.Func
 }
 
 func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m UpsertedMeeting) error {
@@ -199,7 +200,7 @@ type DownloadAudioWorker struct {
 	storage    storage.Store
 	downloader AudioDownloader
 	clock      sources.Clock
-	enabled    func(context.Context, string) bool
+	enabled    featureflags.Func
 	followUp   AudioFollowUp
 	timeout    time.Duration
 	tempDir    string

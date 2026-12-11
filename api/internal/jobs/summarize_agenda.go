@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
@@ -78,7 +79,7 @@ type SummarizeAgendaWorker struct {
 	llm        llm.Client
 	tier       llm.Tier
 	llmTimeout time.Duration
-	enabled    func(context.Context, string) bool
+	enabled    featureflags.Func
 }
 
 func (w *SummarizeAgendaWorker) Timeout(*river.Job[SummarizeAgendaArgs]) time.Duration {

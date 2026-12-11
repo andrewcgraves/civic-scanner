@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
@@ -80,7 +81,7 @@ func (h *harness) summarizeAndWait(want int, state string) []*rivertype.JobRow {
 	return queued
 }
 
-func allFlagsBut(off string) func(context.Context, string) bool {
+func allFlagsBut(off string) featureflags.Func {
 	return func(_ context.Context, name string) bool { return name != off }
 }
 

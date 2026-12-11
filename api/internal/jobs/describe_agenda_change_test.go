@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/agendadiff"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
@@ -142,7 +143,7 @@ func changePair() (store.AgendaVersion, store.AgendaVersion) {
 	return v1, v2
 }
 
-func changeFlag(on bool) func(context.Context, string) bool {
+func changeFlag(on bool) featureflags.Func {
 	return func(_ context.Context, name string) bool { return on && name == FlagAgendaChanges }
 }
 
@@ -215,7 +216,7 @@ func TestTheWordDiffDescribesTheChangeWithoutTheModel(t *testing.T) {
 	want := summarize.FallbackChangeNote(diff)
 	cases := map[string]struct {
 		client       llm.Client
-		enabled      func(context.Context, string) bool
+		enabled      featureflags.Func
 		attempt      int
 		failedBefore bool
 		mayCall      bool

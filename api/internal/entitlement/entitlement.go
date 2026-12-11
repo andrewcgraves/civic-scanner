@@ -13,8 +13,6 @@ const (
 	FlagDirectedPrompts      = "webhook-directed-prompts"
 )
 
-type Flags func(ctx context.Context, flag string) bool
-
 type Subject struct {
 	WorkOSUserID string
 	Plan         store.Plan
@@ -43,7 +41,7 @@ type Decision struct {
 	Directed Verdict
 }
 
-func Decide(ctx context.Context, enabled Flags, s Subject) Decision {
+func Decide(ctx context.Context, enabled featureflags.Func, s Subject) Decision {
 	ctx = featureflags.WithIdentity(ctx, s.WorkOSUserID)
 	d := Decision{Plan: store.PlanFree}
 	plan := FreePlan

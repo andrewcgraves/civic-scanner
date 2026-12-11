@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
@@ -40,7 +41,7 @@ func (SummarizeTranscriptArgs) InsertOpts() river.InsertOpts {
 
 type EnqueueSummarizeTranscript struct {
 	Queue   string
-	Enabled func(ctx context.Context, flag string) bool
+	Enabled featureflags.Func
 	Logger  *slog.Logger
 }
 
@@ -79,7 +80,7 @@ type SummarizeTranscriptWorker struct {
 	llm        llm.Client
 	tier       llm.Tier
 	llmTimeout time.Duration
-	enabled    func(context.Context, string) bool
+	enabled    featureflags.Func
 }
 
 func (w *SummarizeTranscriptWorker) Timeout(*river.Job[SummarizeTranscriptArgs]) time.Duration {

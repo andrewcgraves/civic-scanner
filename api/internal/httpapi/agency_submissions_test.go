@@ -21,7 +21,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-func flagsSet(on ...string) func(context.Context, string) bool {
+func flagsSet(on ...string) featureflags.Func {
 	return func(_ context.Context, flag string) bool { return slices.Contains(on, flag) }
 }
 
@@ -33,7 +33,7 @@ type submissionFixture struct {
 	handler     *Handler
 }
 
-func newSubmissionFixture(a *fakeAuth, flags func(context.Context, string) bool) submissionFixture {
+func newSubmissionFixture(a *fakeAuth, flags featureflags.Func) submissionFixture {
 	f := submissionFixture{
 		users:       &userCalls{user: store.User{ID: uuid.New(), WorkOSUserID: "user_01"}},
 		submissions: &submissionCalls{},
@@ -132,7 +132,7 @@ func TestCreateAgencySubmissionChecksTheTokenFirst(t *testing.T) {
 	}
 	for _, tt := range tests {
 		for bodyName, body := range bodies {
-			for flagName, flags := range map[string]func(context.Context, string) bool{"flags on": submissionFlags, "flags off": flagsSet()} {
+			for flagName, flags := range map[string]featureflags.Func{"flags on": submissionFlags, "flags off": flagsSet()} {
 				t.Run(tt.name+"/"+bodyName+"/"+flagName, func(t *testing.T) {
 					f := newSubmissionFixture(tt.auth, flags)
 					rec := postJSON(t, f.handler, "/v1/agency-submissions", tt.authorization, body)
@@ -158,7 +158,7 @@ func TestCreateAgencySubmissionChecksTheTokenFirst(t *testing.T) {
 }
 
 func TestCreateAgencySubmissionBehindFlags(t *testing.T) {
-	for name, flags := range map[string]func(context.Context, string) bool{
+	for name, flags := range map[string]featureflags.Func{
 		"both off":                flagsSet(),
 		"only accounts":           flagsSet(featureflags.Accounts),
 		"only agency-submissions": flagsSet(FlagAgencySubmissions),
