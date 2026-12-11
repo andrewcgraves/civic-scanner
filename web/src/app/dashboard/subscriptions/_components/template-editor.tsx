@@ -2,6 +2,9 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { FIELD_CLASS } from "@/components/ui/input";
+
 import { FIELD_LABELS } from "../state";
 import {
   PLACEHOLDER_GROUPS,
@@ -14,11 +17,8 @@ import {
   type TemplateProblem,
 } from "../custom-template";
 
-import { BUTTON, INPUT } from "./styles";
-
 const TAG =
   "inline-flex h-7 items-center rounded-md bg-surface-muted px-2 font-mono text-xs text-accent hover:bg-scheduled-surface hover:text-accent-strong";
-const SMALL_BUTTON = `${BUTTON} text-sm`;
 
 interface Selection {
   start: number;
@@ -53,25 +53,25 @@ function ProblemDetail({
         {found === -1 ? null : (
           <div className="mt-2 flex flex-wrap gap-2">
             {suggestion === undefined ? null : (
-              <button
+              <Button
                 type="button"
-                className={SMALL_BUTTON}
+                className="text-sm"
                 onClick={() => {
                   onReplace(placeholder, suggestion);
                 }}
               >
                 Use {suggestion}
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
-              className={SMALL_BUTTON}
+              className="text-sm"
               onClick={() => {
                 onSelect({ start: found, end: found + placeholder.length });
               }}
             >
               Select it
-            </button>
+            </Button>
           </div>
         )}
       </>
@@ -97,9 +97,9 @@ function ProblemDetail({
         {excerpt(location)}
       </pre>
       <div className="mt-2">
-        <button
+        <Button
           type="button"
-          className={SMALL_BUTTON}
+          className="text-sm"
           onClick={() => {
             onSelect({
               start: index,
@@ -108,7 +108,7 @@ function ProblemDetail({
           }}
         >
           Go to line {location.line}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -188,7 +188,7 @@ export function TemplateEditor({
         autoCorrect="off"
         aria-invalid={problem === undefined ? undefined : true}
         aria-describedby={describedBy}
-        className={`${INPUT} mt-2 resize-y font-mono text-sm leading-relaxed`}
+        className={`${FIELD_CLASS} mt-2 resize-y font-mono text-sm leading-relaxed`}
       />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div
@@ -204,7 +204,7 @@ export function TemplateEditor({
                 {group.name}
               </span>
               {group.placeholders.map((placeholder) => (
-                <button
+                <Button
                   key={placeholder.name}
                   type="button"
                   title={placeholder.hint}
@@ -212,10 +212,11 @@ export function TemplateEditor({
                   onClick={() => {
                     insert(placeholder.name);
                   }}
+                  variant="unstyled"
                   className={TAG}
                 >
                   {placeholder.name}
-                </button>
+                </Button>
               ))}
             </span>
           ))}

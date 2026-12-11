@@ -2,7 +2,9 @@
 
 import { useActionState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { MeetingTime } from "@/components/ui/date-time";
+import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
 import type { components } from "@/lib/api/v1";
 
@@ -15,10 +17,6 @@ import {
 } from "../state";
 
 type PendingSubmission = components["schemas"]["PendingAgencySubmission"];
-
-const INPUT =
-  "mt-1 block w-full max-w-sm rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-ink aria-invalid:border-error-line";
-const BUTTON = "rounded-md px-4 py-2 font-medium disabled:opacity-60";
 
 function slugError(state: ReviewState): string | null {
   switch (state.kind) {
@@ -119,10 +117,9 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
               {SLUG_RULE} It becomes the address /agencies/slug and the key of
               its source adapter.
             </p>
-            <input
+            <Input
               id={slugId}
               name="slug"
-              type="text"
               required
               maxLength={SLUG_MAX_LENGTH}
               autoComplete="off"
@@ -132,7 +129,7 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
               aria-describedby={
                 error === null ? hintId : `${hintId} ${errorId}`
               }
-              className={INPUT}
+              className="mt-1 max-w-sm font-mono"
             />
             {error === null ? null : (
               <p id={errorId} className="mt-1 text-sm text-error-ink">
@@ -140,23 +137,15 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
               </p>
             )}
           </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className={`${BUTTON} bg-accent text-canvas hover:bg-accent-strong`}
-          >
+          <Button type="submit" disabled={busy} variant="primary">
             {approving ? "Approving…" : "Approve and make live"}
-          </button>
+          </Button>
         </form>
         <form action={reject}>
           <input type="hidden" name="id" value={submission.id} />
-          <button
-            type="submit"
-            disabled={busy}
-            className={`${BUTTON} border border-error-line text-error-ink hover:bg-error-surface`}
-          >
+          <Button type="submit" disabled={busy} variant="danger-outline">
             {rejecting ? "Rejecting…" : "Reject"}
-          </button>
+          </Button>
         </form>
       </div>
     </article>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Button, buttonClass } from "@/components/ui/button";
 import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
 import { routes } from "@/lib/routes";
@@ -14,25 +15,24 @@ import {
 import { PausedNotice } from "./paused-notice";
 import { FailureStreak, StatusBadge } from "./subscription-status";
 import { SubscriptionActions } from "./subscription-actions";
-import { BUTTON } from "./styles";
 
 export function AddButton({ count }: { count: number }) {
   if (count >= MAX_SUBSCRIPTIONS) {
     return (
-      <button
+      <Button
         type="button"
         disabled
         aria-describedby="subscription-limit"
-        className={`${BUTTON} w-full sm:w-auto`}
+        className="w-full sm:w-auto"
       >
         Add a subscription
-      </button>
+      </Button>
     );
   }
   return (
     <Link
       href={routes.newSubscription}
-      className={`${BUTTON} w-full sm:w-auto`}
+      className={buttonClass("secondary", "w-full sm:w-auto")}
     >
       Add a subscription
     </Link>

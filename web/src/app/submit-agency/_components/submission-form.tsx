@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
 import { routes } from "@/lib/routes";
 
@@ -15,9 +17,6 @@ import {
   type SubmissionField,
   type SubmissionState,
 } from "../state";
-
-const INPUT =
-  "mt-1 block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ink aria-invalid:border-error-line";
 
 function StatusNotice({ state }: { state: SubmissionState }) {
   switch (state.kind) {
@@ -97,10 +96,9 @@ function Field({
       <p id={hintId} className="text-sm text-ink-muted">
         {hint}
       </p>
-      <input
+      <Input
         id={field}
         name={field}
-        type="text"
         required
         maxLength={maxLength}
         autoComplete={autoComplete}
@@ -109,7 +107,7 @@ function Field({
         defaultValue={defaultValue}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={error === undefined ? hintId : `${hintId} ${errorId}`}
-        className={INPUT}
+        className="mt-1"
       />
       {error === undefined ? null : (
         <p id={errorId} className="mt-1 text-sm text-error-ink">
@@ -175,13 +173,9 @@ export function SubmissionForm() {
         autoComplete="url"
         inputMode="url"
       />
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-md bg-accent px-4 py-2 font-medium text-canvas hover:bg-accent-strong disabled:opacity-60"
-      >
+      <Button type="submit" disabled={pending} variant="primary">
         {pending ? "Sending…" : "Suggest this agency"}
-      </button>
+      </Button>
     </form>
   );
 }

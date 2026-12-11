@@ -23,6 +23,24 @@ export default defineConfig([
       "@typescript-eslint/consistent-type-imports": "error",
     },
   },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/ui/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message: "Use Button from @/components/ui/button.",
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type'][value.value=/^(hidden|radio|checkbox)$/]))",
+          message: "Use Input from @/components/ui/input.",
+        },
+      ],
+    },
+  },
   prettier,
   globalIgnores([
     ".next/**",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/auth/actions";
 import { loadSessionState } from "@/lib/auth/load-session";
 import type { SessionState } from "@/lib/auth/session-state";
@@ -66,7 +67,7 @@ function SignedInMenu({
         }
       }}
     >
-      <button
+      <Button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
@@ -74,6 +75,7 @@ function SignedInMenu({
         onClick={() => {
           setOpen((wasOpen) => !wasOpen);
         }}
+        variant="unstyled"
         className="-my-3 inline-flex items-center gap-1 py-3 font-medium text-ink-muted hover:text-ink aria-expanded:text-ink"
       >
         <span className="max-w-48 truncate sm:max-w-xs">
@@ -87,7 +89,7 @@ function SignedInMenu({
         >
           <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
         </svg>
-      </button>
+      </Button>
       <div
         id={menuId}
         hidden={!open}
@@ -112,9 +114,13 @@ function SignedInMenu({
           </a>
         ) : null}
         <form action={signOutAction} className="mt-1 border-t border-line pt-1">
-          <button type="submit" className={`${MENU_ITEM} w-full text-left`}>
+          <Button
+            type="submit"
+            variant="unstyled"
+            className={`${MENU_ITEM} w-full text-left`}
+          >
             Sign out
-          </button>
+          </Button>
         </form>
       </div>
     </div>

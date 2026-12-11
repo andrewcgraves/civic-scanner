@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { FIELD_CLASS } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 import { previewTemplate } from "../actions";
@@ -14,8 +16,6 @@ import {
   type PreviewState,
   type TemplateProblem,
 } from "../custom-template";
-
-import { BUTTON, INPUT } from "./styles";
 
 export const PREVIEW_DELAY_MS = 500;
 
@@ -197,7 +197,7 @@ export function TemplatePreview({
                 preview.setType(chosen);
               }
             }}
-            className={INPUT}
+            className={`${FIELD_CLASS} mt-1`}
           >
             {EVENT_TYPES.map((type) => (
               <option key={type} value={type}>
@@ -211,13 +211,9 @@ export function TemplatePreview({
         <Status view={view} agencyName={agencyName} />
       </p>
       {view.kind === "unavailable" ? (
-        <button
-          type="button"
-          onClick={preview.retry}
-          className={`${BUTTON} text-sm`}
-        >
+        <Button type="button" onClick={preview.retry} className="text-sm">
           Try again
-        </button>
+        </Button>
       ) : null}
       {body === undefined ? null : (
         <pre

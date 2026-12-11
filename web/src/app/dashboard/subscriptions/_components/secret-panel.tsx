@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
 type CopyState = "idle" | "copied" | "failed";
 
 const COPY_NOTES: Record<CopyState, string> = {
@@ -61,9 +64,8 @@ export function SecretPanel({
           Scanner.
         </p>
         <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-          <input
+          <Input
             id={inputId}
-            type="text"
             readOnly
             value={secret}
             spellCheck={false}
@@ -72,15 +74,11 @@ export function SecretPanel({
               event.currentTarget.select();
             }}
             aria-describedby={`${hintId} ${warningId}`}
-            className="block min-h-11 w-full min-w-0 rounded-md border border-line-strong bg-surface-muted px-3 py-2 font-mono text-sm text-ink sm:flex-1"
+            className="min-w-0 font-mono text-sm sm:flex-1"
           />
-          <button
-            type="button"
-            onClick={() => void copySecret()}
-            className="min-h-11 rounded-md border border-line-strong bg-surface px-4 py-2 font-medium hover:bg-surface-muted"
-          >
+          <Button type="button" onClick={() => void copySecret()}>
             {copy === "copied" ? "Copied" : "Copy secret"}
-          </button>
+          </Button>
         </div>
         <p
           aria-live="polite"
