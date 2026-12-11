@@ -1,6 +1,4 @@
-export const REVIEW_PATH = "/admin/agency-submissions";
-
-export const REVIEW_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(REVIEW_PATH)}`;
+import { routes } from "@/lib/routes";
 
 export const SLUG_MIN_LENGTH = 2;
 export const SLUG_MAX_LENGTH = 60;
@@ -82,10 +80,10 @@ export function errorMessage(body: unknown): string | null {
 }
 
 export function approvedPath(slug: string): string {
-  return `${REVIEW_PATH}?approved=${encodeURIComponent(slug)}`;
+  return `${routes.agencySubmissions}?approved=${encodeURIComponent(slug)}`;
 }
 
-export const REJECTED_PATH = `${REVIEW_PATH}?rejected=1`;
+export const REJECTED_PATH = `${routes.agencySubmissions}?rejected=1`;
 
 function single(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;

@@ -9,9 +9,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
 import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { routes } from "@/lib/routes";
 
 import { ReviewItem } from "./_components/review-item";
-import { REVIEW_SIGN_IN_PATH, readOutcome, type ReviewOutcome } from "./state";
+import { readOutcome, type ReviewOutcome } from "./state";
 
 export const metadata: Metadata = {
   title: "Review agencies",
@@ -24,10 +25,7 @@ function OutcomeNotice({ outcome }: { outcome: ReviewOutcome }) {
       {outcome.kind === "approved" ? (
         <Notice title="The agency is live">
           It is listed on the site at{" "}
-          <a
-            href={`/agencies/${encodeURIComponent(outcome.slug)}`}
-            className="link"
-          >
+          <a href={routes.agency(outcome.slug)} className="link">
             /agencies/{outcome.slug}
           </a>
           . Its meetings appear once a source adapter is registered for this
@@ -52,13 +50,13 @@ export default async function ReviewAgenciesPage({
     notFound();
   }
   if (!(await cookies()).has(sessionCookieName())) {
-    redirect(REVIEW_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.agencySubmissions));
   }
   const result = await readApiAsUser((api) =>
     api.GET("/admin/agency-submissions"),
   );
   if (result.status === "signed-out") {
-    redirect(REVIEW_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.agencySubmissions));
   }
   if (result.status === "forbidden" || result.status === "not-found") {
     notFound();

@@ -2,10 +2,10 @@ import Link from "next/link";
 
 import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
+import { routes } from "@/lib/routes";
 
 import {
   MAX_SUBSCRIPTIONS,
-  NEW_SUBSCRIPTION_PATH,
   agencyName,
   formatLabel,
   type Subscription,
@@ -30,7 +30,10 @@ export function AddButton({ count }: { count: number }) {
     );
   }
   return (
-    <Link href={NEW_SUBSCRIPTION_PATH} className={`${BUTTON} w-full sm:w-auto`}>
+    <Link
+      href={routes.newSubscription}
+      className={`${BUTTON} w-full sm:w-auto`}
+    >
       Add a subscription
     </Link>
   );
@@ -105,7 +108,7 @@ export function SubscriptionList({
       <EmptyState title="You have no subscriptions yet">
         Add one to get a webhook each time an agency posts a meeting or an
         agenda.{" "}
-        <Link href={NEW_SUBSCRIPTION_PATH} className="link">
+        <Link href={routes.newSubscription} className="link">
           Add a subscription
         </Link>
       </EmptyState>

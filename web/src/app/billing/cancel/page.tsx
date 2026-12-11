@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/ui/page-header";
-import { BILLING_PATH, requireBilling } from "@/lib/billing/server";
+import { requireBilling } from "@/lib/billing/server";
+import { routes } from "@/lib/routes";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function BillingCancelPage() {
         description="You have not been charged and nothing has changed."
       />
       <p>
-        <Link href={BILLING_PATH} className="link">
+        <Link href={routes.billing} className="link">
           Back to billing
         </Link>
       </p>

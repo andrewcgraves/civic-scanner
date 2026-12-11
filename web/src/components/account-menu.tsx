@@ -8,6 +8,7 @@ import { signOutAction } from "@/lib/auth/actions";
 import { loadSessionState } from "@/lib/auth/load-session";
 import type { SessionState } from "@/lib/auth/session-state";
 import { useFlag } from "@/lib/flags/client";
+import { routes } from "@/lib/routes";
 
 const MENU_ITEM =
   "block px-4 py-2.5 text-ink hover:bg-surface-muted focus-visible:bg-surface-muted";
@@ -94,19 +95,19 @@ function SignedInMenu({
       >
         <Link
           ref={dashboardRef}
-          href="/dashboard"
+          href={routes.dashboard}
           onClick={close}
           className={MENU_ITEM}
         >
           Dashboard
         </Link>
         {billing ? (
-          <Link href="/billing" onClick={close} className={MENU_ITEM}>
+          <Link href={routes.billing} onClick={close} className={MENU_ITEM}>
             Billing
           </Link>
         ) : null}
         {admin ? (
-          <a href="/admin/agency-submissions" className={MENU_ITEM}>
+          <a href={routes.agencySubmissions} className={MENU_ITEM}>
             Review agencies
           </a>
         ) : null}
@@ -120,16 +121,12 @@ function SignedInMenu({
   );
 }
 
-function signInHref(returnTo: string): string {
-  return `/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
-}
-
 function SignInLinkWithQuery() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
   return (
     <a
-      href={signInHref(query === "" ? pathname : `${pathname}?${query}`)}
+      href={routes.signIn(query === "" ? pathname : `${pathname}?${query}`)}
       className="underline"
     >
       Sign in
@@ -142,7 +139,7 @@ function SignInLink() {
   return (
     <Suspense
       fallback={
-        <a href={signInHref(pathname)} className="underline">
+        <a href={routes.signIn(pathname)} className="underline">
           Sign in
         </a>
       }

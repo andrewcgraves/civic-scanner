@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   REJECTED_PATH,
-  REVIEW_SIGN_IN_PATH,
   approvedPath,
   errorCode,
   errorMessage,
@@ -110,9 +109,6 @@ describe("error bodies", () => {
 
 describe("paths and outcomes", () => {
   it("builds the paths", () => {
-    expect(REVIEW_SIGN_IN_PATH).toBe(
-      "/auth/sign-in?returnTo=%2Fadmin%2Fagency-submissions",
-    );
     expect(approvedPath("big-bear")).toBe(
       "/admin/agency-submissions?approved=big-bear",
     );

@@ -12,10 +12,10 @@ import {
 } from "@/lib/billing/actions";
 import {
   BILLING_ERRORS,
-  BILLING_SIGN_IN_PATH,
   readBillingError,
   requireBilling,
 } from "@/lib/billing/server";
+import { routes } from "@/lib/routes";
 
 import { ActionButton } from "./_components/action-button";
 
@@ -30,7 +30,7 @@ export default async function BillingPage({
 }) {
   await requireBilling();
   if (!(await cookies()).has(sessionCookieName())) {
-    redirect(BILLING_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.billing));
   }
   const error = readBillingError((await searchParams).error);
 

@@ -3,13 +3,13 @@
 import { useActionState, useEffect, useRef } from "react";
 
 import { Notice } from "@/components/ui/notice";
+import { routes } from "@/lib/routes";
 
 import { submitAgency } from "../actions";
 import {
   FIELD_LABELS,
   INITIAL_STATE,
   NAME_MAX_LENGTH,
-  SUBMIT_AGENCY_PATH,
   WEBSITE_MAX_LENGTH,
   type FieldErrors,
   type SubmissionField,
@@ -136,7 +136,7 @@ function SubmittedNotice({ name, website }: { name: string; website: string }) {
         </Notice>
       </div>
       <p>
-        <a href={SUBMIT_AGENCY_PATH} className="link">
+        <a href={routes.submitAgency} className="link">
           Suggest another agency
         </a>
       </p>

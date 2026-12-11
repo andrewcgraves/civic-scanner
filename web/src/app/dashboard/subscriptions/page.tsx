@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { readApiAsUser } from "@/lib/auth/api";
 import { isBillingEnabled } from "@/lib/billing/server";
+import { routes } from "@/lib/routes";
 
 import { DashboardNav } from "../_components/dashboard-nav";
 
@@ -17,8 +18,6 @@ import {
   requireSubscriptions,
 } from "./server";
 import {
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
   agencyName,
   readOutcome,
   type Outcome,
@@ -91,7 +90,7 @@ function ListBody({
         title="Your subscriptions cannot be loaded right now"
       >
         Please try again later. Nothing about your subscriptions has changed.{" "}
-        <a href={SUBSCRIPTIONS_PATH} className="underline">
+        <a href={routes.subscriptions} className="underline">
           Try again
         </a>
       </Notice>
@@ -125,7 +124,7 @@ export default async function SubscriptionsPage({
     isDirectedPromptsEnabled(),
   ]);
   if (result.status === "signed-out") {
-    redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.subscriptions));
   }
   if (result.status === "not-found") {
     notFound();

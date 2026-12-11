@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { Notice } from "@/components/ui/notice";
+import { routes } from "@/lib/routes";
 
 import { createSubscription, updateSubscription } from "../actions";
 import {
   FIELD_LABELS,
-  SUBSCRIPTIONS_PATH,
   URL_MAX_LENGTH,
   initialForm,
   type FieldErrors,
@@ -78,7 +78,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
       return (
         <Notice tone="error" title="Subscriptions need the paid plan">
           Your plan has changed. Start the paid plan again from your{" "}
-          <Link href="/dashboard" className="underline">
+          <Link href={routes.dashboard} className="underline">
             dashboard
           </Link>{" "}
           to use subscriptions.
@@ -90,7 +90,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           {mode.kind === "create"
             ? "Subscriptions are not available to your account right now."
             : "This subscription no longer exists."}{" "}
-          <Link href={SUBSCRIPTIONS_PATH} className="underline">
+          <Link href={routes.subscriptions} className="underline">
             Back to subscriptions
           </Link>
         </Notice>
@@ -138,7 +138,7 @@ function CreatedPanel({
       secret={state.secret}
       footer={
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <Link href={SUBSCRIPTIONS_PATH} className={BUTTON}>
+          <Link href={routes.subscriptions} className={BUTTON}>
             Back to subscriptions
           </Link>
           <p className="text-sm text-ink-muted">
@@ -295,7 +295,7 @@ export function SubscriptionForm({
             {pending ? "Saving…" : submitLabel}
           </button>
           <Link
-            href={SUBSCRIPTIONS_PATH}
+            href={routes.subscriptions}
             className="inline-flex min-h-11 items-center justify-center text-sm text-accent underline underline-offset-4"
           >
             Cancel

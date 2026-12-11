@@ -1,6 +1,5 @@
 import type { components } from "@/lib/api/v1";
-
-import { subscriptionPath } from "./state";
+import { routes } from "@/lib/routes";
 
 export type Delivery = components["schemas"]["WebhookDelivery"];
 export type DeliveryAttempt = components["schemas"]["WebhookDeliveryAttempt"];
@@ -87,7 +86,7 @@ export function readCursor(
 }
 
 export function deliveriesPath(id: string, cursor: string): string {
-  return `${subscriptionPath(id)}?cursor=${encodeURIComponent(cursor)}`;
+  return `${routes.subscription(id)}?cursor=${encodeURIComponent(cursor)}`;
 }
 
 export function formatDuration(ms: number): string {

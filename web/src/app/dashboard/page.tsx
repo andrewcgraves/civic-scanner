@@ -7,10 +7,10 @@ import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
 import { isBillingEnabled } from "@/lib/billing/server";
 import { isFlagEnabled } from "@/lib/flags/server";
+import { routes } from "@/lib/routes";
 
 import { DashboardNav } from "./_components/dashboard-nav";
 import { PlanOverview } from "./_components/plan-overview";
-import { DASHBOARD_SIGN_IN_PATH } from "./paths";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export default async function DashboardPage() {
     notFound();
   }
   if (!(await cookies()).has(sessionCookieName())) {
-    redirect(DASHBOARD_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.dashboard));
   }
   const [billing, subscriptions] = await Promise.all([
     isBillingEnabled(),

@@ -1,6 +1,5 @@
 import type { components } from "@/lib/api/v1";
-
-import { SUBSCRIPTIONS_PATH } from "../paths";
+import { routes } from "@/lib/routes";
 
 import {
   TEMPLATE_MAX_BYTES,
@@ -12,13 +11,8 @@ import {
   type TemplateProblem,
 } from "./custom-template";
 
-export { SUBSCRIPTIONS_PATH };
-
 export type Subscription = components["schemas"]["WebhookSubscription"];
 export type SubscriptionFormat = components["schemas"]["WebhookFormat"];
-
-export const NEW_SUBSCRIPTION_PATH = `${SUBSCRIPTIONS_PATH}/new`;
-export const SUBSCRIPTIONS_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(SUBSCRIPTIONS_PATH)}`;
 
 export const MAX_SUBSCRIPTIONS = 25;
 export const URL_MAX_LENGTH = 2048;
@@ -38,14 +32,6 @@ const FORM_CODES = new Set([
 ]);
 
 export const FORM_ERROR = "Check the form and try again.";
-
-export function subscriptionPath(id: string): string {
-  return `${SUBSCRIPTIONS_PATH}/${encodeURIComponent(id)}`;
-}
-
-export function editPath(id: string): string {
-  return `${subscriptionPath(id)}/edit`;
-}
 
 export const RETURN_TO_SUBSCRIPTION = "subscription";
 
@@ -373,7 +359,7 @@ function single(value: string | string[] | undefined): string | undefined {
 }
 
 export function outcomePath(kind: Outcome["kind"], agency: string): string {
-  return `${SUBSCRIPTIONS_PATH}?${kind}=${encodeURIComponent(agency)}`;
+  return `${routes.subscriptions}?${kind}=${encodeURIComponent(agency)}`;
 }
 
 export function subscriptionOutcomePath(
@@ -381,7 +367,7 @@ export function subscriptionOutcomePath(
   kind: Outcome["kind"],
   agency: string,
 ): string {
-  return `${subscriptionPath(id)}?${kind}=${encodeURIComponent(agency)}`;
+  return `${routes.subscription(id)}?${kind}=${encodeURIComponent(agency)}`;
 }
 
 export function readOutcome(

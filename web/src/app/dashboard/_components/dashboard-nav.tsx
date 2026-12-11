@@ -1,8 +1,7 @@
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
-
-import { DASHBOARD_PATH, SUBSCRIPTIONS_PATH } from "../paths";
+import { routes } from "@/lib/routes";
 
 const TAB = "-mb-px border-b-2 pb-3";
 
@@ -47,13 +46,13 @@ export function DashboardNav({
     <nav aria-label="Dashboard" className="mb-10 border-b border-line">
       <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium sm:gap-x-7">
         <Tab
-          href={DASHBOARD_PATH}
+          href={routes.dashboard}
           label="Overview"
           current={current === "overview"}
         />
         {subscriptions ? (
           <Tab
-            href={SUBSCRIPTIONS_PATH}
+            href={routes.subscriptions}
             label="Subscriptions"
             current={current === "subscriptions"}
           />
@@ -67,7 +66,7 @@ export function DashboardNav({
         {billing ? (
           <li className={`${TAB} border-transparent`}>
             <Link
-              href="/billing"
+              href={routes.billing}
               className="text-ink-muted hover:text-ink hover:underline hover:underline-offset-4"
             >
               Billing

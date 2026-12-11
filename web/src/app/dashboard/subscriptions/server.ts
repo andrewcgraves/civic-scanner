@@ -8,8 +8,7 @@ import { loadAgencies } from "@/lib/api/load";
 import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
 import { isFlagEnabled } from "@/lib/flags/server";
-
-import { SUBSCRIPTIONS_SIGN_IN_PATH } from "./state";
+import { routes } from "@/lib/routes";
 
 export async function isSubscriptionsEnabled(): Promise<boolean> {
   return (
@@ -26,7 +25,7 @@ export async function requireSubscriptions(): Promise<void> {
     notFound();
   }
   if (!(await cookies()).has(sessionCookieName())) {
-    redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.subscriptions));
   }
 }
 

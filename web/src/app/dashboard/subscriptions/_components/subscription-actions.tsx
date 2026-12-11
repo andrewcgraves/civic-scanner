@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { routes } from "@/lib/routes";
 
 import {
   deleteSubscription,
@@ -9,7 +10,7 @@ import {
   resumeSubscription,
   rotateSecret,
 } from "../actions";
-import { IDLE_ACTION, editPath, subscriptionPath } from "../state";
+import { IDLE_ACTION } from "../state";
 
 import { ActionProblem } from "./action-problem";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -61,14 +62,14 @@ export function SubscriptionActions({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-0">
         <Link
-          href={subscriptionPath(id)}
+          href={routes.subscription(id)}
           aria-label={`Deliveries and tests for ${agencyName}`}
           className={ROW_ACTION_LINK}
         >
           Deliveries and tests
         </Link>
         <Link
-          href={editPath(id)}
+          href={routes.editSubscription(id)}
           aria-label={`Edit ${agencyName}`}
           className={ROW_ACTION_LINK}
         >

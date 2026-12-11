@@ -11,14 +11,10 @@ import {
   PROMPT_INVALID,
   PROMPT_MAX_LENGTH,
   PROMPT_TOO_LONG,
-  NEW_SUBSCRIPTION_PATH,
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
   agencyName,
   checkPrompt,
   checkUrl,
   checkValues,
-  editPath,
   FORMAT_HINTS,
   checkTemplate,
   formatLabel,
@@ -36,7 +32,6 @@ import {
   rejection,
   sentence,
   subscriptionOutcomePath,
-  subscriptionPath,
 } from "./state";
 import { STARTER_TEMPLATE, TEMPLATE_REQUIRED } from "./custom-template";
 
@@ -51,16 +46,6 @@ function form(values: Record<string, string | Blob>): FormData {
 }
 
 describe("paths", () => {
-  it("lives under the dashboard and signs in back to the list", () => {
-    expect(SUBSCRIPTIONS_PATH).toBe("/dashboard/subscriptions");
-    expect(NEW_SUBSCRIPTION_PATH).toBe("/dashboard/subscriptions/new");
-    expect(SUBSCRIPTIONS_SIGN_IN_PATH).toBe(
-      "/auth/sign-in?returnTo=%2Fdashboard%2Fsubscriptions",
-    );
-    expect(editPath(ID)).toBe(`/dashboard/subscriptions/${ID}/edit`);
-    expect(subscriptionPath(ID)).toBe(`/dashboard/subscriptions/${ID}`);
-  });
-
   it("names the outcome on the subscription's own page", () => {
     expect(subscriptionOutcomePath(ID, "resumed", "la-metro")).toBe(
       `/dashboard/subscriptions/${ID}?resumed=la-metro`,

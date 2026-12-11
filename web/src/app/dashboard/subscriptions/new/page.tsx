@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
+import { routes } from "@/lib/routes";
 
 import { SubscriptionForm } from "../_components/subscription-form";
 import {
@@ -9,7 +10,6 @@ import {
   loadAgencyChoices,
   requireSubscriptions,
 } from "../server";
-import { SUBSCRIPTIONS_PATH } from "../state";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,8 @@ export default async function NewSubscriptionPage() {
       <PageHeader
         title="Add a subscription"
         breadcrumb={[
-          { href: "/dashboard", label: "Dashboard" },
-          { href: SUBSCRIPTIONS_PATH, label: "Subscriptions" },
+          { href: routes.dashboard, label: "Dashboard" },
+          { href: routes.subscriptions, label: "Subscriptions" },
           { label: "Add a subscription" },
         ]}
       />

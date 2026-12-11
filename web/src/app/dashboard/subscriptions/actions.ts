@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
+import { routes } from "@/lib/routes";
 
 import {
   DEFAULT_EVENT_TYPE,
@@ -14,8 +15,6 @@ import {
 } from "./deliveries";
 import { isSubscriptionsEnabled } from "./server";
 import {
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
   checkFormat,
   checkPrompt,
   checkTemplate,
@@ -49,7 +48,7 @@ function formFailure(
 ): FormState {
   switch (result.status) {
     case "signed-out":
-      return redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.subscriptions));
     case "not-found":
       return { kind: "gone", values };
     case "conflict":
@@ -73,7 +72,7 @@ function formFailure(
 function actionFailure(result: UserApiResult<unknown>): ActionState {
   switch (result.status) {
     case "signed-out":
-      return redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.subscriptions));
     case "not-found":
       return { kind: "gone" };
     case "payment-required":
@@ -109,7 +108,7 @@ function doneAt(
   agency: string,
 ): never {
   return redirect(
-    isSlug(agency) ? outcomePath(kind, agency) : SUBSCRIPTIONS_PATH,
+    isSlug(agency) ? outcomePath(kind, agency) : routes.subscriptions,
   );
 }
 
@@ -283,7 +282,7 @@ function testFailure(
 ): TestState {
   switch (result.status) {
     case "signed-out":
-      return redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.subscriptions));
     case "not-found":
       return { kind: "gone" };
     case "payment-required":

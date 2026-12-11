@@ -7,8 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";
 import { loadSessionState } from "@/lib/auth/load-session";
 import type { SessionState, UserPlan } from "@/lib/auth/session-state";
-
-import { DASHBOARD_SIGN_IN_PATH, SUBSCRIPTIONS_PATH } from "../paths";
+import { routes } from "@/lib/routes";
 
 import { PlanCard, PlanCardLoading } from "./plan-card";
 
@@ -53,7 +52,7 @@ function PlanBody({
     case "signed-out":
       return (
         <Notice title="You are signed out">
-          <a href={DASHBOARD_SIGN_IN_PATH} className="link">
+          <a href={routes.signIn(routes.dashboard)} className="link">
             Sign in again
           </a>{" "}
           to see your plan.
@@ -78,7 +77,7 @@ function SubscriptionsSummary({ paid }: { paid: boolean }) {
           : "Webhook subscriptions are part of the paid plan."}
       </p>
       <p className="mt-3">
-        <a href={SUBSCRIPTIONS_PATH} className="link">
+        <a href={routes.subscriptions} className="link">
           {paid ? "Manage your subscriptions" : "See what subscriptions do"}
         </a>
       </p>

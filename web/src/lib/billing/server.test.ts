@@ -17,7 +17,6 @@ vi.mock("@/lib/flags/server", () => ({
 }));
 
 import {
-  BILLING_SIGN_IN_PATH,
   billingErrorPath,
   isBillingEnabled,
   readBillingError,
@@ -44,10 +43,6 @@ describe("billing server helpers", () => {
     mocks.signIn = false;
     expect(await isBillingEnabled()).toBe(false);
     await expect(requireBilling()).rejects.toThrow("not found");
-  });
-
-  it("signs in back to the billing page", () => {
-    expect(BILLING_SIGN_IN_PATH).toBe("/auth/sign-in?returnTo=%2Fbilling");
   });
 
   it("reads only known error codes", () => {

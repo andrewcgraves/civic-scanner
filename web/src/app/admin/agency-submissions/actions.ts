@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { routes } from "@/lib/routes";
 
 import {
   REJECTED_PATH,
-  REVIEW_SIGN_IN_PATH,
   SLUG_RULE,
   approvedPath,
   errorCode,
@@ -21,7 +21,7 @@ import {
 function failure(result: UserApiResult<unknown>, slug: string): ReviewState {
   switch (result.status) {
     case "signed-out":
-      return redirect(REVIEW_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.agencySubmissions));
     case "not-found":
       return { kind: "gone", slug };
     case "forbidden":

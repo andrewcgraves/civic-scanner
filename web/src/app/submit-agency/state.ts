@@ -1,7 +1,3 @@
-export const SUBMIT_AGENCY_PATH = "/submit-agency";
-
-export const SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(SUBMIT_AGENCY_PATH)}`;
-
 export const NAME_MAX_LENGTH = 200;
 export const WEBSITE_MAX_LENGTH = 2048;
 

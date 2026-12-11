@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/ui/page-header";
+import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Page not found" };
 
@@ -17,7 +18,7 @@ export default function NotFound() {
           Go to the home page
         </Link>{" "}
         or{" "}
-        <Link href="/agencies" className="link">
+        <Link href={routes.agencies} className="link">
           browse agencies
         </Link>
         .

@@ -9,9 +9,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SESSION_STATE_HEADER, sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
 import { requireFlag } from "@/lib/flags/server";
+import { routes } from "@/lib/routes";
 
 import { SubmissionForm } from "./_components/submission-form";
-import { SIGN_IN_PATH } from "./state";
 
 export const metadata: Metadata = {
   title: "Suggest an agency",
@@ -40,7 +40,7 @@ export default async function SubmitAgencyPage() {
   }
   const session = await signedIn();
   if (session === "no") {
-    redirect(SIGN_IN_PATH);
+    redirect(routes.signIn(routes.submitAgency));
   }
 
   return (

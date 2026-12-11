@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  SIGN_IN_PATH,
-  checkValues,
-  fieldErrorsFrom,
-  readValues,
-} from "./state";
+import { checkValues, fieldErrorsFrom, readValues } from "./state";
 
 function form(entries: Record<string, string | Blob>): FormData {
   const data = new FormData();
@@ -14,12 +9,6 @@ function form(entries: Record<string, string | Blob>): FormData {
   }
   return data;
 }
-
-describe("SIGN_IN_PATH", () => {
-  it("returns to the page after sign-in", () => {
-    expect(SIGN_IN_PATH).toBe("/auth/sign-in?returnTo=%2Fsubmit-agency");
-  });
-});
 
 describe("readValues", () => {
   it("reads both fields as strings", () => {
