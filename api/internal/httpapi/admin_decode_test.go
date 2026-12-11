@@ -41,7 +41,7 @@ func TestAdminGateRunsBeforeDecoding(t *testing.T) {
 			calls := &userCalls{user: tt.user}
 			h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 			probe := &adminProbe{}
-			rec := adminRequestTo(t, adminTestRouter(h, probe, testAdminRoutes), tt.path, tt.body, tt.authorization)
+			rec := adminRequestTo(t, adminTestRouter(t, h, probe, testAdminRoutes), tt.path, tt.body, tt.authorization)
 
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d; body %s", rec.Code, tt.wantStatus, rec.Body)
@@ -67,7 +67,7 @@ func TestAdminGateServesAValidRequest(t *testing.T) {
 	h := NewHandler(fakeStore{users: &userCalls{user: admin}}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
 	id := uuid.NewString()
-	rec := adminRequestTo(t, adminTestRouter(h, probe, testAdminRoutes), "/v1/test-admin/"+id, `{"note":"approve"}`, "Bearer good")
+	rec := adminRequestTo(t, adminTestRouter(t, h, probe, testAdminRoutes), "/v1/test-admin/"+id, `{"note":"approve"}`, "Bearer good")
 
 	if rec.Code != http.StatusOK || probe.calls != 1 || !probe.ok || probe.admin.ID != admin.ID || probe.note != "approve" {
 		t.Fatalf("status %d, body %s, probe %+v", rec.Code, rec.Body, probe)
@@ -81,7 +81,7 @@ func TestUngatedRoutesDecodeWithoutAuth(t *testing.T) {
 	calls := &userCalls{}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
-	rec := adminRequestTo(t, adminTestRouter(h, probe, testAdminRoutes), "/v1/test-open/"+uuid.NewString(), `{"note":`, "")
+	rec := adminRequestTo(t, adminTestRouter(t, h, probe, testAdminRoutes), "/v1/test-open/"+uuid.NewString(), `{"note":`, "")
 
 	if rec.Code != http.StatusBadRequest || decodeError(t, rec).Code != "invalid_body" || len(calls.inputs) != 0 {
 		t.Errorf("status %d, body %s, lookups %d; want 400 invalid_body without a user lookup", rec.Code, rec.Body, len(calls.inputs))

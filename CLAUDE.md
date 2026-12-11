@@ -29,6 +29,8 @@ Do not add a comment to satisfy a linter. The doc-comment lint rules are disable
 2. Run `make generate`.
 3. Commit the spec and the generated output together. CI fails on any drift.
 
+CI fails a pull request whose spec breaks the base branch's contract. For a deliberate break, add each line oasdiff reports (`METHOD /path message`) to `openapi/breaking-changes.txt` in the same pull request.
+
 ## Commands
 
 Run from the repo root. `make help` lists every target.

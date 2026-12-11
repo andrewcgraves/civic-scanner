@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  agencySubmission,
+  fakeUserApiClient,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
@@ -8,7 +13,7 @@ const mocks = vi.hoisted(() => {
     flagsOn: new Set<string>(),
     signIn: true,
     result: failed(),
-    calls: [] as unknown[],
+    calls: [] as ApiRequest[],
     redirect: vi.fn((path: string) => {
       throw new Error(`NEXT_REDIRECT ${path}`);
     }),
@@ -26,13 +31,7 @@ vi.mock("@/lib/auth/api", () => ({
   callApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    const client = {
-      POST: (path: string, init: unknown) => {
-        mocks.calls.push({ path, init });
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
+    await call(fakeUserApiClient(mocks.calls));
     return mocks.result;
   },
 }));
@@ -62,13 +61,7 @@ describe("submitAgency", () => {
   it("posts the fields as typed and reports the stored submission", async () => {
     mocks.result = {
       status: "ok",
-      data: {
-        id: "x",
-        name: "Big Bear Transit",
-        website: "https://bigbeartransit.org",
-        status: "pending",
-        submittedAt: "2026-11-19T00:00:00Z",
-      },
+      data: agencySubmission(),
     };
 
     expect(await submitAgency(INITIAL_STATE, form())).toEqual({
@@ -77,7 +70,7 @@ describe("submitAgency", () => {
       website: "https://bigbeartransit.org",
     });
     expect(mocks.calls).toEqual([
-      { path: "/agency-submissions", init: { body: VALUES } },
+      { method: "POST", path: "/agency-submissions", body: VALUES },
     ]);
   });
 

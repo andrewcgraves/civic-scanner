@@ -2,6 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  fakeUserApiClient,
+  pendingAgencySubmission,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
@@ -9,7 +14,7 @@ const mocks = vi.hoisted(() => {
     signIn: true,
     hasCookie: true,
     result: failed(),
-    calls: [] as string[],
+    calls: [] as ApiRequest[],
     notFound: vi.fn(() => {
       throw new Error("NEXT_NOT_FOUND");
     }),
@@ -37,13 +42,7 @@ vi.mock("@/lib/auth/api", () => ({
   readApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    const client = {
-      GET: (path: string) => {
-        mocks.calls.push(path);
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
+    await call(fakeUserApiClient(mocks.calls));
     return mocks.result;
   },
 }));
@@ -60,8 +59,8 @@ function page(params: Record<string, string | string[] | undefined> = {}) {
 }
 
 const SUBMISSIONS = [
-  { id: "a", name: "First Transit" },
-  { id: "b", name: "Second Transit" },
+  pendingAgencySubmission({ id: "a", name: "First Transit" }),
+  pendingAgencySubmission({ id: "b", name: "Second Transit" }),
 ];
 
 describe("ReviewAgenciesPage", () => {
@@ -85,7 +84,9 @@ describe("ReviewAgenciesPage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Review agencies" }),
     ).toBeVisible();
-    expect(mocks.calls).toEqual(["/admin/agency-submissions"]);
+    expect(mocks.calls).toEqual([
+      { method: "GET", path: "/admin/agency-submissions" },
+    ]);
     expect(
       screen.getAllByRole("article").map((a) => a.getAttribute("aria-label")),
     ).toEqual(["First Transit", "Second Transit"]);

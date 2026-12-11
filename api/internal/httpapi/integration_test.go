@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -31,7 +33,7 @@ func TestAgenciesAgainstPostgres(t *testing.T) {
 		_, _ = pool.Exec(context.WithoutCancel(ctx), `DELETE FROM agencies WHERE slug = $1`, slug)
 	})
 
-	srv := httptest.NewServer(httpapi.NewRouter(httpapi.NewHandler(store.New(pool), logger, "test"), logger))
+	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(httpapi.NewHandler(store.New(pool), logger, "test"), logger)))
 	t.Cleanup(srv.Close)
 
 	var health v1.Health

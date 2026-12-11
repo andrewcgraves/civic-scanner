@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { agency } from "@/test-support/api";
+
 const flags = vi.hoisted(() => ({ on: [] as string[] }));
 const comingSoon = vi.hoisted(() => ({
   ids: new Set<string>(),
@@ -16,18 +18,13 @@ vi.mock("@/lib/api/coming-soon", () => ({
 }));
 
 const agencies = [
-  {
-    id: "7f1c1f0e-5d1b-4c62-9d55-0d6b6c2d9a01",
-    slug: "la-metro",
-    name: "LA Metro",
-    website: "https://www.metro.net",
-  },
-  {
+  agency({ id: "7f1c1f0e-5d1b-4c62-9d55-0d6b6c2d9a01" }),
+  agency({
     id: "0b6f3c55-8f8e-4a0e-9a55-2f4c1f9d7b02",
     slug: "metrolink",
     name: "Metrolink",
     website: "ftp://metrolinktrains.com",
-  },
+  }),
 ];
 
 async function renderWithFetch(fetchImpl: typeof fetch) {

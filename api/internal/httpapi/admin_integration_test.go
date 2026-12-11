@@ -32,7 +32,7 @@ func TestAdminGateAgainstPostgres(t *testing.T) {
 	}}
 	h := NewHandler(s, slog.New(slog.DiscardHandler), "test", WithAuthenticator(a), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
-	gate := adminTestRouter(h, probe, testAdminRoutes)
+	gate := adminTestRouter(t, h, probe, testAdminRoutes)
 
 	if rec := adminRequest(t, gate, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no token: status = %d, want 401", rec.Code)

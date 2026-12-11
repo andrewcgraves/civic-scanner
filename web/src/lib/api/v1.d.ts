@@ -764,7 +764,7 @@ export interface components {
     };
     WebhookTestInput: {
       type?: components["schemas"]["WebhookEventType"];
-    };
+    } | null;
     WebhookTestQueued: {
       /**
        * Format: uuid

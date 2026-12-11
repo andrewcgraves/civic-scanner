@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 	"github.com/open-feature/go-sdk/openfeature"
 
@@ -32,7 +34,7 @@ func TestFeedFlagIsEvaluatedAnonymouslyWhateverTheToken(t *testing.T) {
 	s := fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}}
 	authn := &fakeAuth{tokens: map[string]auth.Identity{"staff-token": {UserID: "user_staff"}}}
 	logger := slog.New(slog.DiscardHandler)
-	h := NewRouter(NewHandler(s, logger, "test", WithAuthenticator(authn), WithFlags(staffOnly), WithPublicWebURL(testWebURL)), logger)
+	h := spectest.Checked(t, NewRouter(NewHandler(s, logger, "test", WithAuthenticator(authn), WithFlags(staffOnly), WithPublicWebURL(testWebURL)), logger))
 
 	signedIn := serveFeed(t, h, http.MethodGet, "/v1/agencies/la-metro/feed.xml", http.Header{"Authorization": {"Bearer staff-token"}})
 	anonymous := serveFeed(t, h, http.MethodGet, "/v1/agencies/la-metro/feed.xml", nil)
@@ -54,7 +56,7 @@ func TestFeedFlagIsEvaluatedAnonymouslyWhateverTheToken(t *testing.T) {
 
 func TestConditionalRequestsAreServedFromTheCache(t *testing.T) {
 	calls := 0
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}, flagOn, testWebURL)
 	const path = "/v1/agencies/la-metro/feed.xml"
 	etag := serveFeed(t, h, http.MethodGet, path, nil).Header().Get("ETag")
 	for range 5 {
@@ -73,7 +75,7 @@ func TestTheFlagIsCheckedBeforeTheCache(t *testing.T) {
 	on.Store(true)
 	calls := 0
 	enabled := func(context.Context, string) bool { return on.Load() }
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}, enabled, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}, enabled, testWebURL)
 	const path = "/v1/agencies/la-metro/feed.xml"
 	if rec := serveFeed(t, h, http.MethodGet, path, nil); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -223,7 +225,7 @@ func TestFeedCacheIsBounded(t *testing.T) {
 }
 
 func TestFeedAllowsGetAndHead(t *testing.T) {
-	h := feedRouter(fakeStore{}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{}, flagOn, testWebURL)
 	rec := serveFeed(t, h, http.MethodPost, "/v1/agencies/la-metro/feed.xml", nil)
 	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {
 		t.Errorf("POST feed = %d Allow %q, want 405 GET, HEAD", rec.Code, rec.Header().Get("Allow"))

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { MeetingList, MeetingSummary } from "@/lib/api/client";
+import type { Loaded } from "@/lib/api/load";
+import { meetingList, meetingSummary } from "@/test-support/api";
+
 const mocks = vi.hoisted(() => ({
   loadAgencyMeetings: vi.fn(),
   notFound: vi.fn(() => {
@@ -23,24 +27,27 @@ import {
 const NOW = new Date("2027-01-15T18:00:00Z");
 
 function upcoming(n: number) {
-  return {
+  return meetingSummary({
     id: `up-${String(n)}`,
     title: "Board",
     startsAt: "2027-02-01T17:00:00Z",
-    status: "scheduled" as const,
-  };
+    status: "scheduled",
+  });
 }
 
-const PAST = {
+const PAST = meetingSummary({
   id: "past",
   title: "Board",
   startsAt: "2026-12-01T17:00:00Z",
-  status: "held" as const,
-};
+  status: "held",
+});
 
-const page = (meetings: unknown[], nextCursor: string | null) => ({
+const page = (
+  meetings: MeetingSummary[],
+  nextCursor: string | null,
+): Loaded<MeetingList> => ({
   ok: true,
-  data: { meetings, nextCursor },
+  data: meetingList({ meetings, nextCursor }),
 });
 
 afterEach(() => {

@@ -23,12 +23,31 @@ export default defineConfig([
       "@typescript-eslint/consistent-type-imports": "error",
     },
   },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}", "src/test-support/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/test-support/*"],
+              message: "Test support is for tests only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
   globalIgnores([
     ".next/**",
     "out/**",
     "build/**",
     "coverage/**",
+    "reports/**",
+    ".stryker-tmp/**",
     "next-env.d.ts",
     "src/lib/api/v1.d.ts",
   ]),

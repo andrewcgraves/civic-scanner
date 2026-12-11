@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
@@ -52,10 +54,10 @@ func TestBackstopRefusesWhatARewritingMiddlewareSlipsPastTheGate(t *testing.T) {
 			calls := &userCalls{user: store.User{ID: uuid.New(), Role: tt.role}}
 			h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 			logger := slog.New(slog.DiscardHandler)
-			router := newRouter(h, logger, meAsAdmin, func(r chi.Router) {
+			router := spectest.Checked(t, newRouter(h, logger, meAsAdmin, func(r chi.Router) {
 				r.Use(headAsGet)
 				apiRoutes(h, logger, tt.backstop)(r)
-			})
+			}))
 
 			rec := serve(router, http.MethodHead, "/v1/me", "Bearer good")
 			if rec.Code != tt.want {
@@ -82,7 +84,7 @@ func TestBackstopCoversARouteTheGateDoesNotKnow(t *testing.T) {
 		calls := &userCalls{user: store.User{ID: uuid.New(), Role: role}}
 		h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 		logger := slog.New(slog.DiscardHandler)
-		router := newRouter(h, logger, misrouted, apiRoutes(h, logger, misrouted))
+		router := spectest.Checked(t, newRouter(h, logger, misrouted, apiRoutes(h, logger, misrouted)), "/v1/me")
 
 		rec := serve(router, http.MethodGet, "/v1/me", "Bearer good")
 		if rec.Code != http.StatusForbidden || decodeError(t, rec) != forbidden || rec.Header().Get("Cache-Control") != "no-store" {
@@ -95,7 +97,7 @@ func TestBackstopLetsTheGatedAdminThrough(t *testing.T) {
 	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleAdmin}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	logger := slog.New(slog.DiscardHandler)
-	router := newRouter(h, logger, meAsAdmin, apiRoutes(h, logger, meAsAdmin))
+	router := spectest.Checked(t, newRouter(h, logger, meAsAdmin, apiRoutes(h, logger, meAsAdmin)))
 
 	if rec := serve(router, http.MethodGet, "/v1/me", "Bearer good"); rec.Code != http.StatusOK || len(calls.inputs) != 2 {
 		t.Errorf("status %d, lookups %d; want 200 after the gate's lookup and the handler's own", rec.Code, len(calls.inputs))
@@ -107,8 +109,8 @@ func TestMethodAndSlashVariantsNeverReachAGatedHandler(t *testing.T) {
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	logger := slog.New(slog.DiscardHandler)
 	probe := &adminProbe{}
-	testRouter := adminTestRouter(h, probe, testAdminRoutes)
-	apiRouter := newRouter(h, logger, meAsAdmin, apiRoutes(h, logger, meAsAdmin))
+	testRouter := adminTestRouter(t, h, probe, testAdminRoutes)
+	apiRouter := spectest.Checked(t, newRouter(h, logger, meAsAdmin, apiRoutes(h, logger, meAsAdmin)))
 	id := uuid.NewString()
 
 	for _, tt := range []struct {

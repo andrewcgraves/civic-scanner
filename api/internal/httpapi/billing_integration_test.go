@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -69,7 +71,7 @@ func newBillingServer(t *testing.T, billingOn bool) billingServer {
 		return flag == featureflags.Accounts || (billingOn && flag == httpapi.FlagBilling)
 	}
 	h := httpapi.NewHandler(db, logger, "test", httpapi.WithAuthenticator(verifier), httpapi.WithFlags(flags), httpapi.WithBilling(biller))
-	srv := httptest.NewServer(httpapi.NewRouter(h, logger))
+	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(h, logger)))
 	t.Cleanup(srv.Close)
 
 	sub := "user_billing_" + uuid.NewString()

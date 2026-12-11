@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/runtime"
@@ -58,11 +60,11 @@ func (p *adminProbe) handler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"admin": p.admin.ID.String(), "id": id.String()})
 }
 
-func adminTestRouter(h *Handler, probe *adminProbe, operations map[string]adminRoute) http.Handler {
-	return newRouter(h, slog.New(slog.DiscardHandler), operations, func(r chi.Router) {
+func adminTestRouter(t testing.TB, h *Handler, probe *adminProbe, operations map[string]adminRoute) http.Handler {
+	return spectest.Checked(t, newRouter(h, slog.New(slog.DiscardHandler), operations, func(r chi.Router) {
 		r.Post(testAdminPattern, probe.handler)
 		r.Post(testOpenPattern, probe.handler)
-	})
+	}), "/v1/test-admin/", "/v1/test-open/")
 }
 
 func adminRequestTo(t *testing.T, router http.Handler, path, body, authorization string) *httptest.ResponseRecorder {
@@ -128,7 +130,7 @@ func TestAdminOnlyMatrix(t *testing.T) {
 			calls := &userCalls{user: tt.user, err: tt.storeErr}
 			h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(tt.auth), WithFlags(flagsOn(tt.flagOn)))
 			probe := &adminProbe{}
-			rec := adminRequest(t, adminTestRouter(h, probe, testAdminRoutes), tt.authorization)
+			rec := adminRequest(t, adminTestRouter(t, h, probe, testAdminRoutes), tt.authorization)
 
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d; body %s", rec.Code, tt.wantStatus, rec.Body)
@@ -166,7 +168,7 @@ func TestAdminOnlyReadsTheRoleOnEveryRequest(t *testing.T) {
 	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleUser}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
-	router := adminTestRouter(h, probe, testAdminRoutes)
+	router := adminTestRouter(t, h, probe, testAdminRoutes)
 
 	steps := []struct {
 		role store.Role
@@ -192,7 +194,7 @@ func TestAdminOnlyLeavesOtherOperationsAlone(t *testing.T) {
 	calls := &userCalls{}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
-	rec := adminRequest(t, adminTestRouter(h, probe, map[string]adminRoute{"SomethingElse": {method: http.MethodPost, pattern: "/v1/elsewhere"}}), "")
+	rec := adminRequest(t, adminTestRouter(t, h, probe, map[string]adminRoute{"SomethingElse": {method: http.MethodPost, pattern: "/v1/elsewhere"}}), "")
 
 	if rec.Code != http.StatusOK || probe.calls != 1 || len(calls.inputs) != 0 {
 		t.Fatalf("status %d, handler calls %d, lookups %d; want the handler untouched", rec.Code, probe.calls, len(calls.inputs))
@@ -227,15 +229,16 @@ func TestRouterRunsTheAdminGate(t *testing.T) {
 
 	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleUser}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
+	router := spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler)), "/v1/me")
 
-	if rec := request(t, h, "/v1/me", ""); rec.Code != http.StatusUnauthorized {
+	if rec := requestThrough(router, "/v1/me", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("no token: status = %d, want 401", rec.Code)
 	}
-	if rec := request(t, h, "/v1/me", "Bearer good"); rec.Code != http.StatusForbidden || decodeError(t, rec).Code != "forbidden" {
+	if rec := requestThrough(router, "/v1/me", "Bearer good"); rec.Code != http.StatusForbidden || decodeError(t, rec).Code != "forbidden" {
 		t.Errorf("user: status = %d, body %s, want 403 forbidden", rec.Code, rec.Body)
 	}
 	calls.user.Role = store.RoleAdmin
-	rec := request(t, h, "/v1/me", "Bearer good")
+	rec := requestThrough(router, "/v1/me", "Bearer good")
 	var me v1.User
 	if err := json.Unmarshal(rec.Body.Bytes(), &me); rec.Code != http.StatusOK || err != nil || me.Role != v1.UserRoleAdmin {
 		t.Errorf("admin: status = %d, body %s, want 200 with role admin", rec.Code, rec.Body)

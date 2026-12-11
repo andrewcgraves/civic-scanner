@@ -29,6 +29,7 @@ make migrate    # goose and River migrations
 make test       # unit tests
 make prepush    # run before every push
 make ci         # everything CI runs (needs Docker)
+make smoke      # boot the seeded stack and check the public pages render (needs Docker)
 ```
 
 `make help` lists every target.

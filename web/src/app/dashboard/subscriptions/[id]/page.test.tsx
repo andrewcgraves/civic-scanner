@@ -2,6 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  fakeUserApiClient,
+  webhookDelivery,
+  webhookDeliveryList,
+  webhookSubscription,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
@@ -10,7 +17,7 @@ const mocks = vi.hoisted(() => {
     prompts: false,
     subscription: failed(),
     log: failed(),
-    calls: [] as unknown[],
+    calls: [] as ApiRequest[],
     notFound: vi.fn(() => {
       throw new Error("NEXT_NOT_FOUND");
     }),
@@ -37,16 +44,12 @@ vi.mock("@/lib/auth/api", () => ({
   readApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    let path = "";
-    const client = {
-      GET: (requested: string, init: unknown) => {
-        path = requested;
-        mocks.calls.push({ path: requested, init });
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
-    return path.endsWith("/deliveries") ? mocks.log : mocks.subscription;
+    const requests: ApiRequest[] = [];
+    await call(fakeUserApiClient(requests));
+    mocks.calls.push(...requests);
+    return requests[0]?.path.includes("/deliveries")
+      ? mocks.log
+      : mocks.subscription;
   },
 }));
 vi.mock("../_components/send-test", () => ({
@@ -65,43 +68,8 @@ vi.mock("../_components/paused-notice", () => ({
 const { default: SubscriptionPage, metadata } = await import("./page");
 
 const ID = "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10";
-const SUBSCRIPTION = {
-  id: ID,
-  agency: "la-metro",
-  url: "https://hooks.example.org/civic",
-  payloadVersion: "v1",
-  format: "slack",
-  status: "active",
-  pausedReason: null,
-  pausedAt: null,
-  consecutiveFailedEvents: 0,
-  createdAt: "2026-11-03T18:00:00Z",
-  updatedAt: "2026-11-03T18:00:00Z",
-  secretRotatedAt: "2026-11-03T18:00:00Z",
-};
-const DELIVERY = {
-  eventId: "11111111-0000-4000-8000-000000000001",
-  type: "agenda_published",
-  meeting: {
-    id: "22222222-0000-4000-8000-000000000001",
-    title: "Board of Directors",
-    startsAt: "2026-12-03T18:00:00Z",
-  },
-  test: false,
-  succeeded: true,
-  firstAttemptAt: "2026-11-17T17:38:00Z",
-  lastAttemptAt: "2026-11-17T17:38:00Z",
-  attempts: [
-    {
-      attempt: 1,
-      startedAt: "2026-11-17T17:38:00Z",
-      durationMs: 182,
-      statusCode: 200,
-      error: null,
-      succeeded: true,
-    },
-  ],
-};
+const SUBSCRIPTION = webhookSubscription({ id: ID, format: "slack" });
+const DELIVERY = webhookDelivery();
 
 async function renderPage(
   query: Record<string, string | string[] | undefined> = {},
@@ -122,7 +90,7 @@ describe("SubscriptionPage", () => {
     mocks.subscription = { status: "ok", data: SUBSCRIPTION };
     mocks.log = {
       status: "ok",
-      data: { deliveries: [DELIVERY], nextCursor: null },
+      data: webhookDeliveryList({ deliveries: [DELIVERY] }),
     };
     mocks.calls = [];
     mocks.notFound.mockClear();
@@ -141,13 +109,10 @@ describe("SubscriptionPage", () => {
 
     expect(mocks.required).toEqual(["subscriptions"]);
     expect(mocks.calls).toEqual([
+      { method: "GET", path: `/webhook-subscriptions/${ID}` },
       {
-        path: "/webhook-subscriptions/{id}",
-        init: { params: { path: { id: ID } } },
-      },
-      {
-        path: "/webhook-subscriptions/{id}/deliveries",
-        init: { params: { path: { id: ID }, query: { limit: 20 } } },
+        method: "GET",
+        path: `/webhook-subscriptions/${ID}/deliveries?limit=20`,
       },
     ]);
     expect(
@@ -177,7 +142,10 @@ describe("SubscriptionPage", () => {
     mocks.prompts = true;
     mocks.subscription = {
       status: "ok",
-      data: { ...SUBSCRIPTION, prompt: "Blue Line closures\nand delays" },
+      data: webhookSubscription({
+        ...SUBSCRIPTION,
+        prompt: "Blue Line closures\nand delays",
+      }),
     };
 
     await renderPage();
@@ -198,11 +166,11 @@ describe("SubscriptionPage", () => {
   it("shows the template of a custom subscription", async () => {
     mocks.subscription = {
       status: "ok",
-      data: {
+      data: webhookSubscription({
         ...SUBSCRIPTION,
         format: "custom",
         template: '{"title": "{{meeting.title}}"}',
-      },
+      }),
     };
 
     await renderPage();
@@ -217,7 +185,11 @@ describe("SubscriptionPage", () => {
   it("has no template section for a preset, even with one saved", async () => {
     mocks.subscription = {
       status: "ok",
-      data: { ...SUBSCRIPTION, format: "slack", template: "{}" },
+      data: webhookSubscription({
+        ...SUBSCRIPTION,
+        format: "slack",
+        template: "{}",
+      }),
     };
 
     await renderPage();
@@ -235,7 +207,7 @@ describe("SubscriptionPage", () => {
       mocks.prompts = prompts;
       mocks.subscription = {
         status: "ok",
-        data: { ...SUBSCRIPTION, prompt },
+        data: webhookSubscription({ ...SUBSCRIPTION, prompt }),
       };
 
       await renderPage();
@@ -251,16 +223,17 @@ describe("SubscriptionPage", () => {
   it("pages through older deliveries with the cursor", async () => {
     mocks.log = {
       status: "ok",
-      data: { deliveries: [DELIVERY], nextCursor: "next+page" },
+      data: webhookDeliveryList({
+        deliveries: [DELIVERY],
+        nextCursor: "next+page",
+      }),
     };
 
     await renderPage({ cursor: "this-page" });
 
     expect(mocks.calls[1]).toEqual({
-      path: "/webhook-subscriptions/{id}/deliveries",
-      init: {
-        params: { path: { id: ID }, query: { limit: 20, cursor: "this-page" } },
-      },
+      method: "GET",
+      path: `/webhook-subscriptions/${ID}/deliveries?limit=20&cursor=this-page`,
     });
     expect(
       screen.getByRole("link", { name: "Older deliveries" }),
@@ -276,13 +249,13 @@ describe("SubscriptionPage", () => {
   it("flags a paused subscription with its reason", async () => {
     mocks.subscription = {
       status: "ok",
-      data: {
+      data: webhookSubscription({
         ...SUBSCRIPTION,
         status: "paused",
         pausedReason: "failed_deliveries",
         pausedAt: "2026-11-18T17:40:00Z",
         consecutiveFailedEvents: 5,
-      },
+      }),
     };
 
     await renderPage();
@@ -297,7 +270,10 @@ describe("SubscriptionPage", () => {
   it("warns about failures on an active subscription", async () => {
     mocks.subscription = {
       status: "ok",
-      data: { ...SUBSCRIPTION, consecutiveFailedEvents: 3 },
+      data: webhookSubscription({
+        ...SUBSCRIPTION,
+        consecutiveFailedEvents: 3,
+      }),
     };
 
     await renderPage();

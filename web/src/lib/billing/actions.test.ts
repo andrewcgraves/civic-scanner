@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { components } from "@/lib/api/v1";
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import { type ApiRequest, fakeUserApiClient } from "@/test-support/api";
 
-type Result = UserApiResult<{ url: string }>;
+type Result = UserApiResult<components["schemas"]["BillingRedirect"]>;
 
 const mocks = vi.hoisted(() => ({
   enabled: true,
   result: ((): Result => ({ status: "failed" }))(),
-  paths: [] as string[],
+  requests: [] as ApiRequest[],
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect ${url}`);
   }),
@@ -24,13 +26,7 @@ vi.mock("@/lib/auth/api", () => ({
   callApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<unknown> => {
-    const client = {
-      POST: (path: string) => {
-        mocks.paths.push(path);
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
+    await call(fakeUserApiClient(mocks.requests));
     return mocks.result;
   },
 }));
@@ -53,7 +49,7 @@ const actions = [
 describe.each(actions)("%s", (_name, action, apiPath) => {
   beforeEach(() => {
     mocks.enabled = true;
-    mocks.paths = [];
+    mocks.requests = [];
     mocks.redirect.mockClear();
     mocks.notFound.mockClear();
   });
@@ -67,7 +63,7 @@ describe.each(actions)("%s", (_name, action, apiPath) => {
     await expect(action()).rejects.toThrow(
       "redirect https://checkout.stripe.com/c/pay/cs_test_1",
     );
-    expect(mocks.paths).toEqual([apiPath]);
+    expect(mocks.requests).toEqual([{ method: "POST", path: apiPath }]);
   });
 
   it("refuses a URL that is not https", async () => {
@@ -101,7 +97,7 @@ describe.each(actions)("%s", (_name, action, apiPath) => {
     mocks.enabled = false;
 
     await expect(action()).rejects.toThrow("not found");
-    expect(mocks.paths).toEqual([]);
+    expect(mocks.requests).toEqual([]);
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

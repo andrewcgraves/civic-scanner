@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -54,7 +56,7 @@ func seedMeeting(t *testing.T, pool *pgxpool.Pool, agencyID uuid.UUID, sourceID 
 func newServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
-	srv := httptest.NewServer(httpapi.NewRouter(httpapi.NewHandler(store.New(pool), logger, "test"), logger))
+	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(httpapi.NewHandler(store.New(pool), logger, "test"), logger)))
 	t.Cleanup(srv.Close)
 	return srv
 }

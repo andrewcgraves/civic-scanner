@@ -13,6 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  OASDIFF_VERSION: "1.42.0"
+  OASDIFF_SHA256: "38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462"
   REDOCLY_TELEMETRY: "off"
   NEXT_TELEMETRY_DISABLED: "1"
 
@@ -27,6 +29,7 @@ jobs:
       api: ${{ steps.filter.outputs.api }}
       web: ${{ steps.filter.outputs.web }}
       openapi: ${{ steps.filter.outputs.openapi }}
+      smoke: ${{ steps.filter.outputs.smoke }}
       migrations: ${{ steps.filter.outputs.migrations }}
       migration_compat: ${{ steps.filter.outputs.migration_compat }}
       migration_files: ${{ steps.filter.outputs.migration_files_files }}
@@ -59,6 +62,13 @@ jobs:
               - *lint_tools
               - 'openapi/**'
               - 'redocly.yaml'
+            smoke:
+              - *ci
+              - 'api/**'
+              - 'web/**'
+              - 'openapi/**'
+              - '.claude/skills/verify-civic-scanner/**'
+              - '.github/scripts/smoke.sh'
             migrations:
               - *ci
               - *lint_tools
@@ -91,6 +101,41 @@ jobs:
         run: make install-tools
       - name: Lint OpenAPI specs
         run: make openapi-lint
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Install oasdiff
+        if: github.event_name == 'pull_request'
+        run: |
+          archive="$RUNNER_TEMP/oasdiff.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" oasdiff
+      - name: No breaking changes against the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          shopt -s nullglob
+          deleted="$RUNNER_TEMP/deleted-spec.yaml"
+          printf 'openapi: 3.0.3\ninfo: {title: deleted, version: "0"}\npaths: {}\n' > "$deleted"
+          failed=0
+          for spec in $({ (cd base && printf '%s\n' openapi/*.yaml); printf '%s\n' openapi/*.yaml; } | sort -u); do
+            if [ ! -f "base/$spec" ]; then
+              continue
+            fi
+            revision="$spec"
+            if [ ! -f "$spec" ]; then
+              revision="$deleted"
+            fi
+            echo "==> $spec"
+            if ! "$RUNNER_TEMP/oasdiff" breaking "base/$spec" "$revision" --fail-on ERR --err-ignore openapi/breaking-changes.txt --allow-external-refs=false; then
+              echo "::error file=$spec::Breaking change to the API contract. Make it additive or split it into expand and contract steps. For a deliberate break, add each reported \"METHOD /path message\" line to openapi/breaking-changes.txt."
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   api:
     needs: changes
@@ -342,6 +387,41 @@ jobs:
       - name: Build
         run: make build-web
 
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Public pages render the seeded stack
+        env:
+          CIVIC_VERIFY_HOME: ${{ runner.temp }}/civic-verify
+        run: .github/scripts/smoke.sh
+      - name: Upload smoke evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-evidence
+          path: ${{ runner.temp }}/civic-verify/
+
   coverage-comment:
     needs:
       - api
@@ -399,6 +479,7 @@ jobs:
       - migrations-lint
       - migrations-compat
       - web
+      - smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
