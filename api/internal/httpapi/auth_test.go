@@ -45,7 +45,7 @@ func (f *fakeAuth) Verify(_ context.Context, token string) (auth.Identity, error
 }
 
 func flagsOn(on bool) featureflags.Func {
-	return func(_ context.Context, flag string) bool { return on && flag == featureflags.Accounts }
+	return func(_ context.Context, flag featureflags.Key) bool { return on && flag == featureflags.Accounts }
 }
 
 func request(t *testing.T, h *Handler, path, authorization string) *httptest.ResponseRecorder {
@@ -243,7 +243,7 @@ func TestGetMeChecksTheTokenBeforeTheFlag(t *testing.T) {
 
 func TestFlagIsEvaluatedOnlyForAVerifiedUser(t *testing.T) {
 	var targeting []string
-	enabled := func(ctx context.Context, _ string) bool {
+	enabled := func(ctx context.Context, _ featureflags.Key) bool {
 		targeting = append(targeting, openfeature.TransactionContext(ctx).TargetingKey())
 		return ctx.Value(authContextKey{}).(authResult).identity.UserID == "user_01"
 	}

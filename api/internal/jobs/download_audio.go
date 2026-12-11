@@ -23,7 +23,6 @@ import (
 )
 
 const (
-	FlagDownloadAudio     = "ingest-download-audio"
 	AudioQueue            = "audio"
 	audioQueueWorkers     = 1
 	audioRetentionMonths  = 6
@@ -125,7 +124,7 @@ func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 	if m.RecordingURL == "" || m.Meeting.Status != string(sources.StatusHeld) {
 		return nil
 	}
-	if e.Enabled == nil || !e.Enabled(ctx, FlagDownloadAudio) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.DownloadAudio) {
 		return nil
 	}
 	rec, _, err := e.Store.UpsertRecordingTx(ctx, tx, store.RecordingInput{MeetingID: m.Meeting.ID, SourceURL: m.RecordingURL})
@@ -212,8 +211,8 @@ func (w *DownloadAudioWorker) Timeout(*river.Job[DownloadAudioArgs]) time.Durati
 
 func (w *DownloadAudioWorker) Work(ctx context.Context, job *river.Job[DownloadAudioArgs]) error {
 	logger := w.logger.With("recording_id", job.Args.RecordingID, "job_id", job.ID)
-	if !w.enabled(ctx, FlagDownloadAudio) {
-		logger.InfoContext(ctx, "download audio skipped: flag off", "flag", FlagDownloadAudio)
+	if !w.enabled(ctx, featureflags.DownloadAudio) {
+		logger.InfoContext(ctx, "download audio skipped: flag off", "flag", featureflags.DownloadAudio)
 		return nil
 	}
 	if w.downloader == nil {

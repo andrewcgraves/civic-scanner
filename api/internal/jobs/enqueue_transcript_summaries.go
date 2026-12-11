@@ -52,8 +52,8 @@ type EnqueueTranscriptSummariesWorker struct {
 
 func (w *EnqueueTranscriptSummariesWorker) Work(ctx context.Context, job *river.Job[EnqueueTranscriptSummariesArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.enabled(ctx, FlagSummarizeTranscripts) {
-		logger.InfoContext(ctx, "transcript summaries not swept: flag off", "flag", FlagSummarizeTranscripts)
+	if !w.enabled(ctx, featureflags.SummarizeTranscripts) {
+		logger.InfoContext(ctx, "transcript summaries not swept: flag off", "flag", featureflags.SummarizeTranscripts)
 		return nil
 	}
 	if w.llm == nil {

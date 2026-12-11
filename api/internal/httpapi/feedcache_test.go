@@ -16,16 +16,17 @@ import (
 	"github.com/open-feature/go-sdk/openfeature"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 func TestFeedFlagIsEvaluatedAnonymouslyWhateverTheToken(t *testing.T) {
 	var keys []string
 	var mu sync.Mutex
-	staffOnly := func(ctx context.Context, flag string) bool {
+	staffOnly := func(ctx context.Context, flag featureflags.Key) bool {
 		key := openfeature.TransactionContext(ctx).TargetingKey()
 		mu.Lock()
-		keys = append(keys, flag+"="+key)
+		keys = append(keys, flag.String()+"="+key)
 		mu.Unlock()
 		return key == "user_staff"
 	}
@@ -43,8 +44,8 @@ func TestFeedFlagIsEvaluatedAnonymouslyWhateverTheToken(t *testing.T) {
 		t.Fatalf("token verified %v, want the staff token once", authn.seen)
 	}
 	for _, k := range keys {
-		if k != FlagAgencyFeeds+"=" {
-			t.Errorf("flag evaluated as %q, want %s with no targeting key", k, FlagAgencyFeeds)
+		if k != featureflags.AgencyFeeds.String()+"=" {
+			t.Errorf("flag evaluated as %q, want %s with no targeting key", k, featureflags.AgencyFeeds)
 		}
 	}
 	if signedIn.Header().Get("Vary") != "" {
@@ -72,7 +73,7 @@ func TestTheFlagIsCheckedBeforeTheCache(t *testing.T) {
 	var on atomic.Bool
 	on.Store(true)
 	calls := 0
-	enabled := func(context.Context, string) bool { return on.Load() }
+	enabled := func(context.Context, featureflags.Key) bool { return on.Load() }
 	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}, enabled, testWebURL)
 	const path = "/v1/agencies/la-metro/feed.xml"
 	if rec := serveFeed(t, h, http.MethodGet, path, nil); rec.Code != http.StatusOK {

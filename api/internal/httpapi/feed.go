@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	FlagAgencyFeeds   = "agency-rss-feeds"
 	feedCacheControl  = "public, max-age=300"
 	feedETagHashBytes = 16
 )
@@ -34,7 +33,7 @@ type feedResult struct {
 
 func (h *Handler) agencyFeed(ctx context.Context, slug string, ifNoneMatch *string) feedResult {
 	ctx = featureflags.Anonymous(ctx)
-	if h.webURL == "" || !h.enabled(ctx, FlagAgencyFeeds) {
+	if h.webURL == "" || !h.enabled(ctx, featureflags.AgencyFeeds) {
 		return feedResult{notFound: true}
 	}
 	feed, err := h.feeds.get(ctx, slug, h.loadFeed)

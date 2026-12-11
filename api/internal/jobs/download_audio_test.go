@@ -29,7 +29,7 @@ func audioJob() *river.Job[DownloadAudioArgs] {
 }
 
 func audioFlag(on bool) featureflags.Func {
-	return func(_ context.Context, name string) bool { return on && name == FlagDownloadAudio }
+	return func(_ context.Context, name featureflags.Key) bool { return on && name == featureflags.DownloadAudio }
 }
 
 type unusedDownloader struct{ t *testing.T }
@@ -184,7 +184,7 @@ func TestStorageErrorsRetryOnlyTransientFailures(t *testing.T) {
 func TestEnqueueDownloadAudioSkipsWithoutWork(t *testing.T) {
 	held := store.Meeting{ID: uuid.New(), Status: "held"}
 	never := func(*testing.T) featureflags.Func {
-		return func(context.Context, string) bool {
+		return func(context.Context, featureflags.Key) bool {
 			t.Fatal("flag checked")
 			return false
 		}

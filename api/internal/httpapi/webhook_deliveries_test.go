@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -54,7 +53,7 @@ func (fakeTestQueue) WebhookTestQueued(context.Context, pgx.Tx, uuid.UUID) error
 	return errors.New("the fake store never enqueues")
 }
 
-var bothWebhookFlags = webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions)
+var bothWebhookFlags = webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions)
 
 type testClock struct {
 	mu  sync.Mutex

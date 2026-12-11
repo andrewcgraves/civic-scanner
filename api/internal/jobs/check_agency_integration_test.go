@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -95,7 +96,7 @@ func TestFlagOffEnqueuesNothingAndSkipsTheAdapter(t *testing.T) {
 	fake := sourcestest.Returning(boardMeeting("m-1", fixedNow, sources.StatusScheduled))
 	h := start(t, pool, jobs.Config{
 		Registry: registry(map[string]sources.Adapter{slug: fake}),
-		Enabled:  func(context.Context, string) bool { return false },
+		Enabled:  func(context.Context, featureflags.Key) bool { return false },
 	})
 
 	h.enqueueChecks(time.Now().UTC())

@@ -29,7 +29,7 @@ func TestWorkerPoolCoversQueueConcurrency(t *testing.T) {
 }
 
 func flag(on bool) featureflags.Func {
-	return func(_ context.Context, name string) bool { return on && name == FlagCheckAgencies }
+	return func(_ context.Context, name featureflags.Key) bool { return on && name == featureflags.CheckAgencies }
 }
 
 func checkJob(slug string) *river.Job[CheckAgencyArgs] {

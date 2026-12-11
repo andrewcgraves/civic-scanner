@@ -144,7 +144,7 @@ func changePair() (store.AgendaVersion, store.AgendaVersion) {
 }
 
 func changeFlag(on bool) featureflags.Func {
-	return func(_ context.Context, name string) bool { return on && name == FlagAgendaChanges }
+	return func(_ context.Context, name featureflags.Key) bool { return on && name == featureflags.AgendaChanges }
 }
 
 func changeWorker(st changeStore, client llm.Client) *DescribeAgendaChangeWorker {

@@ -40,8 +40,8 @@ type EnqueueAgencyChecksWorker struct {
 
 func (w *EnqueueAgencyChecksWorker) Work(ctx context.Context, job *river.Job[EnqueueAgencyChecksArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.enabled(ctx, FlagCheckAgencies) {
-		logger.InfoContext(ctx, "agency checks not enqueued: flag off", "flag", FlagCheckAgencies)
+	if !w.enabled(ctx, featureflags.CheckAgencies) {
+		logger.InfoContext(ctx, "agency checks not enqueued: flag off", "flag", featureflags.CheckAgencies)
 		return nil
 	}
 	agencies, err := w.store.ListAgencies(ctx)

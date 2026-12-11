@@ -92,7 +92,7 @@ func (w *RunDirectedPromptsWorker) Work(ctx context.Context, job *river.Job[RunD
 		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "no_prompt")
 		return w.deliver(ctx, nil, d)
 	case !entitled.Directed.Allowed():
-		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "directed_flag_off", "flag", entitlement.FlagDirectedPrompts)
+		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "directed_flag_off", "flag", featureflags.DirectedPrompts)
 		return w.deliver(ctx, nil, d)
 	case d.DirectedOutcome != nil && *d.DirectedOutcome == store.DirectedRelevant:
 		logger.InfoContext(ctx, "directed prompt already run", "outcome", string(*d.DirectedOutcome))

@@ -113,7 +113,9 @@ func agendaVersion(meetingID uuid.UUID, n int, text string) store.AgendaVersion 
 }
 
 func summaryFlag(on bool) featureflags.Func {
-	return func(_ context.Context, name string) bool { return on && name == FlagSummarizeAgendas }
+	return func(_ context.Context, name featureflags.Key) bool {
+		return on && name == featureflags.SummarizeAgendas
+	}
 }
 
 func summaryWorker(st summaryStore, client llm.Client) *SummarizeAgendaWorker {

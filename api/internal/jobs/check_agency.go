@@ -81,8 +81,8 @@ func (w *CheckAgencyWorker) Work(ctx context.Context, job *river.Job[CheckAgency
 	if job.Args.Manual {
 		logger.InfoContext(ctx, "agency check triggered manually", "attempt", job.Attempt)
 	}
-	if !w.enabled(ctx, FlagCheckAgencies) {
-		logger.InfoContext(ctx, "check agency skipped: flag off", "flag", FlagCheckAgencies)
+	if !w.enabled(ctx, featureflags.CheckAgencies) {
+		logger.InfoContext(ctx, "check agency skipped: flag off", "flag", featureflags.CheckAgencies)
 		return nil
 	}
 	adapter, ok := w.registry.Lookup(slug)

@@ -21,11 +21,11 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-func flagsSet(on ...string) featureflags.Func {
-	return func(_ context.Context, flag string) bool { return slices.Contains(on, flag) }
+func flagsSet(on ...featureflags.Key) featureflags.Func {
+	return func(_ context.Context, flag featureflags.Key) bool { return slices.Contains(on, flag) }
 }
 
-var submissionFlags = flagsSet(featureflags.Accounts, FlagAgencySubmissions)
+var submissionFlags = flagsSet(featureflags.Accounts, featureflags.AgencySubmissions)
 
 type submissionFixture struct {
 	users       *userCalls
@@ -161,7 +161,7 @@ func TestCreateAgencySubmissionBehindFlags(t *testing.T) {
 	for name, flags := range map[string]featureflags.Func{
 		"both off":                flagsSet(),
 		"only accounts":           flagsSet(featureflags.Accounts),
-		"only agency-submissions": flagsSet(FlagAgencySubmissions),
+		"only agency-submissions": flagsSet(featureflags.AgencySubmissions),
 	} {
 		for _, body := range []string{goodSubmission, `not json`, `{"name":"x"}`} {
 			t.Run(name+"/"+body, func(t *testing.T) {

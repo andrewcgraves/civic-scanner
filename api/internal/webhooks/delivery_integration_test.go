@@ -21,7 +21,6 @@ import (
 	"github.com/open-feature/go-sdk/openfeature"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -76,7 +75,7 @@ type deliveryFixture struct {
 	slug     string
 	meeting  store.Meeting
 	event    store.MeetingEvent
-	flagsOff map[string]bool
+	flagsOff map[featureflags.Key]bool
 }
 
 func newDeliveryFixture(t *testing.T) *deliveryFixture {
@@ -84,7 +83,7 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
 	st := store.New(pool)
-	f := &deliveryFixture{t: t, pool: pool, st: st, flagsOff: map[string]bool{}, logs: &bytes.Buffer{}}
+	f := &deliveryFixture{t: t, pool: pool, st: st, flagsOff: map[featureflags.Key]bool{}, logs: &bytes.Buffer{}}
 
 	f.slug = "webhooks-delivery-" + uuid.NewString()
 	var agencyID uuid.UUID
@@ -150,7 +149,7 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 		Sealer:    sealer,
 		Sender:    f.sender,
 		Addresses: webhooks.AddressCheck{Resolver: publicResolver{}},
-		Enabled:   func(_ context.Context, flag string) bool { return !f.flagsOff[flag] },
+		Enabled:   func(_ context.Context, flag featureflags.Key) bool { return !f.flagsOff[flag] },
 		Now:       func() time.Time { return deliveryNow },
 		Logger:    slog.New(slog.NewJSONHandler(f.logs, nil)),
 	}
@@ -312,13 +311,13 @@ func TestDeliverSkipsWhatShouldNotBeSent(t *testing.T) {
 		}, webhooks.SubscriptionPaused},
 		{"free plan", func(f *deliveryFixture, _ *webhooks.Attempt) {
 			f.setPlan(store.PlanFree)
-			f.flagsOff[entitlement.FlagPlanGranted] = true
+			f.flagsOff[featureflags.PlanGranted] = true
 		}, webhooks.FreePlan},
 		{"granted but flag off", func(f *deliveryFixture, _ *webhooks.Attempt) {
 			f.setPlan(store.PlanFree)
-			f.flagsOff[entitlement.FlagWebhookSubscriptions] = true
+			f.flagsOff[featureflags.WebhookSubscriptions] = true
 		}, webhooks.FlagOff},
-		{"flag off", func(f *deliveryFixture, _ *webhooks.Attempt) { f.flagsOff[entitlement.FlagWebhookSubscriptions] = true }, webhooks.FlagOff},
+		{"flag off", func(f *deliveryFixture, _ *webhooks.Attempt) { f.flagsOff[featureflags.WebhookSubscriptions] = true }, webhooks.FlagOff},
 		{"accounts off", func(f *deliveryFixture, _ *webhooks.Attempt) { f.flagsOff[featureflags.Accounts] = true }, webhooks.FlagOff},
 		{"not relevant", func(f *deliveryFixture, _ *webhooks.Attempt) {
 			if _, err := f.st.RecordDirectedRun(f.t.Context(), store.DirectedRunInput{
@@ -351,7 +350,7 @@ func TestDeliverAsksTheFlagsForTheSubscriber(t *testing.T) {
 	f := newDeliveryFixture(t)
 	f.setPlan(store.PlanFree)
 	var identities []string
-	f.d.Enabled = func(ctx context.Context, _ string) bool {
+	f.d.Enabled = func(ctx context.Context, _ featureflags.Key) bool {
 		identities = append(identities, openfeature.TransactionContext(ctx).TargetingKey())
 		return true
 	}

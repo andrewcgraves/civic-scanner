@@ -15,7 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -83,7 +83,7 @@ func promptWorker(st *fakePromptStore, client llm.Client, logs *bytes.Buffer) *R
 		logger:  logger,
 		store:   st,
 		llm:     client,
-		enabled: func(context.Context, string) bool { return true },
+		enabled: func(context.Context, featureflags.Key) bool { return true },
 	}
 }
 
@@ -109,10 +109,10 @@ func TestRunDirectedPromptsSkipsWhatShouldNotBeRead(t *testing.T) {
 		"paused": func(s *fakePromptStore, _ *RunDirectedPromptsWorker) { s.delivery.Status = store.WebhookPaused },
 		"free plan": func(s *fakePromptStore, w *RunDirectedPromptsWorker) {
 			s.delivery.Plan = store.PlanFree
-			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagPlanGranted }
+			w.enabled = func(_ context.Context, flag featureflags.Key) bool { return flag != featureflags.PlanGranted }
 		},
 		"webhooks off": func(_ *fakePromptStore, w *RunDirectedPromptsWorker) {
-			w.enabled = func(_ context.Context, flag string) bool { return flag != entitlement.FlagWebhookSubscriptions }
+			w.enabled = func(_ context.Context, flag featureflags.Key) bool { return flag != featureflags.WebhookSubscriptions }
 		},
 		"already not relevant": func(s *fakePromptStore, _ *RunDirectedPromptsWorker) {
 			outcome := store.DirectedNotRelevant

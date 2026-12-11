@@ -21,7 +21,6 @@ import (
 )
 
 const (
-	FlagAgendaChanges   = "ingest-agenda-changes"
 	changeSweepInterval = time.Hour
 	changeSweepLimit    = 50
 	changeSweepGrace    = 10 * time.Minute
@@ -166,7 +165,7 @@ func (w *DescribeAgendaChangeWorker) note(ctx context.Context, logger *slog.Logg
 		return fallback, store.NoteFromDiff, "no_differences", nil
 	case diff.TooLarge:
 		return fallback, store.NoteFromDiff, "too_large", nil
-	case !w.enabled(ctx, FlagAgendaChanges):
+	case !w.enabled(ctx, featureflags.AgendaChanges):
 		return fallback, store.NoteFromDiff, "flag_off", nil
 	case w.llm == nil:
 		return fallback, store.NoteFromDiff, "no_llm", nil

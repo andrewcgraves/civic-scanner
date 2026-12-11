@@ -27,7 +27,6 @@ import (
 )
 
 const (
-	FlagTranscribe               = "ingest-transcribe"
 	TranscribeTempPrefix         = AudioTempPrefix + "transcribe-"
 	transcribeMaxAttempts        = 3
 	defaultTranscribeTimeout     = 2 * time.Hour
@@ -126,7 +125,7 @@ type EnqueueTranscribeAudio struct {
 }
 
 func (e EnqueueTranscribeAudio) AudioStored(ctx context.Context, tx pgx.Tx, r store.Recording) error {
-	if e.Enabled == nil || !e.Enabled(ctx, FlagTranscribe) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.Transcribe) {
 		return nil
 	}
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
@@ -166,8 +165,8 @@ func (w *TranscribeAudioWorker) Timeout(*river.Job[TranscribeAudioArgs]) time.Du
 func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[TranscribeAudioArgs]) error {
 	id := job.Args.RecordingID
 	logger := w.logger.With("recording_id", id, "job_id", job.ID, "attempt", job.Attempt)
-	if !w.enabled(ctx, FlagTranscribe) {
-		logger.InfoContext(ctx, "transcription skipped: flag off", "flag", FlagTranscribe)
+	if !w.enabled(ctx, featureflags.Transcribe) {
+		logger.InfoContext(ctx, "transcription skipped: flag off", "flag", featureflags.Transcribe)
 		return nil
 	}
 	if w.settings.Client == nil {

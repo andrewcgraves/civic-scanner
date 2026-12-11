@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	FlagScreenAgencies     = "agency-screening"
 	screenAgencyTimeout    = 10 * time.Minute
 	screenAgencyAttempts   = 3
 	screenFailureWriteTime = 30 * time.Second
@@ -52,7 +51,7 @@ type EnqueueScreenAgency struct {
 }
 
 func (e EnqueueScreenAgency) AgencySubmitted(ctx context.Context, tx pgx.Tx, sub store.AgencySubmission) error {
-	if e.Enabled == nil || !e.Enabled(ctx, FlagScreenAgencies) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.ScreenAgencies) {
 		return nil
 	}
 	if e.Client == nil {
@@ -85,8 +84,8 @@ func (w *ScreenAgencyWorker) Timeout(*river.Job[ScreenAgencyArgs]) time.Duration
 func (w *ScreenAgencyWorker) Work(ctx context.Context, job *river.Job[ScreenAgencyArgs]) error {
 	id := job.Args.AgencyID
 	logger := w.logger.With("agency_id", id, "job_id", job.ID, "attempt", job.Attempt)
-	if !w.enabled(ctx, FlagScreenAgencies) {
-		logger.InfoContext(ctx, "agency screening skipped: flag off", "flag", FlagScreenAgencies)
+	if !w.enabled(ctx, featureflags.ScreenAgencies) {
+		logger.InfoContext(ctx, "agency screening skipped: flag off", "flag", featureflags.ScreenAgencies)
 		return nil
 	}
 	target, err := w.store.GetScreeningTarget(ctx, id)

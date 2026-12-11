@@ -44,8 +44,8 @@ func (f *fakeBiller) OpenPortal(_ context.Context, user store.User) (string, err
 }
 
 func billingFlags(accounts, billingOn bool) featureflags.Func {
-	return func(_ context.Context, flag string) bool {
-		return (flag == featureflags.Accounts && accounts) || (flag == FlagBilling && billingOn)
+	return func(_ context.Context, flag featureflags.Key) bool {
+		return (flag == featureflags.Accounts && accounts) || (flag == featureflags.Billing && billingOn)
 	}
 }
 

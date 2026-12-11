@@ -18,7 +18,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -155,12 +155,12 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 	elsewhere := subscribe(t, pool, sealer, otherSlug, true, nil)
 
 	h := start(t, pool, jobs.Config{
-		Enabled: func(ctx context.Context, flag string) bool {
+		Enabled: func(ctx context.Context, flag featureflags.Key) bool {
 			key := openfeature.TransactionContext(ctx).TargetingKey()
 			switch flag {
-			case entitlement.FlagWebhookSubscriptions:
+			case featureflags.WebhookSubscriptions:
 				return key != flagOff.user.WorkOSUserID
-			case entitlement.FlagPlanGranted:
+			case featureflags.PlanGranted:
 				return key == granted.user.WorkOSUserID
 			}
 			return true

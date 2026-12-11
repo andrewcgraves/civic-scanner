@@ -51,8 +51,8 @@ type EnqueueTranscriptionsWorker struct {
 
 func (w *EnqueueTranscriptionsWorker) Work(ctx context.Context, job *river.Job[EnqueueTranscriptionsArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.enabled(ctx, FlagTranscribe) {
-		logger.InfoContext(ctx, "transcriptions not swept: flag off", "flag", FlagTranscribe)
+	if !w.enabled(ctx, featureflags.Transcribe) {
+		logger.InfoContext(ctx, "transcriptions not swept: flag off", "flag", featureflags.Transcribe)
 		return nil
 	}
 	if w.transcriber == nil {

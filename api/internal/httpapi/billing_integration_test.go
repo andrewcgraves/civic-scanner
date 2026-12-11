@@ -65,8 +65,8 @@ func newBillingServer(t *testing.T, billingOn bool) billingServer {
 	fake := stripetest.New(t)
 	logger := slog.New(slog.DiscardHandler)
 	biller := billing.New(config.Stripe{SecretKey: config.NewSecret(stripetest.SecretKey), PriceID: "price_integration"}, "https://civic.example", db, billing.WithAPIURL(fake.URL), billing.WithoutRetryDelay())
-	flags := func(_ context.Context, flag string) bool {
-		return flag == featureflags.Accounts || (billingOn && flag == httpapi.FlagBilling)
+	flags := func(_ context.Context, flag featureflags.Key) bool {
+		return flag == featureflags.Accounts || (billingOn && flag == featureflags.Billing)
 	}
 	h := httpapi.NewHandler(db, logger, "test", httpapi.WithAuthenticator(verifier), httpapi.WithFlags(flags), httpapi.WithBilling(biller))
 	srv := httptest.NewServer(httpapi.NewRouter(h, logger))

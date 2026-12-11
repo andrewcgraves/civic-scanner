@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	FlagSummarizeTranscripts       = "ingest-summarize-transcripts"
 	summarizeTranscriptMaxAttempts = 3
 )
 
@@ -46,7 +45,7 @@ type EnqueueSummarizeTranscript struct {
 }
 
 func (e EnqueueSummarizeTranscript) TranscriptSaved(ctx context.Context, tx pgx.Tx, t store.Transcript) error {
-	if e.Enabled == nil || !e.Enabled(ctx, FlagSummarizeTranscripts) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.SummarizeTranscripts) {
 		return nil
 	}
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
@@ -90,8 +89,8 @@ func (w *SummarizeTranscriptWorker) Timeout(*river.Job[SummarizeTranscriptArgs])
 func (w *SummarizeTranscriptWorker) Work(ctx context.Context, job *river.Job[SummarizeTranscriptArgs]) error {
 	id := job.Args.TranscriptID
 	logger := w.logger.With("transcript_id", id, "job_id", job.ID, "attempt", job.Attempt)
-	if !w.enabled(ctx, FlagSummarizeTranscripts) {
-		logger.InfoContext(ctx, "transcript summary skipped: flag off", "flag", FlagSummarizeTranscripts)
+	if !w.enabled(ctx, featureflags.SummarizeTranscripts) {
+		logger.InfoContext(ctx, "transcript summary skipped: flag off", "flag", featureflags.SummarizeTranscripts)
 		return nil
 	}
 	if w.llm == nil {

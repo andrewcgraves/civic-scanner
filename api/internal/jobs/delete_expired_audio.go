@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	FlagAudioRetention       = "ingest-audio-retention"
 	audioRetentionHourUTC    = 10
 	audioRetentionBatchSize  = 100
 	audioRetentionMaxBatches = 10
@@ -58,8 +57,8 @@ func (w *DeleteExpiredAudioWorker) Timeout(*river.Job[DeleteExpiredAudioArgs]) t
 
 func (w *DeleteExpiredAudioWorker) Work(ctx context.Context, job *river.Job[DeleteExpiredAudioArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.enabled(ctx, FlagAudioRetention) {
-		logger.InfoContext(ctx, "expired audio not deleted: flag off", "flag", FlagAudioRetention)
+	if !w.enabled(ctx, featureflags.AudioRetention) {
+		logger.InfoContext(ctx, "expired audio not deleted: flag off", "flag", featureflags.AudioRetention)
 		return nil
 	}
 	now := w.clock.Now()

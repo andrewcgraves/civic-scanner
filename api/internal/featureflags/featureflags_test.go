@@ -21,7 +21,7 @@ func initFlags(t *testing.T, cfg config.FeatureFlags) {
 func TestUnknownFlagIsOff(t *testing.T) {
 	initFlags(t, config.FeatureFlags{})
 
-	if Enabled(t.Context(), "never-defined") {
+	if Enabled(t.Context(), Key{"never-defined"}) {
 		t.Error("an unknown flag evaluated to on")
 	}
 }
@@ -29,12 +29,12 @@ func TestUnknownFlagIsOff(t *testing.T) {
 func TestListedFlagsAreOn(t *testing.T) {
 	initFlags(t, config.FeatureFlags{On: []string{"new-search", "digest-emails"}})
 
-	for _, flag := range []string{"new-search", "digest-emails"} {
+	for _, flag := range []Key{{"new-search"}, {"digest-emails"}} {
 		if !Enabled(t.Context(), flag) {
 			t.Errorf("%s evaluated to off", flag)
 		}
 	}
-	if Enabled(t.Context(), "beta-map") {
+	if Enabled(t.Context(), Key{"beta-map"}) {
 		t.Error("an unlisted flag evaluated to on")
 	}
 }
@@ -42,7 +42,7 @@ func TestListedFlagsAreOn(t *testing.T) {
 func TestWildcardTurnsEveryFlagOn(t *testing.T) {
 	initFlags(t, config.FeatureFlags{On: []string{"*"}})
 
-	for _, flag := range []string{"new-search", "anything-at-all"} {
+	for _, flag := range []Key{{"new-search"}, {"anything-at-all"}} {
 		if !Enabled(t.Context(), flag) {
 			t.Errorf("%s evaluated to off with the wildcard set", flag)
 		}

@@ -83,7 +83,7 @@ func (s *fakeRetentionStore) MarkRecordingAudioDeleted(_ context.Context, id uui
 }
 
 func retentionFlag(on bool) featureflags.Func {
-	return func(_ context.Context, name string) bool { return on && name == FlagAudioRetention }
+	return func(_ context.Context, name featureflags.Key) bool { return on && name == featureflags.AudioRetention }
 }
 
 func retentionWorker(st *fakeRetentionStore, bucket storage.Store) *DeleteExpiredAudioWorker {

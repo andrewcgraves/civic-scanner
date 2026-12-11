@@ -52,8 +52,8 @@ type EnqueueAgendaSummariesWorker struct {
 
 func (w *EnqueueAgendaSummariesWorker) Work(ctx context.Context, job *river.Job[EnqueueAgendaSummariesArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.enabled(ctx, FlagSummarizeAgendas) {
-		logger.InfoContext(ctx, "agenda summaries not swept: flag off", "flag", FlagSummarizeAgendas)
+	if !w.enabled(ctx, featureflags.SummarizeAgendas) {
+		logger.InfoContext(ctx, "agenda summaries not swept: flag off", "flag", featureflags.SummarizeAgendas)
 		return nil
 	}
 	if w.llm == nil {

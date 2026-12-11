@@ -81,8 +81,8 @@ func (h *harness) summarizeAndWait(want int, state string) []*rivertype.JobRow {
 	return queued
 }
 
-func allFlagsBut(off string) featureflags.Func {
-	return func(_ context.Context, name string) bool { return name != off }
+func allFlagsBut(off featureflags.Key) featureflags.Func {
+	return func(_ context.Context, name featureflags.Key) bool { return name != off }
 }
 
 func TestEachNewAgendaVersionIsSummarizedOnThatVersion(t *testing.T) {
@@ -99,7 +99,7 @@ func TestEachNewAgendaVersionIsSummarizedOnThatVersion(t *testing.T) {
 		n.Add(1)
 		return llm.Response{Text: "The board meets on December 4.", FinishReason: "stop", Model: "fake/model"}, nil
 	}}
-	h := start(t, pool, jobs.Config{Fetcher: source, LLM: fake, SummaryTier: llm.TierStrong, Enabled: allFlagsBut(jobs.FlagAgendaChanges)})
+	h := start(t, pool, jobs.Config{Fetcher: source, LLM: fake, SummaryTier: llm.TierStrong, Enabled: allFlagsBut(featureflags.AgendaChanges)})
 	agendaURL := "https://agency.test/summary/agenda.txt"
 
 	testdb.WaitForJobState(t, pool, h.processAgenda(m.ID, agendaURL, day(1)), "completed")
@@ -176,7 +176,7 @@ func TestASummaryThatCannotBeWrittenNeverBlocksTheAgenda(t *testing.T) {
 		cfg   jobs.Config
 		state string
 	}{
-		"flag off":         {jobs.Config{LLM: llmtest.Returning("never"), Enabled: allFlagsBut(jobs.FlagSummarizeAgendas)}, "completed"},
+		"flag off":         {jobs.Config{LLM: llmtest.Returning("never"), Enabled: allFlagsBut(featureflags.SummarizeAgendas)}, "completed"},
 		"no model":         {jobs.Config{}, "completed"},
 		"not configured":   {jobs.Config{LLM: llmtest.Failing(llm.ErrNotConfigured)}, "completed"},
 		"reply truncated":  {jobs.Config{LLM: &llmtest.Fake{Respond: truncatedReply}}, "cancelled"},
@@ -363,7 +363,7 @@ func TestAFlipBackToEarlierTextReusesItsSummary(t *testing.T) {
 		}
 		return llm.Response{Text: "Summary of the first text.", FinishReason: "stop"}, nil
 	}}
-	h := start(t, pool, jobs.Config{Fetcher: source, LLM: fake, Enabled: allFlagsBut(jobs.FlagAgendaChanges)})
+	h := start(t, pool, jobs.Config{Fetcher: source, LLM: fake, Enabled: allFlagsBut(featureflags.AgendaChanges)})
 	agendaURL := "https://agency.test/flip/agenda.txt"
 
 	testdb.WaitForJobState(t, pool, h.processAgenda(m.ID, agendaURL, day(2)), "completed")
@@ -454,10 +454,10 @@ func TestTheSweepSummarizesVersionsLeftWithoutOne(t *testing.T) {
 	h := start(t, pool, jobs.Config{
 		LLM:   fake,
 		Clock: sourcestest.NewClock(now),
-		Enabled: func(_ context.Context, name string) bool {
+		Enabled: func(_ context.Context, name featureflags.Key) bool {
 			mu.Lock()
 			defer mu.Unlock()
-			return enabled || name != jobs.FlagSummarizeAgendas
+			return enabled || name != featureflags.SummarizeAgendas
 		},
 	})
 

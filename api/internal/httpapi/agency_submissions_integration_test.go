@@ -45,8 +45,8 @@ func postJSONWithToken(t *testing.T, url, token, body string) (int, http.Header,
 func TestAgencySubmissionAgainstPostgres(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)
-	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{featureflags.Accounts, httpapi.FlagAgencySubmissions, httpapi.FlagAgencyFeeds}, flag)
+	flags := func(_ context.Context, flag featureflags.Key) bool {
+		return slices.Contains([]featureflags.Key{featureflags.Accounts, featureflags.AgencySubmissions, featureflags.AgencyFeeds}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithPublicWebURL("https://civicscanner.example.org"))
 	t.Cleanup(func() {

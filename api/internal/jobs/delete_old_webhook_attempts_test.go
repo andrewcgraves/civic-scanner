@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -33,10 +34,12 @@ func (s *fakeAttemptRetentionStore) DeleteOldWebhookAttempts(_ context.Context, 
 
 func attemptRetentionWorker(st *fakeAttemptRetentionStore) *DeleteOldWebhookAttemptsWorker {
 	return &DeleteOldWebhookAttemptsWorker{
-		logger:  discard,
-		store:   st,
-		clock:   sourcestest.NewClock(attemptRetentionNow),
-		enabled: func(_ context.Context, name string) bool { return name == FlagWebhookAttemptRetention },
+		logger: discard,
+		store:  st,
+		clock:  sourcestest.NewClock(attemptRetentionNow),
+		enabled: func(_ context.Context, name featureflags.Key) bool {
+			return name == featureflags.WebhookAttemptRetention
+		},
 	}
 }
 
@@ -72,7 +75,7 @@ func TestPeriodicWebhookAttemptRetentionTargetsTodaysSlot(t *testing.T) {
 func TestDeleteOldWebhookAttemptsWithTheFlagOffDeletesNothing(t *testing.T) {
 	st := &fakeAttemptRetentionStore{old: 3}
 	w := attemptRetentionWorker(st)
-	w.enabled = func(context.Context, string) bool { return false }
+	w.enabled = func(context.Context, featureflags.Key) bool { return false }
 
 	if err := w.Work(t.Context(), attemptRetentionJob()); err != nil {
 		t.Fatalf("Work: %v", err)

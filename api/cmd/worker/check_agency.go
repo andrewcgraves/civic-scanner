@@ -31,7 +31,7 @@ var (
 	errCheckUsage   = errors.New("usage: worker " + checkAgencyCommand + " (<agency-slug> | " + allAgenciesFlag + ")")
 	errNotMigrated  = errors.New("database is not migrated: run /app/migrate up first; nothing enqueued")
 	errNothingToDo  = errors.New("no live agency has a source adapter; nothing enqueued")
-	errCheckFlagOff = fmt.Errorf("feature flag %s is off or could not be evaluated (see any warnings above on stderr), so the worker would skip the check; nothing enqueued", jobs.FlagCheckAgencies)
+	errCheckFlagOff = fmt.Errorf("feature flag %s is off or could not be evaluated (see any warnings above on stderr), so the worker would skip the check; nothing enqueued", featureflags.CheckAgencies)
 	errWorkerUsage  = errors.New("usage: worker [" + checkAgencyCommand + " (<agency-slug> | " + allAgenciesFlag + ") | " + setRoleCommand + " (<user-id> | <email>) (user | admin) | " + resealCommand + "]")
 )
 
@@ -173,7 +173,7 @@ func checkAgency(ctx context.Context, args []string, stdout, stderr io.Writer, q
 		return err
 	}
 	defer shutdownFlags()
-	if !featureflags.Enabled(ctx, jobs.FlagCheckAgencies) {
+	if !featureflags.Enabled(ctx, featureflags.CheckAgencies) {
 		return errCheckFlagOff
 	}
 

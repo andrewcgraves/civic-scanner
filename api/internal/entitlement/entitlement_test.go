@@ -14,41 +14,41 @@ import (
 
 const subscriber = "user_subscriber"
 
-func flagsFor(user string, on ...string) featureflags.Func {
-	return func(ctx context.Context, flag string) bool {
+func flagsFor(user string, on ...featureflags.Key) featureflags.Func {
+	return func(ctx context.Context, flag featureflags.Key) bool {
 		return openfeature.TransactionContext(ctx).TargetingKey() == user && slices.Contains(on, flag)
 	}
 }
 
-var everyFlag = []string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions, entitlement.FlagDirectedPrompts, entitlement.FlagPlanGranted}
+var everyFlag = []featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions, featureflags.DirectedPrompts, featureflags.PlanGranted}
 
-func without(flag string) []string {
-	return slices.DeleteFunc(slices.Clone(everyFlag), func(f string) bool { return f == flag })
+func without(flag featureflags.Key) []featureflags.Key {
+	return slices.DeleteFunc(slices.Clone(everyFlag), func(f featureflags.Key) bool { return f == flag })
 }
 
 func TestDecide(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		plan     store.Plan
-		on       []string
+		on       []featureflags.Key
 		wantPlan store.Plan
 		granted  bool
 		webhooks entitlement.Reason
 		directed entitlement.Reason
 	}{
-		{"paid", store.PlanPaid, without(entitlement.FlagPlanGranted), store.PlanPaid, false, entitlement.Paid, entitlement.Paid},
+		{"paid", store.PlanPaid, without(featureflags.PlanGranted), store.PlanPaid, false, entitlement.Paid, entitlement.Paid},
 		{"paid and granted", store.PlanPaid, everyFlag, store.PlanPaid, false, entitlement.Paid, entitlement.Paid},
 		{"granted", store.PlanFree, everyFlag, store.PlanPaid, true, entitlement.Granted, entitlement.Granted},
-		{"free", store.PlanFree, without(entitlement.FlagPlanGranted), store.PlanFree, false, entitlement.FreePlan, entitlement.FreePlan},
-		{"empty plan", "", without(entitlement.FlagPlanGranted), store.PlanFree, false, entitlement.FreePlan, entitlement.FreePlan},
-		{"unknown plan", "Paid", without(entitlement.FlagPlanGranted), store.PlanFree, false, entitlement.FreePlan, entitlement.FreePlan},
+		{"free", store.PlanFree, without(featureflags.PlanGranted), store.PlanFree, false, entitlement.FreePlan, entitlement.FreePlan},
+		{"empty plan", "", without(featureflags.PlanGranted), store.PlanFree, false, entitlement.FreePlan, entitlement.FreePlan},
+		{"unknown plan", "Paid", without(featureflags.PlanGranted), store.PlanFree, false, entitlement.FreePlan, entitlement.FreePlan},
 		{"accounts off", store.PlanPaid, without(featureflags.Accounts), store.PlanPaid, false, entitlement.AccountsOff, entitlement.AccountsOff},
 		{"accounts off for a free user", store.PlanFree, without(featureflags.Accounts), store.PlanPaid, true, entitlement.AccountsOff, entitlement.AccountsOff},
-		{"webhooks off", store.PlanPaid, without(entitlement.FlagWebhookSubscriptions), store.PlanPaid, false, entitlement.TurnedOff, entitlement.TurnedOff},
-		{"webhooks off for a granted user", store.PlanFree, without(entitlement.FlagWebhookSubscriptions), store.PlanPaid, true, entitlement.TurnedOff, entitlement.TurnedOff},
-		{"webhooks off before the plan", store.PlanFree, []string{featureflags.Accounts}, store.PlanFree, false, entitlement.TurnedOff, entitlement.TurnedOff},
-		{"directed off", store.PlanPaid, without(entitlement.FlagDirectedPrompts), store.PlanPaid, false, entitlement.Paid, entitlement.TurnedOff},
-		{"directed off for a granted user", store.PlanFree, without(entitlement.FlagDirectedPrompts), store.PlanPaid, true, entitlement.Granted, entitlement.TurnedOff},
+		{"webhooks off", store.PlanPaid, without(featureflags.WebhookSubscriptions), store.PlanPaid, false, entitlement.TurnedOff, entitlement.TurnedOff},
+		{"webhooks off for a granted user", store.PlanFree, without(featureflags.WebhookSubscriptions), store.PlanPaid, true, entitlement.TurnedOff, entitlement.TurnedOff},
+		{"webhooks off before the plan", store.PlanFree, []featureflags.Key{featureflags.Accounts}, store.PlanFree, false, entitlement.TurnedOff, entitlement.TurnedOff},
+		{"directed off", store.PlanPaid, without(featureflags.DirectedPrompts), store.PlanPaid, false, entitlement.Paid, entitlement.TurnedOff},
+		{"directed off for a granted user", store.PlanFree, without(featureflags.DirectedPrompts), store.PlanPaid, true, entitlement.Granted, entitlement.TurnedOff},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := entitlement.Decide(t.Context(), flagsFor(subscriber, tc.on...), entitlement.Subject{WorkOSUserID: subscriber, Plan: tc.plan})

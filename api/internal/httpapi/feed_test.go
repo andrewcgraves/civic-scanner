@@ -31,8 +31,8 @@ const (
 	golden     = "testdata/agency_feed.xml"
 )
 
-func flagOn(context.Context, string) bool  { return true }
-func flagOff(context.Context, string) bool { return false }
+func flagOn(context.Context, featureflags.Key) bool  { return true }
+func flagOff(context.Context, featureflags.Key) bool { return false }
 
 func ptr[T any](v T) *T { return &v }
 

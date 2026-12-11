@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -51,7 +52,7 @@ func checkAgencyWith(t *testing.T, cfg legistar.Config, fake *fetchtest.Fake, no
 	client, err := jobs.NewClient(pool, slog.New(slog.DiscardHandler), jobs.Config{
 		Registry:       registry,
 		Clock:          clock,
-		Enabled:        func(context.Context, string) bool { return true },
+		Enabled:        func(context.Context, featureflags.Key) bool { return true },
 		Queue:          queue,
 		NoPeriodicJobs: true,
 	})

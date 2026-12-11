@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/open-feature/go-sdk/openfeature"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
@@ -146,8 +146,8 @@ func TestDirectedPromptSubscriptionsGetATailoredMessageOrNothing(t *testing.T) {
 	var logs syncBuffer
 	h := startLogged(t, pool, jobs.Config{
 		LLM: fake,
-		Enabled: func(ctx context.Context, flag string) bool {
-			return flag != entitlement.FlagDirectedPrompts || openfeature.TransactionContext(ctx).TargetingKey() != flagOff.user.WorkOSUserID
+		Enabled: func(ctx context.Context, flag featureflags.Key) bool {
+			return flag != featureflags.DirectedPrompts || openfeature.TransactionContext(ctx).TargetingKey() != flagOff.user.WorkOSUserID
 		},
 		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", fares.receiver.SenderOptions()...), Addresses: fares.receiver.AddressCheck()},
 	}, slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))

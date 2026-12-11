@@ -29,13 +29,15 @@ func TestAgencySubmissionEnqueuesItsScreening(t *testing.T) {
 		t.Fatal(err)
 	}
 	queue := "httpapi_screen_" + uuid.NewString()[:8]
-	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{featureflags.Accounts, httpapi.FlagAgencySubmissions}, flag)
+	flags := func(_ context.Context, flag featureflags.Key) bool {
+		return slices.Contains([]featureflags.Key{featureflags.Accounts, featureflags.AgencySubmissions}, flag)
 	}
 	screening := false
 	s := newAuthServer(t, flags, httpapi.WithSubmissionFollowUp(jobs.EnqueueScreenAgency{
 		Client: inserter, Queue: queue,
-		Enabled: func(_ context.Context, flag string) bool { return flag == jobs.FlagScreenAgencies && screening },
+		Enabled: func(_ context.Context, flag featureflags.Key) bool {
+			return flag == featureflags.ScreenAgencies && screening
+		},
 	}))
 	t.Cleanup(func() {
 		bg := context.WithoutCancel(ctx)

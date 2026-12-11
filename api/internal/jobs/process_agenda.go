@@ -103,8 +103,8 @@ func (w *ProcessAgendaWorker) Timeout(*river.Job[ProcessAgendaArgs]) time.Durati
 func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAgendaArgs]) error {
 	args := job.Args
 	logger := w.logger.With("meeting_id", args.MeetingID, "agenda_url", args.AgendaURL, "job_id", job.ID, "trigger", trigger(args.Manual))
-	if !w.enabled(ctx, FlagCheckAgencies) {
-		logger.InfoContext(ctx, "process agenda skipped: flag off", "flag", FlagCheckAgencies)
+	if !w.enabled(ctx, featureflags.CheckAgencies) {
+		logger.InfoContext(ctx, "process agenda skipped: flag off", "flag", featureflags.CheckAgencies)
 		return nil
 	}
 	if w.fetcher == nil {
@@ -132,7 +132,7 @@ func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAg
 		return nil
 	}
 
-	detectChanges := w.enabled(ctx, FlagAgendaChanges)
+	detectChanges := w.enabled(ctx, featureflags.AgendaChanges)
 	hash := store.HashContent(text)
 	version, created, err := w.addVersion(ctx, args, text, hash, resp.Validators, detectChanges)
 	if errors.Is(err, store.ErrNotFound) {

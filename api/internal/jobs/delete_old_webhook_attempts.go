@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	FlagWebhookAttemptRetention       = "webhook-attempt-retention"
 	webhookAttemptRetention           = 30 * 24 * time.Hour
 	webhookAttemptRetentionHourUTC    = 11
 	webhookAttemptRetentionBatchSize  = 1000
@@ -52,8 +51,8 @@ func (w *DeleteOldWebhookAttemptsWorker) Timeout(*river.Job[DeleteOldWebhookAtte
 }
 
 func (w *DeleteOldWebhookAttemptsWorker) Work(ctx context.Context, job *river.Job[DeleteOldWebhookAttemptsArgs]) error {
-	if !w.enabled(ctx, FlagWebhookAttemptRetention) {
-		w.logger.InfoContext(ctx, "old webhook attempts not deleted: flag off", "job_id", job.ID, "flag", FlagWebhookAttemptRetention)
+	if !w.enabled(ctx, featureflags.WebhookAttemptRetention) {
+		w.logger.InfoContext(ctx, "old webhook attempts not deleted: flag off", "job_id", job.ID, "flag", featureflags.WebhookAttemptRetention)
 		return nil
 	}
 	before := w.clock.Now().Add(-webhookAttemptRetention)

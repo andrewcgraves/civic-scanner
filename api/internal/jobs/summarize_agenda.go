@@ -19,7 +19,6 @@ import (
 )
 
 const (
-	FlagSummarizeAgendas   = "ingest-summarize-agendas"
 	defaultLLMTimeout      = 2 * time.Minute
 	summarizeTimeoutMargin = time.Minute
 )
@@ -89,8 +88,8 @@ func (w *SummarizeAgendaWorker) Timeout(*river.Job[SummarizeAgendaArgs]) time.Du
 func (w *SummarizeAgendaWorker) Work(ctx context.Context, job *river.Job[SummarizeAgendaArgs]) error {
 	id := job.Args.AgendaVersionID
 	logger := w.logger.With("agenda_version_id", id, "job_id", job.ID)
-	if !w.enabled(ctx, FlagSummarizeAgendas) {
-		logger.InfoContext(ctx, "agenda summary skipped: flag off", "flag", FlagSummarizeAgendas)
+	if !w.enabled(ctx, featureflags.SummarizeAgendas) {
+		logger.InfoContext(ctx, "agenda summary skipped: flag off", "flag", featureflags.SummarizeAgendas)
 		return nil
 	}
 	if w.llm == nil {

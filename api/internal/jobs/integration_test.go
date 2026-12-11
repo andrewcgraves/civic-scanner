@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
@@ -79,7 +80,7 @@ func startLogged(t *testing.T, pool *pgxpool.Pool, cfg jobs.Config, logger *slog
 	cfg.WebhookQueue = cfg.Queue + "_webhooks"
 	cfg.NoPeriodicJobs = true
 	if cfg.Enabled == nil {
-		cfg.Enabled = func(context.Context, string) bool { return true }
+		cfg.Enabled = func(context.Context, featureflags.Key) bool { return true }
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = sourcestest.NewClock(fixedNow)

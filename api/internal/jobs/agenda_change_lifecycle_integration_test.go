@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
@@ -34,10 +35,10 @@ func (f *switchableFlag) set(on bool) {
 	f.off = !on
 }
 
-func (f *switchableFlag) enabled(_ context.Context, name string) bool {
+func (f *switchableFlag) enabled(_ context.Context, name featureflags.Key) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return name != jobs.FlagAgendaChanges || !f.off
+	return name != featureflags.AgendaChanges || !f.off
 }
 
 type countingModel struct {
@@ -179,8 +180,8 @@ func TestWithTheFlagOffChangesRecordTheirEventAtInsert(t *testing.T) {
 	meeting := seedMeeting(t, pool, agencyID, "change-off")
 	source := serving("text/plain", plainAgenda(agendaV1))
 	model := &countingModel{}
-	enabled := func(_ context.Context, name string) bool {
-		return name == jobs.FlagCheckAgencies || name == jobs.FlagSummarizeAgendas
+	enabled := func(_ context.Context, name featureflags.Key) bool {
+		return name == featureflags.CheckAgencies || name == featureflags.SummarizeAgendas
 	}
 	h := start(t, pool, jobs.Config{Fetcher: source, LLM: model.fake(), Enabled: enabled})
 	agendaURL := "https://agency.test/change-off/agenda.txt"

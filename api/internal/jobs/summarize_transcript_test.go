@@ -66,7 +66,9 @@ func newTranscriptSummaryStore(text string) *fakeTranscriptSummaryStore {
 }
 
 func transcriptFlag(on bool) featureflags.Func {
-	return func(_ context.Context, name string) bool { return on && name == FlagSummarizeTranscripts }
+	return func(_ context.Context, name featureflags.Key) bool {
+		return on && name == featureflags.SummarizeTranscripts
+	}
 }
 
 func transcriptSummaryWorker(st transcriptSummaryStore, client llm.Client) *SummarizeTranscriptWorker {

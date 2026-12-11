@@ -7,12 +7,6 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-const (
-	FlagPlanGranted          = "paid-plan-granted"
-	FlagWebhookSubscriptions = "webhook-subscriptions"
-	FlagDirectedPrompts      = "webhook-directed-prompts"
-)
-
 type Subject struct {
 	WorkOSUserID string
 	Plan         store.Plan
@@ -48,19 +42,19 @@ func Decide(ctx context.Context, enabled featureflags.Func, s Subject) Decision 
 	switch {
 	case s.Plan.IsPaid():
 		d.Plan, plan = store.PlanPaid, Paid
-	case enabled(ctx, FlagPlanGranted):
+	case enabled(ctx, featureflags.PlanGranted):
 		d.Plan, d.Granted, plan = store.PlanPaid, true, Granted
 	}
 	switch {
 	case !enabled(ctx, featureflags.Accounts):
 		d.Webhooks = Verdict{AccountsOff}
-	case !enabled(ctx, FlagWebhookSubscriptions):
+	case !enabled(ctx, featureflags.WebhookSubscriptions):
 		d.Webhooks = Verdict{TurnedOff}
 	default:
 		d.Webhooks = Verdict{plan}
 	}
 	d.Directed = d.Webhooks
-	if d.Directed.Allowed() && !enabled(ctx, FlagDirectedPrompts) {
+	if d.Directed.Allowed() && !enabled(ctx, featureflags.DirectedPrompts) {
 		d.Directed = Verdict{TurnedOff}
 	}
 	return d

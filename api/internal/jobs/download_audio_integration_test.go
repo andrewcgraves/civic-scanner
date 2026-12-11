@@ -26,6 +26,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
@@ -267,7 +268,7 @@ func TestCheckWithTheAudioFlagOffAddsNoRecordings(t *testing.T) {
 	downloader := &fakeDownloader{}
 	h := start(t, pool, jobs.Config{
 		Registry: registry(map[string]sources.Adapter{slug: sourcestest.Returning(heldWithRecording("held"))}),
-		Enabled:  func(_ context.Context, flag string) bool { return flag != jobs.FlagDownloadAudio },
+		Enabled:  func(_ context.Context, flag featureflags.Key) bool { return flag != featureflags.DownloadAudio },
 		Storage:  storagetest.New(),
 		Audio:    downloader,
 	})

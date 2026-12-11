@@ -22,7 +22,6 @@ import (
 )
 
 const (
-	FlagCheckAgencies   = "ingest-check-agencies"
 	defaultQueueWorkers = 10
 )
 

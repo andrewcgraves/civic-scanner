@@ -23,7 +23,6 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -34,8 +33,8 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks/webhookstest"
 )
 
-func webhookFlagsOn(_ context.Context, flag string) bool {
-	return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
+func webhookFlagsOn(_ context.Context, flag featureflags.Key) bool {
+	return slices.Contains([]featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions}, flag)
 }
 
 func testSealer(t *testing.T) *webhooks.Sealer {
