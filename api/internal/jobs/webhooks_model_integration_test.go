@@ -5,13 +5,16 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	cmdflag "flag"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,37 +33,72 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
+	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks/webhookstest"
 )
-
-var webhookModelStart = time.Date(2026, 11, 17, 13, 0, 0, 0, time.UTC)
 
 const (
 	webhookModelSubscriptions = 2
 	webhookModelChecks        = "60"
 	webhookModelSteps         = "90"
+	webhookModelMaxAttempts   = 8
+	webhookModelPauseAfter    = 5
+	webhookModelJitter        = 10
 )
 
-type deliveryState string
+var (
+	webhookModelRetryDelays = []time.Duration{
+		time.Minute, 4 * time.Minute, 16 * time.Minute, 64 * time.Minute, 256 * time.Minute, 9 * time.Hour, 9 * time.Hour,
+	}
+	webhookModelNet = netip.MustParsePrefix("192.0.2.0/24")
+)
+
+type attemptClass string
 
 const (
-	deliveryPending   deliveryState = "pending"
-	deliveryCompleted deliveryState = "completed"
-	deliveryCancelled deliveryState = "cancelled"
-	deliveryDiscarded deliveryState = "discarded"
+	classDelivered attemptClass = "delivered"
+	classRejected  attemptClass = "rejected"
+	classRefused   attemptClass = "refused"
 )
 
-func riverDeliveryState(s rivertype.JobState) deliveryState {
-	switch s {
-	case rivertype.JobStateAvailable, rivertype.JobStateRetryable:
-		return deliveryPending
-	case rivertype.JobStateCompleted:
-		return deliveryCompleted
-	case rivertype.JobStateCancelled:
-		return deliveryCancelled
-	case rivertype.JobStateDiscarded:
-		return deliveryDiscarded
+type injected struct {
+	class  attemptClass
+	result webhooks.Result
+}
+
+func answered(class attemptClass, status int) injected {
+	return injected{class: class, result: webhooks.Result{StatusCode: status}}
+}
+
+func refusedAddress() injected {
+	return injected{class: classRefused, result: webhooks.Result{Err: fmt.Errorf("refused to connect: %w", webhooks.ErrForbiddenAddress)}}
+}
+
+type modelAttempt struct {
+	class   attemptClass
+	status  int
+	problem string
+}
+
+func recorded(a store.WebhookAttempt) (int, string) {
+	status, problem := 0, ""
+	if a.StatusCode != nil {
+		status = *a.StatusCode
+	}
+	if a.Error != nil {
+		problem = *a.Error
+	}
+	return status, problem
+}
+
+func (a modelAttempt) matches(got store.WebhookAttempt) bool {
+	status, problem := recorded(got)
+	switch a.class {
+	case classDelivered:
+		return got.Succeeded && status == a.status && problem == ""
+	case classRejected:
+		return !got.Succeeded && status == a.status && strings.Contains(problem, strconv.Itoa(a.status))
 	default:
-		return deliveryState(s)
+		return !got.Succeeded && status == 0 && problem == a.problem
 	}
 }
 
@@ -78,20 +116,24 @@ type modelSubscription struct {
 
 func (s *modelSubscription) receives() bool { return !s.deleted && s.status == store.WebhookActive }
 
-func (s *modelSubscription) failEvent() {
-	s.failures++
-	if s.status == store.WebhookActive && s.failures >= webhooks.PauseAfterFailures {
-		s.status, s.reason = store.WebhookPaused, store.WebhookPausedFailedDeliveries
-	}
-}
-
 type deliveryKey struct{ subscription, event uuid.UUID }
 
 type modelDelivery struct {
-	sub      *modelSubscription
-	event    uuid.UUID
-	state    deliveryState
-	attempts []bool
+	sub        *modelSubscription
+	event      uuid.UUID
+	state      rivertype.JobState
+	works      int
+	attempts   []modelAttempt
+	retryFrom  time.Time
+	retryUntil time.Time
+}
+
+func (d *modelDelivery) open() bool {
+	return d.state == rivertype.JobStateAvailable || d.state == rivertype.JobStateRetryable
+}
+
+func (d *modelDelivery) retriesAt(at time.Time) bool {
+	return !at.Before(d.retryFrom) && !at.After(d.retryUntil)
 }
 
 type modelSender struct {
@@ -104,52 +146,72 @@ func (s *modelSender) Send(_ context.Context, req webhooks.Request) webhooks.Res
 	return s.result
 }
 
-type webhookMachine struct {
-	tb         *testing.T
-	ctx        context.Context
-	pool       *pgxpool.Pool
-	st         *store.Store
-	client     *river.Client[pgx.Tx]
-	clock      *sourcestest.Clock
-	sealer     *webhooks.Sealer
-	sender     *modelSender
-	fanOut     *rivertest.Worker[FanOutWebhooksArgs, pgx.Tx]
-	deliver    *rivertest.Worker[DeliverWebhookArgs, pgx.Tx]
-	queue      string
-	agencySlug string
-	meetingID  uuid.UUID
-	workOSIDs  []string
-	subs       []*modelSubscription
-	events     []uuid.UUID
-	fanned     map[uuid.UUID]bool
-	deliveries []*modelDelivery
+type rapidTB struct {
+	testing.TB
+	t *rapid.T
 }
 
-func newWebhookMachine(tb *testing.T, pool *pgxpool.Pool, sealer *webhooks.Sealer) *webhookMachine {
-	ctx := tb.Context()
+func (r rapidTB) Helper()                           { r.t.Helper() }
+func (r rapidTB) Log(args ...any)                   { r.t.Log(args...) }
+func (r rapidTB) Logf(format string, args ...any)   { r.t.Logf(format, args...) }
+func (r rapidTB) Error(args ...any)                 { r.t.Error(args...) }
+func (r rapidTB) Errorf(format string, args ...any) { r.t.Errorf(format, args...) }
+func (r rapidTB) Fatal(args ...any)                 { r.t.Fatal(args...) }
+func (r rapidTB) Fatalf(format string, args ...any) { r.t.Fatalf(format, args...) }
+func (r rapidTB) Fail()                             { r.t.Fail() }
+func (r rapidTB) FailNow()                          { r.t.FailNow() }
+func (r rapidTB) Failed() bool                      { return r.t.Failed() }
+
+type webhookMachine struct {
+	tb            testing.TB
+	ctx           context.Context
+	pool          *pgxpool.Pool
+	st            *store.Store
+	client        *river.Client[pgx.Tx]
+	clock         *sourcestest.Clock
+	sealer        *webhooks.Sealer
+	sender        *modelSender
+	fanOut        *rivertest.Worker[FanOutWebhooksArgs, pgx.Tx]
+	deliver       *rivertest.Worker[DeliverWebhookArgs, pgx.Tx]
+	queue         string
+	agencySlug    string
+	meetingID     uuid.UUID
+	workOSIDs     []string
+	subs          []*modelSubscription
+	events        []uuid.UUID
+	fanned        map[uuid.UUID]bool
+	deliveries    []*modelDelivery
+	failurePauses *int
+}
+
+func newWebhookMachine(rt *rapid.T, outer *testing.T, pool *pgxpool.Pool, sealer *webhooks.Sealer, failurePauses *int) *webhookMachine {
+	tb := rapidTB{TB: outer, t: rt}
+	ctx := outer.Context()
 	suffix := uuid.NewString()
 	m := &webhookMachine{
-		tb: tb, ctx: ctx, pool: pool, st: store.New(pool), clock: sourcestest.NewClock(webhookModelStart), sealer: sealer,
+		tb: tb, ctx: ctx, pool: pool, st: store.New(pool), clock: sourcestest.NewClock(time.Now().UTC().Truncate(time.Microsecond)), sealer: sealer,
 		sender: &modelSender{}, queue: "webhook_model_" + suffix[:8], agencySlug: "webhook-model-" + suffix, fanned: map[uuid.UUID]bool{},
+		failurePauses: failurePauses,
 	}
 	var agencyID uuid.UUID
 	if err := pool.QueryRow(ctx, `INSERT INTO agencies (slug, name, status, website) VALUES ($1, $1, 'live', 'https://example.com') RETURNING id`,
 		m.agencySlug).Scan(&agencyID); err != nil {
-		tb.Fatal(err)
+		rt.Fatal(err)
 	}
 	meeting, _, err := m.st.UpsertMeeting(ctx, store.MeetingInput{
-		AgencyID: agencyID, Title: "Board", StartsAt: webhookModelStart.AddDate(0, 0, 7), Status: "scheduled",
+		AgencyID: agencyID, Title: "Board", StartsAt: m.clock.Now().AddDate(0, 0, 7), Status: "scheduled",
 		SourceURL: "https://agency.example/board", SourceID: "board",
 	})
 	if err != nil {
-		tb.Fatal(err)
+		rt.Fatal(err)
 	}
 	m.meetingID = meeting.ID
 
 	logger := slog.New(slog.DiscardHandler)
 	allOn := func(context.Context, string) bool { return true }
 	delivery := &webhooks.Delivery{
-		Store: m.st, Sealer: sealer, Sender: m.sender, Addresses: webhooks.AddressCheck{}, Enabled: allOn, Now: m.clock.Now, Logger: logger,
+		Store: m.st, Sealer: sealer, Sender: m.sender, Addresses: webhooks.AddressCheck{Allow: webhookModelNet.Contains},
+		Enabled: allOn, Now: m.clock.Now, Logger: logger,
 	}
 	driver := riverpgxv5.New(pool)
 	m.fanOut = rivertest.NewWorker(tb, driver, &river.Config{Logger: logger}, &FanOutWebhooksWorker{
@@ -157,7 +219,7 @@ func newWebhookMachine(tb *testing.T, pool *pgxpool.Pool, sealer *webhooks.Seale
 	})
 	m.deliver = rivertest.NewWorker(tb, driver, &river.Config{Logger: logger}, &DeliverWebhookWorker{delivery: delivery, clock: m.clock})
 	if m.client, err = river.NewClient(driver, &river.Config{Logger: logger}); err != nil {
-		tb.Fatal(err)
+		rt.Fatal(err)
 	}
 	return m
 }
@@ -231,17 +293,17 @@ func (m *webhookMachine) drawSubscription(t *rapid.T) *modelSubscription {
 	return m.subs[rapid.IntRange(0, len(m.subs)-1).Draw(t, "subscription")]
 }
 
-func (m *webhookMachine) drawPending(t *rapid.T) *modelDelivery {
-	var pending []*modelDelivery
+func (m *webhookMachine) drawOpen(t *rapid.T) *modelDelivery {
+	var open []*modelDelivery
 	for _, d := range m.deliveries {
-		if d.state == deliveryPending {
-			pending = append(pending, d)
+		if d.open() {
+			open = append(open, d)
 		}
 	}
-	if len(pending) == 0 {
+	if len(open) == 0 {
 		return nil
 	}
-	return pending[rapid.IntRange(0, len(pending)-1).Draw(t, "delivery")]
+	return open[rapid.IntRange(0, len(open)-1).Draw(t, "delivery")]
 }
 
 func (m *webhookMachine) CreateSubscription(t *rapid.T) {
@@ -262,7 +324,7 @@ func (m *webhookMachine) CreateSubscription(t *rapid.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	url := "https://8.8.8.8/hooks/" + id.String()
+	url := fmt.Sprintf("https://192.0.2.%d/hooks/%s", len(m.subs)+1, id)
 	if _, err := m.st.CreateWebhookSubscription(m.ctx, store.WebhookSubscriptionInput{
 		ID: id, UserID: user.ID, AgencySlug: m.agencySlug, URL: url, PayloadVersion: store.WebhookPayloadV1, SecretCiphertext: sealed,
 	}); err != nil {
@@ -309,42 +371,54 @@ func (m *webhookMachine) fanOutEvent(t *rapid.T, event uuid.UUID) {
 	m.fanned[event] = true
 	for _, s := range m.subs {
 		if s.receives() {
-			m.deliveries = append(m.deliveries, &modelDelivery{sub: s, event: event, state: deliveryPending})
+			m.deliveries = append(m.deliveries, &modelDelivery{sub: s, event: event, state: rivertype.JobStateAvailable})
 		}
 	}
 }
 
 func (m *webhookMachine) DeliverSucceeds(t *rapid.T) {
-	if d := m.drawPending(t); d != nil {
-		m.attempt(t, d, webhooks.Result{StatusCode: http.StatusNoContent})
+	if d := m.drawOpen(t); d != nil {
+		m.attempt(t, d, answered(classDelivered, http.StatusNoContent))
 	}
 }
 
 func (m *webhookMachine) DeliverFails(t *rapid.T) {
-	if d := m.drawPending(t); d != nil {
-		m.attempt(t, d, webhooks.Result{StatusCode: http.StatusServiceUnavailable})
+	if d := m.drawOpen(t); d != nil {
+		m.attempt(t, d, answered(classRejected, http.StatusServiceUnavailable))
 	}
 }
 
 func (m *webhookMachine) DeliverRefused(t *rapid.T) {
-	if d := m.drawPending(t); d != nil {
-		m.attempt(t, d, webhooks.Result{Err: fmt.Errorf("refused to connect: %w", webhooks.ErrForbiddenAddress)})
+	if d := m.drawOpen(t); d != nil {
+		m.attempt(t, d, refusedAddress())
 	}
 }
 
 func (m *webhookMachine) RetryUntilRiverGivesUp(t *rapid.T) {
-	d := m.drawPending(t)
-	for d != nil && d.state == deliveryPending {
-		m.attempt(t, d, webhooks.Result{StatusCode: http.StatusInternalServerError})
+	d := m.drawOpen(t)
+	for d != nil && d.open() {
+		m.attempt(t, d, answered(classRejected, http.StatusInternalServerError))
 		m.Check(t)
 	}
 }
 
-func (m *webhookMachine) attempt(t *rapid.T, d *modelDelivery, result webhooks.Result) {
+func (m *webhookMachine) failEvent(s *modelSubscription) {
+	s.failures++
+	if s.status == store.WebhookActive && s.failures >= webhookModelPauseAfter {
+		s.status, s.reason = store.WebhookPaused, store.WebhookPausedFailedDeliveries
+		*m.failurePauses++
+	}
+}
+
+func (m *webhookMachine) attempt(t *rapid.T, d *modelDelivery, in injected) {
 	m.clock.Advance(time.Minute)
-	m.sender.result = result
+	at := m.clock.Now()
+	m.sender.result = in.result
 	sent := len(m.sender.requests)
-	var worked *rivertest.WorkResult
+	var (
+		worked  *rivertest.WorkResult
+		workErr error
+	)
 	m.inTx(t, func(tx pgx.Tx) error {
 		var id int64
 		if err := tx.QueryRow(m.ctx, `SELECT id FROM river_job WHERE kind = $1 AND queue = $2 AND args->>'subscription_id' = $3 AND args->>'event_id' = $4`,
@@ -355,44 +429,85 @@ func (m *webhookMachine) attempt(t *rapid.T, d *modelDelivery, result webhooks.R
 		if err != nil {
 			return err
 		}
-		worked, _ = m.deliver.WorkJob(m.ctx, m.tb, tx, job)
+		if worked, workErr = m.deliver.WorkJob(m.ctx, m.tb, tx, job); worked == nil {
+			return fmt.Errorf("work delivery job %d: %w", id, workErr)
+		}
 		return nil
 	})
 
 	s := d.sub
 	sends := s.sends
+	d.works++
+	retried := false
 	switch {
 	case !s.receives():
-		d.state = deliveryCompleted
-	case result.Succeeded():
+		d.state = rivertype.JobStateCompleted
+	case in.class == classDelivered:
 		s.sends++
-		d.attempts = append(d.attempts, true)
-		d.state, s.failures = deliveryCompleted, 0
-	case result.Refused():
+		d.attempts = append(d.attempts, modelAttempt{class: in.class, status: in.result.StatusCode})
+		d.state, s.failures = rivertype.JobStateCompleted, 0
+	case in.class == classRefused:
 		s.sends++
-		d.attempts = append(d.attempts, false)
-		d.state = deliveryCancelled
-		s.failEvent()
+		d.attempts = append(d.attempts, modelAttempt{class: in.class, problem: in.result.Err.Error()})
+		d.state = rivertype.JobStateCancelled
+		m.failEvent(s)
 	default:
 		s.sends++
-		d.attempts = append(d.attempts, false)
-		if len(d.attempts) >= webhooks.MaxAttempts {
-			d.state = deliveryDiscarded
-			s.failEvent()
+		retried = true
+		d.attempts = append(d.attempts, modelAttempt{class: in.class, status: in.result.StatusCode})
+		if d.works >= webhookModelMaxAttempts {
+			d.state = rivertype.JobStateDiscarded
+			m.failEvent(s)
+			break
 		}
+		delay := webhookModelRetryDelays[d.works-1]
+		spread := delay / webhookModelJitter
+		d.state = rivertype.JobStateRetryable
+		d.retryFrom, d.retryUntil = at.Add(delay-spread-time.Millisecond), at.Add(delay+spread+time.Millisecond)
 	}
 
-	if got := riverDeliveryState(worked.Job.State); got != d.state {
-		t.Fatalf("delivery job for subscription %s is %s (%s), model says %s", s.id, worked.Job.State, got, d.state)
+	job := worked.Job
+	if (workErr != nil) != retried {
+		t.Fatalf("delivery job for subscription %s returned error %v, model expects a retry: %v", s.id, workErr, retried)
+	}
+	if job.State != d.state || job.Attempt != d.works {
+		t.Fatalf("delivery job for subscription %s is %s at attempt %d, model says %s at attempt %d", s.id, job.State, job.Attempt, d.state, d.works)
+	}
+	if d.state == rivertype.JobStateRetryable && !d.retriesAt(job.ScheduledAt) {
+		t.Fatalf("delivery job for subscription %s retries %s after attempt %d, model says between %s and %s",
+			s.id, job.ScheduledAt.Sub(at), d.works, d.retryFrom.Sub(at), d.retryUntil.Sub(at))
 	}
 	requests := m.sender.requests[sent:]
 	if len(requests) != s.sends-sends {
 		t.Fatalf("subscription %s got %d requests for one attempt, model says %d", s.id, len(requests), s.sends-sends)
 	}
 	for _, req := range requests {
-		if req.URL != s.url || req.ID != d.event.String() || req.Secret.Reveal() != s.secret {
-			t.Fatalf("request %+v does not match subscription %s and event %s with its current secret", req, s.id, d.event)
-		}
+		m.checkRequest(t, req, d, at)
+	}
+}
+
+func (m *webhookMachine) checkRequest(t *rapid.T, req webhooks.Request, d *modelDelivery, at time.Time) {
+	s := d.sub
+	if req.URL != s.url || req.ID != d.event.String() {
+		t.Fatalf("request to %s with id %s, model says %s with id %s", req.URL, req.ID, s.url, d.event)
+	}
+	signature, err := webhooks.Sign(req.Secret, req.ID, req.At, req.Body)
+	if err != nil {
+		t.Fatalf("subscription %s: request cannot be signed: %v", s.id, err)
+	}
+	header := http.Header{}
+	header.Set(webhooks.HeaderID, req.ID)
+	header.Set(webhooks.HeaderTimestamp, strconv.FormatInt(req.At.Unix(), 10))
+	header.Set(webhooks.HeaderSignature, signature)
+	signedAt, err := webhookstest.Verify(s.secret, header, req.Body)
+	if err != nil || !signedAt.Equal(at.Truncate(time.Second)) {
+		t.Fatalf("subscription %s: signature does not verify with the current secret at %s: signed at %s, %v", s.id, at, signedAt, err)
+	}
+	var body struct {
+		ID uuid.UUID `json:"id"`
+	}
+	if err := json.Unmarshal(req.Body, &body); err != nil || body.ID != d.event {
+		t.Fatalf("subscription %s: body %s does not carry event %s: %v", s.id, req.Body, d.event, err)
 	}
 }
 
@@ -493,7 +608,7 @@ func (m *webhookMachine) checkSubscriptions(t *rapid.T) {
 }
 
 func (m *webhookMachine) checkAttempts(t *rapid.T) {
-	want := map[deliveryKey][]bool{}
+	want := map[deliveryKey][]modelAttempt{}
 	for _, d := range m.deliveries {
 		if !d.sub.deleted && len(d.attempts) > 0 {
 			want[deliveryKey{d.sub.id, d.event}] = d.attempts
@@ -512,52 +627,51 @@ func (m *webhookMachine) checkAttempts(t *rapid.T) {
 	}
 	for key, attempts := range got {
 		slices.SortFunc(attempts, func(a, b store.WebhookAttempt) int { return a.StartedAt.Compare(b.StartedAt) })
-		if len(attempts) > webhooks.MaxAttempts {
-			t.Fatalf("subscription %s event %s has %d attempts, the limit is %d", key.subscription, key.event, len(attempts), webhooks.MaxAttempts)
+		expected := want[key]
+		if len(attempts) != len(expected) {
+			t.Fatalf("subscription %s event %s has %d attempts, model says %d", key.subscription, key.event, len(attempts), len(expected))
 		}
-		succeeded := make([]bool, len(attempts))
 		for i, a := range attempts {
-			if a.Attempt != i+1 {
-				t.Fatalf("subscription %s event %s: attempt %d started in position %d", key.subscription, key.event, a.Attempt, i+1)
+			if a.Attempt != i+1 || !expected[i].matches(a) {
+				status, problem := recorded(a)
+				t.Fatalf("subscription %s event %s attempt %d in position %d: succeeded %v, status %d, error %q; model says %+v",
+					key.subscription, key.event, a.Attempt, i+1, a.Succeeded, status, problem, expected[i])
 			}
-			succeeded[i] = a.Succeeded
-		}
-		if !slices.Equal(succeeded, want[key]) {
-			t.Fatalf("subscription %s event %s attempts succeeded %v, model says %v", key.subscription, key.event, succeeded, want[key])
 		}
 	}
 	for key, attempts := range want {
 		if _, ok := got[key]; !ok {
-			t.Fatalf("subscription %s event %s has no attempts, model says %v", key.subscription, key.event, attempts)
+			t.Fatalf("subscription %s event %s has no attempts, model says %+v", key.subscription, key.event, attempts)
 		}
 	}
 }
 
+type deliveryJobRow struct {
+	state                rivertype.JobState
+	attempt, maxAttempts int
+	scheduledAt          time.Time
+	due                  bool
+}
+
 func (m *webhookMachine) checkJobs(t *rapid.T) {
-	rows, err := m.pool.Query(m.ctx, `SELECT (args->>'subscription_id')::uuid, (args->>'event_id')::uuid, state, attempt, max_attempts
+	rows, err := m.pool.Query(m.ctx, `SELECT (args->>'subscription_id')::uuid, (args->>'event_id')::uuid, state, attempt, max_attempts,
+	scheduled_at, scheduled_at <= now()
 FROM river_job WHERE kind = $1 AND queue = $2`, DeliverWebhookArgs{}.Kind(), m.queue)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	type job struct {
-		state                rivertype.JobState
-		attempt, maxAttempts int
-	}
-	jobs := map[deliveryKey]job{}
+	jobs := map[deliveryKey]deliveryJobRow{}
 	for rows.Next() {
 		var (
 			key deliveryKey
-			j   job
+			j   deliveryJobRow
 		)
-		if err := rows.Scan(&key.subscription, &key.event, &j.state, &j.attempt, &j.maxAttempts); err != nil {
+		if err := rows.Scan(&key.subscription, &key.event, &j.state, &j.attempt, &j.maxAttempts, &j.scheduledAt, &j.due); err != nil {
 			t.Fatal(err)
 		}
 		if _, dup := jobs[key]; dup {
 			t.Fatalf("subscription %s event %s has more than one delivery job", key.subscription, key.event)
-		}
-		if j.attempt > j.maxAttempts || j.maxAttempts != webhooks.MaxAttempts {
-			t.Fatalf("subscription %s event %s: job attempt %d of %d", key.subscription, key.event, j.attempt, j.maxAttempts)
 		}
 		jobs[key] = j
 	}
@@ -569,8 +683,16 @@ FROM river_job WHERE kind = $1 AND queue = $2`, DeliverWebhookArgs{}.Kind(), m.q
 	}
 	for _, d := range m.deliveries {
 		j, ok := jobs[deliveryKey{d.sub.id, d.event}]
-		if !ok || riverDeliveryState(j.state) != d.state {
-			t.Fatalf("subscription %s event %s job %+v (found %v), model says %s", d.sub.id, d.event, j, ok, d.state)
+		if !ok {
+			t.Fatalf("subscription %s event %s has no delivery job, model says %s", d.sub.id, d.event, d.state)
+		}
+		promoted := d.state == rivertype.JobStateRetryable && j.state == rivertype.JobStateAvailable && j.due
+		if (j.state != d.state && !promoted) || j.attempt != d.works || j.maxAttempts != webhookModelMaxAttempts {
+			t.Fatalf("subscription %s event %s job is %s at attempt %d of %d, model says %s at attempt %d of %d",
+				d.sub.id, d.event, j.state, j.attempt, j.maxAttempts, d.state, d.works, webhookModelMaxAttempts)
+		}
+		if d.state == rivertype.JobStateRetryable && !d.retriesAt(j.scheduledAt) {
+			t.Fatalf("subscription %s event %s job retries at %s, model says between %s and %s", d.sub.id, d.event, j.scheduledAt, d.retryFrom, d.retryUntil)
 		}
 	}
 }
@@ -608,9 +730,13 @@ func TestWebhookDeliveryMatchesItsModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	failurePauses := 0
 	rapid.Check(t, func(rt *rapid.T) {
-		m := newWebhookMachine(t, pool, sealer)
+		m := newWebhookMachine(rt, t, pool, sealer, &failurePauses)
 		defer m.cleanup()
 		m.run(rt)
 	})
+	if failurePauses == 0 {
+		t.Fatalf("no subscription was paused after %d failed events in a row, so that rule went untested", webhookModelPauseAfter)
+	}
 }
