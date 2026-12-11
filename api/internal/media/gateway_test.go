@@ -162,7 +162,11 @@ func TestGatewayKeepsActiveTransfersAndDropsIdleOnes(t *testing.T) {
 		for range 10 {
 			_, _ = w.Write([]byte("x"))
 			flusher.Flush()
-			time.Sleep(pause)
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(pause):
+			}
 		}
 	})
 	gw := startGateway(t, GatewayConfig{Hosts: []string{"localhost"}, Guard: loopbackGuard, IdleTimeout: 150 * time.Millisecond})

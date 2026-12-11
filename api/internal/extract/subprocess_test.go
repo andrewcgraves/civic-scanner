@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -17,18 +16,9 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/testbin"
 )
 
-var (
-	binaryOnce sync.Once
-	binaryPath string
-)
-
 func extractBinary(t *testing.T) string {
 	t.Helper()
-	binaryOnce.Do(func() { binaryPath = testbin.BuildPackage(t, "../../cmd/extract") })
-	if _, err := os.Stat(binaryPath); err != nil {
-		binaryPath = testbin.BuildPackage(t, "../../cmd/extract")
-	}
-	return binaryPath
+	return testbin.BuildPackage(t, "../../cmd/extract")
 }
 
 func subprocess(t *testing.T) Subprocess {

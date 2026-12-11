@@ -3,9 +3,11 @@ package testbin
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +32,24 @@ func Require(t testing.TB, bins ...string) {
 	}
 }
 
+var builds struct {
+	sync.Mutex
+	dir  string
+	bins map[string]string
+}
+
+func Main(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "testbin-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	builds.dir = dir
+	builds.bins = map[string]string{}
+	return m.Run()
+}
+
 func Build(t testing.TB) string {
 	t.Helper()
 	return BuildPackage(t, ".")
@@ -37,7 +57,21 @@ func Build(t testing.TB) string {
 
 func BuildPackage(t testing.TB, pkg string) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "bin")
+	builds.Lock()
+	defer builds.Unlock()
+	if builds.dir == "" {
+		return build(t, pkg, filepath.Join(t.TempDir(), "bin"))
+	}
+	if bin, ok := builds.bins[pkg]; ok {
+		return bin
+	}
+	bin := build(t, pkg, filepath.Join(builds.dir, strconv.Itoa(len(builds.bins)), "bin"))
+	builds.bins[pkg] = bin
+	return bin
+}
+
+func build(t testing.TB, pkg, bin string) string {
+	t.Helper()
 	args := []string{"build", "-o", bin}
 	pkgs, dir := os.Getenv(CoverPkgEnv), os.Getenv(CoverDirEnv)
 	if pkgs != "" && dir != "" {
