@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -339,5 +340,25 @@ func TestFollowUpErrorRollsBackEveryUpsert(t *testing.T) {
 	}
 	if got := meetingsOf(t, pool, agencyID); len(got) != 0 {
 		t.Errorf("meetings committed despite the follow-up error: %d", len(got))
+	}
+}
+
+func TestUnknownMeetingStatusRollsBackTheCheck(t *testing.T) {
+	pool := testdb.Pool(t)
+	slug := "jobs-test-unknown-status-" + randomSuffix(t)
+	agencyID := seedAgency(t, pool, slug, "live")
+	h := start(t, pool, jobs.Config{
+		Registry: registry(map[string]sources.Adapter{slug: sourcestest.Returning(
+			boardMeeting("a", fixedNow, sources.StatusScheduled),
+			boardMeeting("b", fixedNow.AddDate(0, 0, 1), sources.Status("postponed")),
+		)}),
+	})
+
+	job := h.waitForError(h.check(slug, day(0)))
+	if last := job.Errors[len(job.Errors)-1].Error; !strings.Contains(last, `"postponed"`) {
+		t.Errorf("job error = %q, want it to name the unknown status", last)
+	}
+	if got := meetingsOf(t, pool, agencyID); len(got) != 0 {
+		t.Errorf("meetings committed despite an unknown status: %d", len(got))
 	}
 }

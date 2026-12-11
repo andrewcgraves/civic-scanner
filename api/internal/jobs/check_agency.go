@@ -156,11 +156,15 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 			return err
 		}
 		for _, m := range meetings {
+			status, err := store.ParseMeetingStatus(string(m.Status))
+			if err != nil {
+				return err
+			}
 			stored, isNew, err := w.store.UpsertMeetingTx(ctx, tx, store.MeetingInput{
 				AgencyID:  agencyID,
 				Title:     m.Title,
 				StartsAt:  m.StartsAt.UTC(),
-				Status:    string(m.Status),
+				Status:    status,
 				SourceURL: m.PageURL,
 				SourceID:  m.SourceID,
 			})

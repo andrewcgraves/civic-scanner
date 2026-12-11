@@ -121,7 +121,7 @@ type EnqueueDownloadAudio struct {
 }
 
 func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m UpsertedMeeting) error {
-	if m.RecordingURL == "" || m.Meeting.Status != string(sources.StatusHeld) {
+	if m.RecordingURL == "" || m.Meeting.Status != store.MeetingHeld {
 		return nil
 	}
 	if e.Enabled == nil || !e.Enabled(ctx, featureflags.DownloadAudio) {

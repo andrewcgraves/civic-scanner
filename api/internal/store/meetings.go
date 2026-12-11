@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,16 +21,34 @@ const (
 )
 
 var (
-	ErrNotFound      = errors.New("not found")
-	ErrInvalidCursor = errors.New("invalid cursor")
+	ErrNotFound             = errors.New("not found")
+	ErrInvalidCursor        = errors.New("invalid cursor")
+	ErrInvalidMeetingStatus = errors.New("invalid meeting status")
 )
+
+type MeetingStatus string
+
+const (
+	MeetingScheduled MeetingStatus = "scheduled"
+	MeetingHeld      MeetingStatus = "held"
+	MeetingCancelled MeetingStatus = "cancelled"
+)
+
+var MeetingStatuses = []MeetingStatus{MeetingScheduled, MeetingHeld, MeetingCancelled}
+
+func ParseMeetingStatus(s string) (MeetingStatus, error) {
+	if !slices.Contains(MeetingStatuses, MeetingStatus(s)) {
+		return "", fmt.Errorf("%w: %q", ErrInvalidMeetingStatus, s)
+	}
+	return MeetingStatus(s), nil
+}
 
 type Meeting struct {
 	ID        uuid.UUID
 	AgencyID  uuid.UUID
 	Title     string
 	StartsAt  time.Time
-	Status    string
+	Status    MeetingStatus
 	SourceURL string
 	SourceID  string
 	CreatedAt time.Time
@@ -40,7 +59,7 @@ type MeetingInput struct {
 	AgencyID  uuid.UUID
 	Title     string
 	StartsAt  time.Time
-	Status    string
+	Status    MeetingStatus
 	SourceURL string
 	SourceID  string
 }

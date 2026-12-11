@@ -30,7 +30,7 @@ func apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
 		Agency:     apiAgency(d.Agency),
 		Title:      m.Title,
 		StartsAt:   m.StartsAt.UTC(),
-		Status:     v1.MeetingStatus(m.Status),
+		Status:     apiMeetingStatus(m.Status),
 		Recordings: make([]v1.Recording, 0, len(d.Recordings)),
 	}
 	if sourceURL := m.SourceURL; sourceURL != "" {
@@ -60,4 +60,8 @@ func apiTranscript(t *store.Transcript) *v1.Transcript {
 		segments = append(segments, v1.TranscriptSegment{StartMs: s.Start.Milliseconds(), EndMs: s.End.Milliseconds(), Text: s.Text})
 	}
 	return &v1.Transcript{Summary: t.Summary, Segments: segments}
+}
+
+func apiMeetingStatus(s store.MeetingStatus) v1.MeetingStatus {
+	return v1.MeetingStatus(s)
 }

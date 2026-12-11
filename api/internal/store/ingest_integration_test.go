@@ -73,9 +73,9 @@ func TestUpsertMeetingNeverMovesAHeldMeetingBack(t *testing.T) {
 	if _, _, err := s.UpsertMeeting(ctx, in); err != nil {
 		t.Fatalf("UpsertMeeting: %v", err)
 	}
-	for _, reported := range []string{"scheduled", "cancelled"} {
+	for _, reported := range []store.MeetingStatus{store.MeetingScheduled, store.MeetingCancelled} {
 		in.Status = reported
-		in.Title = "Board Meeting (" + reported + ")"
+		in.Title = "Board Meeting (" + string(reported) + ")"
 		got, _, err := s.UpsertMeeting(ctx, in)
 		if err != nil {
 			t.Fatalf("UpsertMeeting(%s): %v", reported, err)
@@ -93,7 +93,7 @@ func TestUpsertMeetingFollowsOtherStatusChanges(t *testing.T) {
 	agencyID := seedAgency(t, pool, "store-test-upsert-status")
 	in := meetingInput(agencyID, "m-status", time.Date(2026, 3, 5, 18, 0, 0, 0, time.UTC))
 
-	for _, status := range []string{"scheduled", "cancelled", "scheduled", "held"} {
+	for _, status := range []store.MeetingStatus{store.MeetingScheduled, store.MeetingCancelled, store.MeetingScheduled, store.MeetingHeld} {
 		in.Status = status
 		got, _, err := s.UpsertMeeting(ctx, in)
 		if err != nil {

@@ -85,3 +85,16 @@ func TestClampMeetingsLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestParseMeetingStatusAcceptsOnlyKnownStatuses(t *testing.T) {
+	for _, s := range MeetingStatuses {
+		if got, err := ParseMeetingStatus(string(s)); err != nil || got != s {
+			t.Errorf("ParseMeetingStatus(%q) = %q, %v", s, got, err)
+		}
+	}
+	for _, s := range []string{"", "postponed", "Held"} {
+		if _, err := ParseMeetingStatus(s); !errors.Is(err, ErrInvalidMeetingStatus) {
+			t.Errorf("ParseMeetingStatus(%q) error = %v, want ErrInvalidMeetingStatus", s, err)
+		}
+	}
+}
