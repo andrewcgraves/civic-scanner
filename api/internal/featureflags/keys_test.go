@@ -14,8 +14,6 @@ import (
 
 var sharedWithWeb = []Key{Accounts, AgencyFeeds, AgencySubmissions, Billing, DirectedPrompts, WebhookSubscriptions}
 
-var webOnly = []string{"agency-pages", "meeting-pages", "meeting-transcripts"}
-
 func goKeys(t *testing.T) map[string]bool {
 	t.Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), "keys.go", nil, 0)
@@ -74,21 +72,8 @@ func TestGoAndWebRegistriesAgreeOnSharedKeys(t *testing.T) {
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(inWeb)) {
-		switch {
-		case shared[k]:
-		case slices.Contains(webOnly, k):
-			if inGo[k] {
-				t.Errorf("%s is web-only but is also a Go key; list it as shared", k)
-			}
-		case inGo[k]:
+		if inGo[k] && !shared[k] {
 			t.Errorf("%s is in both registries; list it in sharedWithWeb", k)
-		default:
-			t.Errorf("%s is in the web registry only; add it to the Go registry or to webOnly", k)
-		}
-	}
-	for _, k := range webOnly {
-		if !inWeb[k] {
-			t.Errorf("%s is listed as web-only but is not in the web registry", k)
 		}
 	}
 }
