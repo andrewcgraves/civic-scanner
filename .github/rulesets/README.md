@@ -2,10 +2,9 @@
 
 `main.json` protects `main`: no deletion or force-push, linear history, changes
 only through a squash-merged pull request (code-owner review, stale approvals
-dismissed, conversations resolved), and the `ci-ok` and `pr-body` checks must
-pass. `ci-ok` is the aggregate job at the end of `.github/workflows/ci.yml`;
-`pr-body` is `.github/workflows/pr-body.yml`, skipped (which counts as passing)
-on Dependabot's pull requests. `integration_id` 15368 is the GitHub Actions app.
+dismissed, conversations resolved), and the `ci-ok` check must pass. `ci-ok` is
+the aggregate job at the end of `.github/workflows/ci.yml`; `integration_id`
+15368 is the GitHub Actions app.
 
 The branch does not have to be up to date with `main` before merging
 (`strict_required_status_checks_policy` is `false`), so a pull request is not

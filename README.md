@@ -58,7 +58,7 @@ The `migrations-compat` CI job runs the base branch's integration tests against 
 
 ## CI and coverage
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`; `ci-ok` and `pr-body` (`.github/workflows/pr-body.yml`, the pull request description against `.github/pull_request_template.md`) are the required checks. Coverage minimums are 90% on both sides (Go combined unit and integration, web Vitest). `make coverage` (after `make dev-db`) checks them locally.
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`; `ci-ok` is the one required check. Coverage minimums are 90% on both sides (Go combined unit and integration, web Vitest). `make coverage` (after `make dev-db`) checks them locally.
 
 ## Deploy
 
