@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-root="$(cd "$(dirname "$0")/../.." && pwd -P)"
-
 command -v jq >/dev/null 2>&1 || exit 0
+command -v git >/dev/null 2>&1 || exit 0
 file="$(jq -r '.tool_input.file_path // empty')"
 [ -n "$file" ] && [ -f "$file" ] || exit 0
 
-file="$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")"
+common_dir() {
+  (cd "$1" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd -P)
+}
+
+dir="$(cd "$(dirname "$file")" && pwd -P)" || exit 0
+file="$dir/$(basename "$file")"
+root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
+root="$(cd "$root" && pwd -P)" || exit 0
+repo="$(common_dir "$(dirname "$0")")" || exit 0
+[ -n "$repo" ] && [ "$(common_dir "$root")" = "$repo" ] || exit 0
 case "$file" in
   "$root"/*) ;;
   *) exit 0 ;;
@@ -16,8 +24,8 @@ rel="${file#"$root"/}"
 
 run() {
   local out
-  if ! out="$("$@" 2>&1)" || [ -n "$out" ]; then
-    printf 'Formatting %s failed:\n%s\n' "$rel" "$out" >&2
+  if ! out="$("$@" 2>&1)" || grep -q 'formatting file ' <<<"$out"; then
+    printf 'Formatting %s failed:\n%s\n' "$file" "$out" >&2
     exit 2
   fi
 }
