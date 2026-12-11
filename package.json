@@ -3,6 +3,8 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
-    "railway": "3.20.3"
+    "@redocly/cli": "2.78.0",
+    "railway": "3.20.3",
+    "squawk-cli": "2.72.0"
   }
 }

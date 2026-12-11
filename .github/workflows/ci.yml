@@ -13,8 +13,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  REDOCLY_CLI_VERSION: "2.78.0"
-  SQUAWK_VERSION: "2.72.0"
   GOLANGCI_LINT_VERSION: "v2.15.0"
   GO_COVERAGE_MIN: "90"
   REDOCLY_TELEMETRY: "off"
@@ -54,12 +52,17 @@ jobs:
               - *ci
               - 'web/**'
               - 'openapi/**'
+            lint_tools: &lint_tools
+              - 'package.json'
+              - 'pnpm-lock.yaml'
             openapi:
               - *ci
+              - *lint_tools
               - 'openapi/**'
               - 'redocly.yaml'
             migrations:
               - *ci
+              - *lint_tools
               - 'api/migrations/**'
               - '.squawk.toml'
               - '.github/scripts/lint-migrations.sh'
@@ -77,11 +80,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install lint tools
+        run: pnpm install --frozen-lockfile
       - name: Lint OpenAPI specs
-        run: npx --yes "@redocly/cli@${REDOCLY_CLI_VERSION}" lint openapi/*.yaml --format=github-actions
+        run: pnpm exec redocly lint openapi/*.yaml --format=github-actions
 
   api:
     needs: changes
@@ -223,11 +233,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
-      - name: Install Squawk
-        run: npm install --global "squawk-cli@${SQUAWK_VERSION}"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install lint tools
+        run: pnpm install --frozen-lockfile
       - name: Lint migrations
         env:
           MIGRATION_FILES: ${{ needs.changes.outputs.migration_files }}

@@ -1,4 +1,3 @@
-REDOCLY_CLI_VERSION ?= 2.78.0
 GO_COVERAGE_MIN ?= 90
 GOLANGCI_LINT_VERSION ?= v2.15.0
 
@@ -27,7 +26,8 @@ help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: install
-install: ## Install web dependencies and the git hooks in .githooks
+install: ## Install root and web dependencies and the git hooks in .githooks
+	pnpm install --frozen-lockfile
 	cd web && pnpm install --frozen-lockfile
 	git config core.hooksPath .githooks
 
@@ -58,7 +58,7 @@ generate-check: generate ## Fail if generated code differs from what is committe
 
 .PHONY: openapi-lint
 openapi-lint: ## Lint the OpenAPI specs with Redocly
-	REDOCLY_TELEMETRY=off npx --yes @redocly/cli@$(REDOCLY_CLI_VERSION) lint openapi/*.yaml
+	REDOCLY_TELEMETRY=off pnpm exec redocly lint openapi/*.yaml
 
 .PHONY: lint-migrations
 lint-migrations: ## Lint SQL migrations with Squawk

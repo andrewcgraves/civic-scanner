@@ -23,7 +23,7 @@ A Go API and worker and a Next.js front end in one repo, sharing one OpenAPI con
 ## Quickstart
 
 ```sh
-make install    # web dependencies and the pre-push hook (runs make prepush)
+make install    # root and web dependencies and the pre-push hook (runs make prepush)
 make dev-db     # Postgres on localhost:5432 (db/user/password: civic) and S3 on localhost:9090
 make migrate    # goose and River migrations
 make test       # unit tests
