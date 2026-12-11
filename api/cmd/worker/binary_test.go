@@ -44,7 +44,7 @@ func TestBinaryCheckAgencyExitsWithAnError(t *testing.T) {
 		"no target":                     {[]string{"check-agency"}, "worker: usage: worker check-agency (<agency-slug> | --all)\n"},
 		"unknown command":               {[]string{"run"}, "worker: usage: worker [check-agency (<agency-slug> | --all) | set-role (<user-id> | <email>) (user | admin) | reseal-webhook-secrets]\n"},
 		"reseal with an argument":       {[]string{"reseal-webhook-secrets", "--all"}, "worker: usage: worker reseal-webhook-secrets\n"},
-		"reseal without DATABASE_URL":   {[]string{"reseal-webhook-secrets"}, "worker: DATABASE_URL is required\n"},
+		"reseal without DATABASE_URL":   {[]string{"reseal-webhook-secrets"}, "worker: DATABASE_URL is required; nothing changed\n"},
 		"set-role without DATABASE_URL": {[]string{"set-role", "ada@example.com", "admin"}, "worker: DATABASE_URL is required\n"},
 		"set-role with a bad role":      {[]string{"set-role", "ada@example.com", "root"}, "worker: usage: worker set-role (<user-id> | <email>) (user | admin): invalid role: \"root\", want \"user\" or \"admin\"\n"},
 	}

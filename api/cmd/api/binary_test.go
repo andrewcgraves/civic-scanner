@@ -20,7 +20,7 @@ func TestBinaryExitsWithErrorOnBadConfig(t *testing.T) {
 	}
 }
 
-func TestBinaryLogsInvalidBillingOnceAndKeepsGoing(t *testing.T) {
+func TestBinaryExitsOnInvalidBilling(t *testing.T) {
 	cmd := testbin.Command(t, testbin.Build(t), []string{
 		"DATABASE_URL=postgres://127.0.0.1:1/civic?sslmode=disable&connect_timeout=1",
 		"PUBLIC_WEB_URL=http://civic.example",
@@ -32,16 +32,12 @@ func TestBinaryLogsInvalidBillingOnceAndKeepsGoing(t *testing.T) {
 	cmd.Stderr = &stderr
 
 	if code := testbin.ExitCode(t, cmd.Run()); code != 1 {
-		t.Errorf("exit code = %d, want 1 from the unreachable database", code)
+		t.Errorf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(stderr.String(), "database") {
-		t.Errorf("stderr = %q, want the database error", stderr.String())
+	if want := "api: PUBLIC_WEB_URL must be an https URL when STRIPE_SECRET_KEY is a live key\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
-	logs := stdout.String()
-	if strings.Count(logs, "billing is not configured") != 1 || !strings.Contains(logs, `"level":"ERROR"`) || !strings.Contains(logs, "PUBLIC_WEB_URL must be an https URL") {
-		t.Errorf("logs = %s, want one error naming PUBLIC_WEB_URL", logs)
-	}
-	if strings.Contains(logs+stderr.String(), "FAKEFAKE") {
-		t.Errorf("the key was printed: %s %s", logs, stderr.String())
+	if strings.Contains(stdout.String()+stderr.String(), "FAKEFAKE") {
+		t.Errorf("the key was printed: %s %s", stdout.String(), stderr.String())
 	}
 }

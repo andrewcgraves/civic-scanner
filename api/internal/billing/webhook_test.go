@@ -488,11 +488,10 @@ func TestWebhookNotConfigured(t *testing.T) {
 	payload := eventPayload("evt_1", billing.EventSubscriptionUpdated, 1_800_000_000, subscription("active"))
 	header := sign(payload, webhookSecret, time.Now())
 	for name, hook := range map[string]*billing.Webhook{
-		"nil":            nil,
-		"zero":           {},
-		"no secret":      billing.NewWebhook(config.Stripe{}, newEventStore()),
-		"invalid secret": billing.NewWebhook(config.Stripe{WebhookSecret: config.NewSecret(webhookSecret), WebhookProblem: "bad"}, newEventStore()),
-		"no store":       billing.NewWebhook(config.Stripe{WebhookSecret: config.NewSecret(webhookSecret)}, nil),
+		"nil":       nil,
+		"zero":      {},
+		"no secret": billing.NewWebhook(config.Stripe{}, newEventStore()),
+		"no store":  billing.NewWebhook(config.Stripe{WebhookSecret: config.NewSecret(webhookSecret)}, nil),
 	} {
 		if hook.Configured() {
 			t.Errorf("%s: Configured() = true", name)

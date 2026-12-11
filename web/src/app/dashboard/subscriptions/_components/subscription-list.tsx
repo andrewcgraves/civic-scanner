@@ -55,6 +55,9 @@ function RowStatus({
       <FailureStreak count={subscription.consecutiveFailedEvents} compact />
     );
   }
+  if (subscription.status === "unknown") {
+    return null;
+  }
   if (subscription.pausedReason === "failed_deliveries") {
     return (
       <div className="pt-1">
@@ -157,7 +160,7 @@ export function SubscriptionList({
                 agencyName={name}
                 url={subscription.url}
                 paused={paused}
-                statusButton={!failing}
+                statusButton={!failing && subscription.status !== "unknown"}
               />
             </li>
           );

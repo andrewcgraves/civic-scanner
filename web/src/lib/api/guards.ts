@@ -7,6 +7,7 @@ import type {
   Recording,
   Transcript,
 } from "./client";
+import type { components } from "./v1";
 
 type Fields = Record<string, unknown>;
 
@@ -111,5 +112,214 @@ export function isMeetingDetail(value: unknown): value is MeetingDetail {
     isAgency(value.agency) &&
     (value.agenda === null || isAgenda(value.agenda)) &&
     isArrayOf(value.recordings, isRecording)
+  );
+}
+
+type Schemas = components["schemas"];
+
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isNullableDateTime(value: unknown): boolean {
+  return value === null || isDateTime(value);
+}
+
+type Tolerant<T extends string> = T | "unknown";
+
+type Wire<T, K extends keyof T> = Omit<T, K> & Record<K, string>;
+
+function member<T extends string>(
+  value: string,
+  known: readonly T[],
+): Tolerant<T> {
+  return known.find((item) => item === value) ?? "unknown";
+}
+
+export function accept<T>(
+  guard: (value: unknown) => value is T,
+): (value: unknown) => T | undefined {
+  return (value) => (guard(value) ? value : undefined);
+}
+
+type UserRole = Schemas["User"]["role"];
+
+export type User = Omit<Schemas["User"], "role" | "plan"> & {
+  role: Tolerant<UserRole>;
+  plan: Tolerant<Schemas["User"]["plan"]>;
+};
+
+const USER_ROLES: readonly UserRole[] = ["user", "admin"];
+
+const USER_PLANS: readonly Schemas["User"]["plan"][] = ["free", "paid"];
+
+function isUserWire(
+  value: unknown,
+): value is Wire<Schemas["User"], "role" | "plan"> {
+  return (
+    isObject(value) &&
+    isString(value.id) &&
+    isNullableString(value.email) &&
+    isString(value.role) &&
+    isString(value.plan) &&
+    isBoolean(value.planGranted) &&
+    isDateTime(value.createdAt)
+  );
+}
+
+export function parseUser(value: unknown): User | undefined {
+  if (!isUserWire(value)) {
+    return undefined;
+  }
+  return {
+    ...value,
+    role: member(value.role, USER_ROLES),
+    plan: member(value.plan, USER_PLANS),
+  };
+}
+
+export function isBillingRedirect(
+  value: unknown,
+): value is Schemas["BillingRedirect"] {
+  return isObject(value) && isString(value.url);
+}
+
+export type WebhookFormat = Schemas["WebhookFormat"];
+
+type WebhookStatus = Schemas["WebhookSubscription"]["status"];
+
+export type WebhookSubscription = Omit<
+  Schemas["WebhookSubscription"],
+  "format" | "status"
+> & {
+  format: Tolerant<WebhookFormat>;
+  status: Tolerant<WebhookStatus>;
+};
+
+export const WEBHOOK_FORMATS: readonly WebhookFormat[] = [
+  "standard",
+  "discord",
+  "slack",
+  "custom",
+];
+
+const WEBHOOK_STATUSES: readonly WebhookStatus[] = ["active", "paused"];
+
+function isWebhookSubscriptionWire(
+  value: unknown,
+): value is Wire<Schemas["WebhookSubscription"], "format" | "status"> {
+  return (
+    isObject(value) &&
+    isString(value.id) &&
+    value.id !== "" &&
+    isString(value.agency) &&
+    isString(value.url) &&
+    isString(value.payloadVersion) &&
+    isString(value.format) &&
+    isNullableString(value.template) &&
+    isString(value.status) &&
+    (value.prompt === undefined || isString(value.prompt)) &&
+    isNullableString(value.pausedReason) &&
+    isNullableDateTime(value.pausedAt) &&
+    isCount(value.consecutiveFailedEvents) &&
+    isDateTime(value.createdAt) &&
+    isDateTime(value.updatedAt) &&
+    isDateTime(value.secretRotatedAt)
+  );
+}
+
+export function parseWebhookSubscription(
+  value: unknown,
+): WebhookSubscription | undefined {
+  if (!isWebhookSubscriptionWire(value)) {
+    return undefined;
+  }
+  return {
+    ...value,
+    format: member(value.format, WEBHOOK_FORMATS),
+    status: member(value.status, WEBHOOK_STATUSES),
+  };
+}
+
+export function parseWebhookSubscriptionList(
+  value: unknown,
+): { subscriptions: WebhookSubscription[] } | undefined {
+  if (!isObject(value) || !Array.isArray(value.subscriptions)) {
+    return undefined;
+  }
+  const subscriptions = value.subscriptions.map(parseWebhookSubscription);
+  return subscriptions.every((item) => item !== undefined)
+    ? { subscriptions }
+    : undefined;
+}
+
+function isDeliveryAttempt(
+  value: unknown,
+): value is Schemas["WebhookDeliveryAttempt"] {
+  return (
+    isObject(value) &&
+    isCount(value.attempt) &&
+    isDateTime(value.startedAt) &&
+    isCount(value.durationMs) &&
+    (value.statusCode === null || isCount(value.statusCode)) &&
+    isNullableString(value.error) &&
+    isBoolean(value.succeeded)
+  );
+}
+
+function isWebhookDelivery(
+  value: unknown,
+): value is Schemas["WebhookDelivery"] {
+  return (
+    isObject(value) &&
+    isString(value.eventId) &&
+    isString(value.type) &&
+    isObject(value.meeting) &&
+    isString(value.meeting.id) &&
+    isString(value.meeting.title) &&
+    isDateTime(value.meeting.startsAt) &&
+    isBoolean(value.test) &&
+    isBoolean(value.succeeded) &&
+    isDateTime(value.firstAttemptAt) &&
+    isDateTime(value.lastAttemptAt) &&
+    isArrayOf(value.attempts, isDeliveryAttempt)
+  );
+}
+
+export function isWebhookDeliveryList(
+  value: unknown,
+): value is Schemas["WebhookDeliveryList"] {
+  return (
+    isObject(value) &&
+    isArrayOf(value.deliveries, isWebhookDelivery) &&
+    isNullableString(value.nextCursor)
+  );
+}
+
+function isPendingAgencySubmission(
+  value: unknown,
+): value is Schemas["PendingAgencySubmission"] {
+  return (
+    isObject(value) &&
+    isString(value.id) &&
+    value.id !== "" &&
+    isString(value.name) &&
+    isString(value.website) &&
+    isDateTime(value.submittedAt) &&
+    isObject(value.submittedBy) &&
+    isString(value.submittedBy.id) &&
+    isNullableString(value.submittedBy.email)
+  );
+}
+
+export function isPendingAgencySubmissionList(
+  value: unknown,
+): value is Schemas["PendingAgencySubmissionList"] {
+  return (
+    isObject(value) && isArrayOf(value.submissions, isPendingAgencySubmission)
   );
 }

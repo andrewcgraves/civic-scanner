@@ -170,6 +170,27 @@ describe("GET /auth/session", () => {
     });
   });
 
+  it("passes on a role and plan this build does not know as unknown", async () => {
+    mocks.callApiAsUser.mockResolvedValue({
+      status: "ok",
+      data: {
+        id: "u",
+        email: "person@example.com",
+        role: "unknown",
+        plan: "unknown",
+        planGranted: false,
+        createdAt: "x",
+      },
+    });
+
+    expect((await session()).body).toEqual({
+      signedIn: true,
+      email: "person@example.com",
+      role: null,
+      plan: null,
+    });
+  });
+
   it("calls a paid plan that comes from the grant granted", async () => {
     mocks.callApiAsUser.mockResolvedValue({
       status: "ok",

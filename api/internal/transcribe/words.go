@@ -1,6 +1,8 @@
 package transcribe
 
 import (
+	"cmp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,6 +83,29 @@ func segmentsFromWords(words []elevenLabsWord) []Segment {
 	}
 	flush()
 	return segments
+}
+
+func wordsInTimeOrder(words []elevenLabsWord) []elevenLabsWord {
+	var units [][]elevenLabsWord
+	for _, w := range words {
+		switch {
+		case w.Type != "spacing":
+			units = append(units, []elevenLabsWord{w})
+		case len(units) > 0:
+			units[len(units)-1] = append(units[len(units)-1], w)
+		}
+	}
+	byStart := func(a, b []elevenLabsWord) int { return cmp.Compare(a[0].Start, b[0].Start) }
+	if slices.IsSortedFunc(units, byStart) {
+		return words
+	}
+	slices.SortStableFunc(units, byStart)
+	for i := range units[:len(units)-1] {
+		if last := units[i][len(units[i])-1]; last.Type != "spacing" {
+			units[i] = append(units[i], elevenLabsWord{Text: " ", Type: "spacing", Start: last.End, End: last.End})
+		}
+	}
+	return slices.Concat(units...)
 }
 
 func endsSentence(text string) bool {
