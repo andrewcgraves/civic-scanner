@@ -1,3 +1,5 @@
+import "server-only";
+
 export const CALLBACK_PATH = "/auth/callback";
 export const MIN_COOKIE_PASSWORD_LENGTH = 32;
 

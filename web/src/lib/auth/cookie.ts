@@ -1,3 +1,5 @@
+import "server-only";
+
 import { workosCookieName } from "./config";
 
 const DEFAULT_SESSION_COOKIE = "wos-session";
