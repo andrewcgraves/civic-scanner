@@ -87,6 +87,10 @@ test: ## Unit tests (api with -race, web)
 	cd api && go test -race ./...
 	cd web && pnpm test
 
+.PHONY: test-pr-body
+test-pr-body: ## Test the pull request body check in .github/scripts/check-pr-body.mjs
+	node --test .github/scripts/check-pr-body.test.mjs
+
 .PHONY: test-integration
 test-integration: migrate ## Migrate, then run api integration tests (needs Postgres and the object store: make dev-db)
 	cd api && go test -tags=integration ./...
@@ -97,7 +101,7 @@ coverage: ## Unit + integration coverage for api (needs make dev-db) and web; fa
 	cd web && pnpm test:coverage
 
 .PHONY: prepush
-prepush: install lint test generate-check build ## Run before every push: install, every linter, unit tests, codegen drift, build (no Docker)
+prepush: install lint test test-pr-body generate-check build ## Run before every push: install, every linter, unit tests, codegen drift, build (no Docker)
 
 .PHONY: ci
 ci: install lint test generate-check build dev-db coverage ## Everything CI runs

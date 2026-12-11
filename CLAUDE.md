@@ -43,6 +43,7 @@ When the change touches migrations, the store, jobs or anything else integration
 ## Pull requests
 
 Pull requests are public. Follow `.github/pull_request_template.md`: a short `## Summary` of what changed, then the checklist. `gh pr create --body` bypasses the template, so write its sections into the body.
+The required `pr-body` check fails a body that lacks a filled-in `## Summary` or any checklist item; `node .github/scripts/check-pr-body.mjs body.md` runs it locally.
 
 Keep the description to the change itself, plus anything the story requires in the pull request and any merge-order constraint. Leave out how the work was produced, review findings, test logs, and risk or caveat notes; report those to the user instead.
 

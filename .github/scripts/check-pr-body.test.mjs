@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { TEMPLATE_PATH, bodyProblems } from "./check-pr-body.mjs";
+
+const SCRIPT = fileURLToPath(new URL("./check-pr-body.mjs", import.meta.url));
+const TEMPLATE = readFileSync(TEMPLATE_PATH, "utf8");
+const ITEMS = TEMPLATE.split("\n").filter((line) => line.startsWith("- [ ] "));
+const FILLED = TEMPLATE.replace(
+  "## Summary\n",
+  "## Summary\n\nAdds a CI check for pull request descriptions.\n",
+);
+
+function run(args, input) {
+  return spawnSync(process.execPath, [SCRIPT, ...args], {
+    input,
+    encoding: "utf8",
+  });
+}
+
+test("the template has a summary heading and two checklist items", () => {
+  assert.match(TEMPLATE, /^## Summary$/m);
+  assert.match(TEMPLATE, /^## Checklist$/m);
+  assert.equal(ITEMS.length, 2);
+});
+
+test("a filled-in template passes", () => {
+  assert.deepEqual(bodyProblems(FILLED, TEMPLATE), []);
+});
+
+test("ticked checklist items pass", () => {
+  const ticked = FILLED.replaceAll("- [ ] ", "- [x] ");
+  assert.deepEqual(bodyProblems(ticked, TEMPLATE), []);
+});
+
+test("Windows line endings pass", () => {
+  assert.deepEqual(bodyProblems(FILLED.replaceAll("\n", "\r\n"), TEMPLATE), []);
+});
+
+test("the unchanged template fails on its empty summary", () => {
+  assert.deepEqual(bodyProblems(TEMPLATE, TEMPLATE), [
+    "its `## Summary` section is empty",
+  ]);
+});
+
+test("a summary that is only an HTML comment is empty", () => {
+  const body = TEMPLATE.replace(
+    "## Summary\n",
+    "## Summary\n\n<!-- what changed -->\n",
+  );
+  assert.deepEqual(bodyProblems(body, TEMPLATE), [
+    "its `## Summary` section is empty",
+  ]);
+});
+
+test("a summary left as the template's placeholder fails", () => {
+  const template =
+    "## Summary\n\nDescribe the change.\n\n## Checklist\n\n- [ ] Tested.\n";
+  assert.deepEqual(bodyProblems(template, template), [
+    "its `## Summary` section is still the template's text",
+  ]);
+  assert.deepEqual(
+    bodyProblems(
+      template.replace("Describe the change.", "Fixes a typo."),
+      template,
+    ),
+    [],
+  );
+});
+
+test("a summary under a heading of another level does not count", () => {
+  for (const heading of ["# Summary", "### Summary", "Summary"]) {
+    const body = FILLED.replace("## Summary", heading);
+    assert.deepEqual(bodyProblems(body, TEMPLATE), [
+      "it has no `## Summary` section",
+    ]);
+  }
+});
+
+test("a subheading inside the summary keeps its text in the summary", () => {
+  const body = TEMPLATE.replace(
+    "## Summary\n",
+    "## Summary\n\n### Web\n\nAdds a page.\n",
+  );
+  assert.deepEqual(bodyProblems(body, TEMPLATE), []);
+});
+
+test("a heading inside a code block does not end the summary", () => {
+  const body = FILLED.replace(
+    "## Summary\n",
+    "## Summary\n\n```md\n## Checklist\n```\n",
+  ).replace(/## Checklist\n\n- \[ \][\s\S]*$/, "");
+  assert.deepEqual(bodyProblems(body, TEMPLATE), [
+    "it has no `## Checklist` section",
+  ]);
+});
+
+test("a body without the checklist fails", () => {
+  const body = "## Summary\n\nAdds a CI check for pull request descriptions.\n";
+  assert.deepEqual(bodyProblems(body, TEMPLATE), [
+    "it has no `## Checklist` section",
+  ]);
+});
+
+test("a checklist with one item deleted names that item", () => {
+  const body = FILLED.replace(`${ITEMS[1]}\n`, "");
+  const missing = ITEMS[1].slice("- [ ] ".length);
+  assert.deepEqual(bodyProblems(body, TEMPLATE), [
+    `its checklist is missing the item "${missing}"`,
+  ]);
+});
+
+test("a checklist item outside the checklist section does not count", () => {
+  const body = FILLED.replace(`${ITEMS[0]}\n`, "").replace(
+    "## Summary\n",
+    `## Summary\n\n${ITEMS[0]}\n`,
+  );
+  const missing = ITEMS[0].slice("- [ ] ".length);
+  assert.deepEqual(bodyProblems(body, TEMPLATE), [
+    `its checklist is missing the item "${missing}"`,
+  ]);
+});
+
+test("the command reads the body from stdin and exits 0 when it passes", () => {
+  const result = run([], FILLED);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("the command reads the body from a file and exits 1 with the reason", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "pr-body-")), "body.md");
+  writeFileSync(file, TEMPLATE);
+  const result = run([file], "");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /`## Summary` section is empty/);
+});
+
+test("the command fails on an empty body", () => {
+  const result = run([], "");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no `## Summary` section/);
+  assert.match(result.stderr, /no `## Checklist` section/);
+});
