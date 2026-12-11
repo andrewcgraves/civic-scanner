@@ -10,7 +10,7 @@
 
 The only exceptions:
 
-- Functional directives, which tools read: `//go:generate`, `//go:build`, `//go:embed`, bare `//nolint:<linter>`, goose `-- +goose ...` annotations, `-- squawk-ignore <rule>`, `-- migration: contract`, `eslint-disable` lines, shebangs, the `# vX.Y.Z` version after a pinned action SHA in workflows, the `## ` target descriptions in the `Makefile` (printed by `make help`), and editor type or schema directives (`# yaml-language-server: $schema=...`, `/** @type {...} */`).
+- Functional directives, which tools read: `//go:generate`, `//go:build`, `//go:embed`, bare `//nolint:<linter>`, goose `-- +goose ...` annotations, `-- squawk-ignore <rule>`, `-- migration: contract`, `eslint-disable` lines, shebangs, the Dockerfile parser directives `# syntax=` and `# escape=` on a Dockerfile's first lines, the `# vX.Y.Z` version after a pinned action SHA in workflows, the `## ` target descriptions in the `Makefile` (printed by `make help`), and editor type or schema directives (`# yaml-language-server: $schema=...`, `/** @type {...} */`).
 - Generated files, which are never edited by hand: `api/internal/httpapi/v1/api.gen.go`, `web/src/lib/api/v1.d.ts`, `web/pnpm-lock.yaml`, `pnpm-lock.yaml`.
 - `.github/workflows/dependabot-auto-merge.yml` and `.github/dependabot.yml`, whose comments the owner keeps.
 

@@ -7,7 +7,17 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const ts = createRequire(join(ROOT, "web", "package.json"))("typescript");
+function loadTypeScript() {
+  try {
+    return createRequire(join(ROOT, "web", "package.json"))("typescript");
+  } catch (error) {
+    if (error.code !== "MODULE_NOT_FOUND") throw error;
+    console.error("TypeScript is not installed: run `make install` first.");
+    process.exit(1);
+  }
+}
+
+const ts = loadTypeScript();
 
 export const EXCEPTED_FILES = new Set([
   "api/internal/httpapi/v1/api.gen.go",
@@ -40,7 +50,20 @@ const ALLOWED = {
   toml: [],
   dockerfile: [],
   makefile: [],
+  lines: [],
 };
+
+const LINE_COMMENT_FILES = new Map([
+  [".gitignore", /^\s*#/],
+  [".dockerignore", /^\s*#/],
+  [".prettierignore", /^\s*#/],
+  [".gitattributes", /^\s*#/],
+  [".env.example", /^\s*#/],
+  ["CODEOWNERS", /^\s*#/],
+  [".editorconfig", /^\s*[#;]/],
+]);
+
+const DOCKERFILE_PARSER_DIRECTIVE = /^#\s*(syntax|escape)\s*=\s*\S+\s*$/i;
 
 const PINNED_ACTION_VERSION =
   /^\s*(- )?uses: [\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/;
@@ -49,6 +72,7 @@ const MAKE_TARGET_DESCRIPTION = /^[A-Za-z_-]+:[^=#]*## \S/;
 export function languageOf(path, text) {
   const name = basename(path);
   if (name === "Makefile") return "makefile";
+  if (LINE_COMMENT_FILES.has(name)) return "lines";
   if (name === "Dockerfile" || name.startsWith("Dockerfile.")) {
     return "dockerfile";
   }
@@ -215,15 +239,65 @@ function scriptComments(path, text) {
     }));
 }
 
-function hashComments(text, { tripleQuotes, literalSingle }) {
+const PYTHON_STRING = /[rRuUbBfF]{0,2}("""|'''|"|')/y;
+const PYTHON_STATEMENT_END = /[ \t]*(#|\r?\n|$)/y;
+
+function pythonComments(text) {
+  const found = [];
+  let depth = 0;
+  let statementStart = true;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    PYTHON_STRING.lastIndex = i;
+    const string = /\w/.test(text[i - 1] ?? "")
+      ? null
+      : PYTHON_STRING.exec(text);
+    if (string) {
+      const quote = string[1];
+      let j = i + string[0].length;
+      while (j < text.length && !text.startsWith(quote, j)) {
+        if (quote.length === 1 && text[j] === "\n") break;
+        j += text[j] === "\\" ? 2 : 1;
+      }
+      const end = Math.min(j + quote.length, text.length);
+      PYTHON_STATEMENT_END.lastIndex = end;
+      if (statementStart && depth === 0 && PYTHON_STATEMENT_END.test(text)) {
+        found.push({ index: i, text: text.slice(i, end) });
+      }
+      statementStart = false;
+      i = end;
+    } else if (c === "#") {
+      const end = text.indexOf("\n", i);
+      const stop = end === -1 ? text.length : end;
+      found.push({ index: i, text: text.slice(i, stop) });
+      i = stop;
+    } else if (c === "\\") {
+      i += 2;
+    } else if (c === "\n" || (c === ";" && depth === 0)) {
+      if (depth === 0) statementStart = true;
+      i++;
+    } else if (c === " " || c === "\t" || c === "\r") {
+      i++;
+    } else {
+      if ("([{".includes(c)) depth++;
+      if (")]}".includes(c)) depth = Math.max(0, depth - 1);
+      statementStart = false;
+      i++;
+    }
+  }
+  return found;
+}
+
+function tomlComments(text) {
   const found = [];
   let i = 0;
   while (i < text.length) {
     const c = text[i];
     if (c === '"' || c === "'") {
       const triple = c.repeat(3);
-      const escapes = !(literalSingle && c === "'");
-      if (tripleQuotes && text.startsWith(triple, i)) {
+      const escapes = c !== "'";
+      if (text.startsWith(triple, i)) {
         let j = i + 3;
         while (j < text.length && !text.startsWith(triple, j)) {
           j += escapes && text[j] === "\\" ? 2 : 1;
@@ -347,12 +421,20 @@ function yamlLineComment(line) {
 }
 
 function runBlockComments(block) {
-  const body = block.lines.map((entry) => entry.line).join("\n");
+  const indent = Math.min(
+    ...block.lines
+      .filter((entry) => entry.line.trim() !== "")
+      .map((entry) => indentOf(entry.line)),
+  );
+  const body = block.lines.map((entry) => entry.line.slice(indent)).join("\n");
   return shellComments(body).map((comment) => {
     const row = body.slice(0, comment.index).split("\n").length - 1;
     const column =
       comment.index - body.lastIndexOf("\n", comment.index - 1) - 1;
-    return { index: block.lines[row].start + column, text: comment.text };
+    return {
+      index: block.lines[row].start + indent + column,
+      text: comment.text,
+    };
   });
 }
 
@@ -414,8 +496,23 @@ function makefileComments(text) {
 function dockerfileComments(text) {
   const found = [];
   let offset = 0;
+  let directives = true;
   for (const line of text.split("\n")) {
-    if (/^\s*#/.test(line)) {
+    directives &&= DOCKERFILE_PARSER_DIRECTIVE.test(line);
+    if (!directives && /^\s*#/.test(line)) {
+      found.push({ index: offset + indentOf(line), text: line.trim() });
+    }
+    offset += line.length + 1;
+  }
+  return found;
+}
+
+function lineComments(path, text) {
+  const pattern = LINE_COMMENT_FILES.get(basename(path));
+  const found = [];
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    if (pattern.test(line)) {
       found.push({ index: offset + indentOf(line), text: line.trim() });
     }
     offset += line.length + 1;
@@ -436,9 +533,9 @@ function commentsIn(language, path, text) {
     case "sql":
       return sqlComments(text);
     case "python":
-      return hashComments(text, { tripleQuotes: true, literalSingle: false });
+      return pythonComments(text);
     case "toml":
-      return hashComments(text, { tripleQuotes: true, literalSingle: true });
+      return tomlComments(text);
     case "shell":
       return shellComments(text);
     case "yaml":
@@ -447,6 +544,8 @@ function commentsIn(language, path, text) {
       return makefileComments(text);
     case "dockerfile":
       return dockerfileComments(text);
+    case "lines":
+      return lineComments(path, text);
     default:
       return [];
   }
@@ -493,7 +592,9 @@ function main() {
     findComments(path, readFileSync(join(ROOT, path), "utf8")),
   );
   for (const problem of problems) {
-    console.log(`${problem.path}:${problem.line}: ${problem.text}`);
+    console.log(
+      `${problem.path}:${problem.line}: ${problem.text.split("\n")[0]}`,
+    );
   }
   if (problems.length > 0) {
     console.log(
