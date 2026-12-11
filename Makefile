@@ -82,7 +82,7 @@ $(DEADCODE):
 
 .PHONY: lint-api
 lint-api: $(GOLANGCI_LINT) $(DEADCODE) ## go vet + golangci-lint + deadcode (the CI versions, built on first use)
-	cd api && go vet ./... && $(GOLANGCI_LINT) run
+	cd api && go vet ./... && $(GOLANGCI_LINT) config verify && $(GOLANGCI_LINT) run
 	cd api && dead="$$($(DEADCODE) -test -tags=integration ./...)" && if [ -n "$$dead" ]; then echo "$$dead"; exit 1; fi
 
 .PHONY: lint-web
