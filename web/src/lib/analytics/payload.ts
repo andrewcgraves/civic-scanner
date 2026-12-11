@@ -1,6 +1,6 @@
 import type { CaptureResult } from "posthog-js/dist/module.slim.no-external";
 
-export const ALLOWED_SEARCH_PARAMS: readonly string[] = [];
+const ALLOWED_SEARCH_PARAMS: readonly string[] = [];
 
 export const WEB_VITALS = ["CLS", "FCP", "INP", "LCP", "TTFB"] as const;
 
@@ -56,7 +56,7 @@ export function onlyAllowed(
   return {
     uuid,
     event,
-    timestamp,
+    ...(timestamp === undefined ? {} : { timestamp }),
     properties: {
       ...Object.fromEntries(
         allowed

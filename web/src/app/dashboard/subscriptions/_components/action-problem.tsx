@@ -23,7 +23,8 @@ export function ActionProblem({ state }: { state: ActionState }) {
           That could not be done right now. Please try again later.
         </Notice>
       );
-    default:
+    case "idle":
+    case "rotated":
       return null;
   }
 }

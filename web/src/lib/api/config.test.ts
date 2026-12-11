@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 async function loadBaseUrl(configured: string | undefined) {
   vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", configured);
   vi.resetModules();
-  const { apiBaseUrl } = await import("./client");
+  const { apiBaseUrl } = await import("./config");
   return apiBaseUrl;
 }
 

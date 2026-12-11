@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as AuthKit from "@workos-inc/authkit-nextjs";
 
+import type * as AuthConfig from "@/lib/auth/config";
+
 const mocks = vi.hoisted(() => ({
   authkit: vi.fn(),
   getAuthConfig: vi.fn(),
@@ -12,7 +14,10 @@ vi.mock("@workos-inc/authkit-nextjs", async (importOriginal) => ({
   ...(await importOriginal<typeof AuthKit>()),
   authkit: mocks.authkit,
 }));
-vi.mock("@/lib/auth/config", () => ({ getAuthConfig: mocks.getAuthConfig }));
+vi.mock("@/lib/auth/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof AuthConfig>()),
+  getAuthConfig: mocks.getAuthConfig,
+}));
 
 import { config, proxy } from "./proxy";
 

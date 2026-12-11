@@ -79,7 +79,7 @@ func (e *Extractor) Text(ctx context.Context, req Request) (Result, error) {
 			return Result{}, fmt.Errorf("%w: text contains %q", ErrBlocked, marker)
 		}
 		raw = decode(req.ContentType, req.Body)
-	default:
+	case kindUnknown:
 		return Result{}, fmt.Errorf("%w: %q", ErrUnsupported, req.ContentType)
 	}
 	text := Normalize(raw)

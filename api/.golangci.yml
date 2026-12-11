@@ -8,16 +8,92 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - depguard
     - errorlint
+    - exhaustive
+    - forbidigo
     - gosec
     - misspell
     - revive
+    - sloglint
     - sqlclosecheck
+  settings:
+    depguard:
+      rules:
+        stripe:
+          files:
+            - $all
+            - "!**/internal/billing/**"
+            - "!**/internal/httpapi/stripe_webhook_test.go"
+          deny:
+            - pkg: github.com/stripe/stripe-go
+              desc: Stripe is used only through internal/billing
+        anthropic:
+          files:
+            - $all
+            - "!**/internal/llm/**"
+          deny:
+            - pkg: github.com/anthropics/anthropic-sdk-go
+              desc: the Anthropic SDK is used only through internal/llm
+        minio:
+          files:
+            - $all
+            - "!**/internal/storage/**"
+          deny:
+            - pkg: github.com/minio/minio-go
+              desc: object storage is used only through internal/storage
+        featureflags:
+          files:
+            - $all
+            - "!**/internal/featureflags/**"
+            - "!**/*_test.go"
+          deny:
+            - pkg: github.com/posthog/posthog-go
+              desc: PostHog is used only through internal/featureflags
+            - pkg: github.com/open-feature/go-sdk
+              desc: OpenFeature is used only through internal/featureflags
+        pgx:
+          files:
+            - $all
+            - "!**/internal/store/**"
+            - "!**/internal/jobs/**"
+            - "!**/internal/testdb/**"
+            - "!**/cmd/worker/**"
+            - "!**/migrations/**"
+            - "!**/*integration_test.go"
+            - "!**/internal/httpapi/webhook_deliveries_test.go"
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: Postgres is used only through internal/store, internal/jobs and migrations
+    exhaustive:
+      ignore-types:
+        - ^golang\.org/x/net/html
+        - ^syscall
+        - ^github\.com/anthropics/anthropic-sdk-go
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          msg: read the environment in internal/config
+        - pattern: ^syscall\.Getenv$
+          msg: read the environment in internal/config
+        - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
+          msg: use an http.Client with a timeout
+    sloglint:
+      context: all
   exclusions:
     generated: lax
     paths:
       - '.*\.gen\.go$'
     rules:
+      - linters:
+          - forbidigo
+        path: (_test\.go|internal/(config|testbin|testdb)/.*\.go|internal/childenv/childenv\.go|internal/limit/limit\.go)$
+        text: read the environment in internal/config
+      - linters:
+          - forbidigo
+        path: (_test\.go|internal/fetch/plain\.go)$
+        text: use an http.Client with a timeout
       - linters:
           - revive
         text: "^(exported|package-comments):"
