@@ -6,10 +6,12 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry/telemetrytest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
 )
 
@@ -59,6 +61,8 @@ func TestRunServesUntilCanceled(t *testing.T) {
 	t.Setenv("PUBLIC_WEB_URL", "https://civic.example")
 	t.Setenv("STRIPE_SECRET_KEY", "sk_test_FAKE")
 	t.Setenv("STRIPE_PRICE_ID", "price_FAKE")
+	collector := telemetrytest.NewCollector(t)
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", collector.URL())
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -82,6 +86,9 @@ func TestRunServesUntilCanceled(t *testing.T) {
 	cancel()
 	if err := waitForRun(t, done); err != nil {
 		t.Fatalf("run: %v", err)
+	}
+	if spans := collector.Spans(); !slices.Contains(spans, telemetrytest.Span{Service: "civic-scanner-api", Name: "GET /v1/healthz"}) {
+		t.Errorf("exported spans = %v, want the health checks flushed on exit", spans)
 	}
 }
 

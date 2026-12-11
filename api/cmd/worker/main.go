@@ -21,11 +21,14 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
+	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
 const shutdownTimeout = 25 * time.Second
+
+var version = "dev"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -61,6 +64,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
+
+	stopTelemetry, err := telemetry.Start(ctx, cfg.Telemetry, "civic-scanner-worker", version, logger)
+	if err != nil {
+		return err
+	}
+	defer stopTelemetry()
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {
@@ -134,7 +143,7 @@ func run(ctx context.Context) error {
 	if err := client.Start(context.WithoutCancel(ctx)); err != nil {
 		return err
 	}
-	logger.InfoContext(ctx, "worker started", "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
+	logger.InfoContext(ctx, "worker started", "version", version, "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
 		"agenda_refresh_grace", cfg.Ingest.AgendaRefreshGrace.String(),
 		"pdf_extractor", pdfExtractor.Binary, "agenda_summary_tier", cfg.Summary.AgendaTier, "llm_configured", summarizer != nil, "llm_provider", cfg.LLM.Provider,
 		"audio_limit", audio.Tool.Limit, "ffmpeg", audio.Tool.FFmpeg, "yt_dlp", audio.Tool.YTDLP,

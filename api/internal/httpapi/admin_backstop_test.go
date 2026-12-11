@@ -175,6 +175,7 @@ func TestRootMiddlewareOrderKeepsTheGateLast(t *testing.T) {
 		got = append(got, middlewareName(mw))
 	}
 	want := []string{
+		"httpapi.traceRequests",
 		"middleware.RequestID",
 		"httpapi.requestLogger.func1",
 		"httpapi.recoverer.func1",

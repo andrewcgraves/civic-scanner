@@ -28,6 +28,7 @@ type Config struct {
 	Web           Web
 	Stripe        Stripe
 	Webhooks      Webhooks
+	Telemetry     Telemetry
 }
 
 func Load() (Config, error) {
@@ -87,6 +88,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.Webhooks, err = loadWebhooks(); err != nil {
+		return Config{}, err
+	}
+	if cfg.Telemetry, err = loadTelemetry(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

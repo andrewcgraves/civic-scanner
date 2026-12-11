@@ -22,6 +22,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
+	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
@@ -45,6 +46,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
+
+	stopTelemetry, err := telemetry.Start(ctx, cfg.Telemetry, "civic-scanner-api", version, logger)
+	if err != nil {
+		return err
+	}
+	defer stopTelemetry()
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {
