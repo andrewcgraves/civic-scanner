@@ -46,6 +46,23 @@ export default defineConfig([
     },
   },
   {
+    files: ["**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
+          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
+        ].map((selector) => ({
+          selector,
+          message: "Link to pages with next/link.",
+        })),
+      ],
+    },
+  },
+  {
     files: ["src/components/**"],
     rules: {
       "no-restricted-imports": [

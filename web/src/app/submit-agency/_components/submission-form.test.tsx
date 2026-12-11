@@ -85,6 +85,22 @@ describe("SubmissionForm", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("offers an empty form for another suggestion", async () => {
+    await submitWith({
+      kind: "submitted",
+      name: "Big Bear Transit",
+      website: "https://bigbeartransit.org",
+    });
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "Suggest another agency" }),
+    );
+
+    expect(screen.queryByText("Thanks, your suggestion was sent")).toBeNull();
+    expect(screen.getByLabelText("Agency name")).toHaveValue("");
+    expect(screen.getByLabelText("Website")).toHaveValue("");
+  });
+
   it("announces the success and moves focus to it", async () => {
     await submitWith({
       kind: "submitted",
