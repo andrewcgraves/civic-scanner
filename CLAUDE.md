@@ -18,9 +18,7 @@
 
 ## OpenAPI-first workflow
 
-1. Edit `openapi/v1.yaml`.
-2. Run `make generate`.
-3. Commit the spec and the generated output together. CI fails on any drift.
+Change the API in `openapi/v1.yaml`, run `make generate`, and commit the spec and the generated code together; CI fails on any drift.
 
 ## Commands
 
