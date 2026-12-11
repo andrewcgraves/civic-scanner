@@ -53,8 +53,8 @@ func TestMeetingCursorRoundTripsAnyPosition(t *testing.T) {
 
 func TestDeliveryCursorRoundTripsAnyPosition(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		subscription := anyID().Draw(t, "subscription")
-		d := WebhookDeliveryLogEntry{FirstAttemptAt: anyInstant().Draw(t, "first attempt"), EventID: anyID().Draw(t, "event")}
+		subscription := WebhookSubscriptionID{anyID().Draw(t, "subscription")}
+		d := WebhookDeliveryLogEntry{FirstAttemptAt: anyInstant().Draw(t, "first attempt"), EventID: EventID{anyID().Draw(t, "event")}}
 		got, err := decodeDeliveryCursor(encodeDeliveryCursor(subscription, d), subscription)
 		if err != nil {
 			t.Fatalf("decode: %v", err)
@@ -62,7 +62,7 @@ func TestDeliveryCursorRoundTripsAnyPosition(t *testing.T) {
 		if got.SubscriptionID != subscription || !got.FirstAttemptAt.Equal(d.FirstAttemptAt) || got.EventID != d.EventID {
 			t.Fatalf("got %+v, want %s %+v", got, subscription, d)
 		}
-		if other := anyID().Draw(t, "other subscription"); other != subscription {
+		if other := (WebhookSubscriptionID{anyID().Draw(t, "other subscription")}); other != subscription {
 			if _, err := decodeDeliveryCursor(encodeDeliveryCursor(subscription, d), other); err == nil {
 				t.Fatalf("a cursor for subscription %s decoded for %s", subscription, other)
 			}
