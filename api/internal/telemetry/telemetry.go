@@ -33,7 +33,7 @@ func Start(ctx context.Context, cfg config.Telemetry, service, version string, l
 		return nil, errors.Join(fmt.Errorf("telemetry: metric exporter: %w", err), traces.Shutdown(ctx))
 	}
 	res := resource.NewSchemaless(semconv.ServiceName(service), semconv.ServiceVersion(version))
-	tracerProvider := sdktrace.NewTracerProvider(sdktrace.WithBatcher(traces), sdktrace.WithResource(res))
+	tracerProvider := sdktrace.NewTracerProvider(sdktrace.WithBatcher(redactingExporter{traces}), sdktrace.WithResource(res))
 	meterProvider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metrics)), sdkmetric.WithResource(res))
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		logger.Warn("telemetry export failed", "error", err)

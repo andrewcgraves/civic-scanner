@@ -18,15 +18,17 @@ type Span struct {
 }
 
 type Collector struct {
-	server *httptest.Server
-	mu     sync.Mutex
-	paths  []string
-	spans  []Span
+	server   *httptest.Server
+	mu       sync.Mutex
+	paths    []string
+	spans    []Span
+	attrs    map[string][]string
+	received []byte
 }
 
 func NewCollector(t testing.TB) *Collector {
 	t.Helper()
-	c := &Collector{}
+	c := &Collector{attrs: map[string][]string{}}
 	c.server = httptest.NewServer(http.HandlerFunc(c.receive))
 	t.Cleanup(c.server.Close)
 	return c
@@ -46,25 +48,45 @@ func (c *Collector) Spans() []Span {
 	return append([]Span(nil), c.spans...)
 }
 
+func (c *Collector) AttributeKeys(span string) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string(nil), c.attrs[span]...)
+}
+
+func (c *Collector) Received() []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]byte(nil), c.received...)
+}
+
 func (c *Collector) receive(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	var spans []Span
+	var req coltrace.ExportTraceServiceRequest
 	if strings.HasSuffix(r.URL.Path, "/v1/traces") {
-		var req coltrace.ExportTraceServiceRequest
 		if err := proto.Unmarshal(body, &req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		spans = decodeSpans(&req)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.paths = append(c.paths, r.URL.Path)
-	c.spans = append(c.spans, spans...)
+	c.received = append(c.received, body...)
+	c.spans = append(c.spans, decodeSpans(&req)...)
+	for _, rs := range req.GetResourceSpans() {
+		for _, ss := range rs.GetScopeSpans() {
+			for _, s := range ss.GetSpans() {
+				for _, attr := range s.GetAttributes() {
+					c.attrs[s.GetName()] = append(c.attrs[s.GetName()], attr.GetKey())
+				}
+			}
+		}
+	}
 }
 
 func decodeSpans(req *coltrace.ExportTraceServiceRequest) []Span {
