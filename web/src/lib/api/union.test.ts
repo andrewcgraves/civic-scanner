@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { unionMembers } from "./union";
 
-const FIXTURE = resolve(process.cwd(), "src/lib/api/union-fixture.ts");
+const FIXTURE = resolve(import.meta.dirname, "union-fixture.ts");
 
 function typeErrors(list: string): string[] {
   const source = `import { unionMembers } from "./union";
