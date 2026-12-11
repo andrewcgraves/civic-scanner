@@ -39,7 +39,7 @@ Run from the repo root. `make help` lists every target.
 - `make migrate`: apply goose and River migrations to `DATABASE_URL`.
 - `make generate` / `make generate-check`: regenerate code; fail if it differs from what is committed.
 - `make prepush`: install, every linter, unit tests, codegen drift and build. No Docker needed.
-- `make lint`: `openapi-lint`, `lint-migrations`, `lint-api`, `lint-web`. `lint-api` builds the golangci-lint version CI uses into `api/bin/` on first use; do not use a globally installed one.
+- `make lint`: `openapi-lint`, `lint-migrations`, `lint-api`, `lint-web`, `lint-comments` and `lint-scripts`, with the pinned tools they use (golangci-lint, deadcode, shellcheck, actionlint) fetched into `api/bin/` on first use; do not use globally installed ones.
 - `make test`: unit tests. `make test-integration`: migrates, then runs the API integration tests (needs `make dev-db`).
 - `make coverage`: unit and integration coverage for both sides, failing below the minimums (needs `make dev-db`). See "CI and coverage" in `README.md`.
 - `make build`: build both sides.
