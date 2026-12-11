@@ -118,7 +118,7 @@ lint-web: ## eslint, prettier check, typecheck
 	cd web && pnpm lint && pnpm format:check && pnpm typecheck
 
 .PHONY: lint-comments
-lint-comments: ## Fail on any comment CLAUDE.md does not allow
+lint-comments: ## Fail on any comment outside the allowed directives
 	node --test .github/scripts/check-comments.test.mjs
 	node .github/scripts/check-comments.mjs
 
