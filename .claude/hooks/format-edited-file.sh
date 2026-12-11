@@ -24,7 +24,7 @@ run() {
 
 case "$rel" in
   api/*.go)
-    lint="$(make -s -C "$root" --no-print-directory golangci-lint-path 2>/dev/null)"
+    lint="$(make -s -C "$root" --no-print-directory print-GOLANGCI_LINT 2>/dev/null)"
     [ -x "$lint" ] || exit 0
     cd "$root/api" && run "$lint" fmt "${rel#api/}"
     ;;
