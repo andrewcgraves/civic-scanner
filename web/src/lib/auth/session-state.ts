@@ -1,7 +1,7 @@
 import { unionMembers } from "@/lib/api/union";
 import type { components } from "@/lib/api/v1";
 
-type UserRole = components["schemas"]["User"]["role"];
+export type UserRole = components["schemas"]["User"]["role"];
 
 export type UserPlan = components["schemas"]["User"]["plan"] | "granted";
 
