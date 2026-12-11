@@ -90,39 +90,33 @@ function checklistItems(lines) {
   });
 }
 
+function checklistProblems(lines, items) {
+  const present = new Set(checklistItems(lines));
+  return items
+    .filter((item) => !present.has(item))
+    .map((item) => `its checklist is missing the item "${item}"`);
+}
+
+function textProblems(name, lines, templateLines) {
+  const text = normalize(lines.join("\n"));
+  if (text === "") return [`its \`## ${name}\` section is empty`];
+  if (text === normalize(templateLines.join("\n"))) {
+    return [`its \`## ${name}\` section is still the template's text`];
+  }
+  if (!lines.some(hasText)) return [`its \`## ${name}\` section has no text`];
+  return [];
+}
+
 export function bodyProblems(body, template) {
-  const wanted = sections(template);
   const given = sections(body);
-  const problems = [];
-
-  const summary = given.get("Summary");
-  if (summary === undefined) {
-    problems.push("it has no `## Summary` section");
-  } else {
-    const text = normalize(summary.join("\n"));
-    const placeholder = normalize((wanted.get("Summary") ?? []).join("\n"));
-    if (text === "") {
-      problems.push("its `## Summary` section is empty");
-    } else if (text === placeholder) {
-      problems.push("its `## Summary` section is still the template's text");
-    } else if (!summary.some(hasText)) {
-      problems.push("its `## Summary` section has no text");
-    }
-  }
-
-  const checklist = given.get("Checklist");
-  if (checklist === undefined) {
-    problems.push("it has no `## Checklist` section");
-  } else {
-    const present = new Set(checklistItems(checklist));
-    for (const item of checklistItems(wanted.get("Checklist") ?? [])) {
-      if (!present.has(item)) {
-        problems.push(`its checklist is missing the item "${item}"`);
-      }
-    }
-  }
-
-  return problems;
+  return [...sections(template)].flatMap(([name, templateLines]) => {
+    const lines = given.get(name);
+    if (lines === undefined) return [`it has no \`## ${name}\` section`];
+    const items = checklistItems(templateLines);
+    return items.length > 0
+      ? checklistProblems(lines, items)
+      : textProblems(name, lines, templateLines);
+  });
 }
 
 function main() {
@@ -139,7 +133,7 @@ function main() {
     );
   }
   console.error(
-    "Edit the description to match .github/pull_request_template.md: a filled-in ## Summary, then the ## Checklist with every item.",
+    "Edit the description to match .github/pull_request_template.md: fill in every section and keep every checklist item.",
   );
   process.exit(1);
 }
