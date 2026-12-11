@@ -22,7 +22,7 @@ if [ "$#" -eq 0 ]; then
   exit 0
 fi
 
-reporter=tty
+reporter="tty"
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   reporter=gcc
 fi
@@ -35,7 +35,7 @@ for file in "$@"; do
   else
     args+=(--assume-in-transaction)
   fi
-  kind=expand
+  kind="expand"
   if grep -qiE '^-- migration: contract[[:space:]]*$' "$file"; then
     kind=contract
     args+=("--exclude=${CONTRACT_EXCLUDE}")

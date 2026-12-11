@@ -2,12 +2,18 @@ REDOCLY_CLI_VERSION ?= 2.78.0
 GO_COVERAGE_MIN ?= 90
 GOLANGCI_LINT_VERSION ?= v2.15.0
 DEADCODE_VERSION ?= v0.54.0
+SHELLCHECK_VERSION ?= v0.12.0
+ACTIONLINT_VERSION ?= v1.7.12
 
 GO_VERSION := $(shell awk '$$1 == "go" {print $$2}' api/go.mod)
 GOLANGCI_LINT_DIR := $(CURDIR)/api/bin/golangci-lint-$(GOLANGCI_LINT_VERSION)-go$(GO_VERSION)
 GOLANGCI_LINT := $(GOLANGCI_LINT_DIR)/golangci-lint
 DEADCODE_DIR := $(CURDIR)/api/bin/deadcode-$(DEADCODE_VERSION)-go$(GO_VERSION)
 DEADCODE := $(DEADCODE_DIR)/deadcode
+SHELLCHECK_DIR := $(CURDIR)/api/bin/shellcheck-$(SHELLCHECK_VERSION)
+SHELLCHECK := $(SHELLCHECK_DIR)/shellcheck
+ACTIONLINT_DIR := $(CURDIR)/api/bin/actionlint-$(ACTIONLINT_VERSION)-go$(GO_VERSION)
+ACTIONLINT := $(ACTIONLINT_DIR)/actionlint
 
 DATABASE_URL ?= postgres://civic:civic@localhost:5432/civic?sslmode=disable
 export DATABASE_URL
@@ -82,8 +88,20 @@ lint-comments: ## Fail on any comment CLAUDE.md does not allow
 	node --test .github/scripts/check-comments.test.mjs
 	node .github/scripts/check-comments.mjs
 
+$(SHELLCHECK):
+	mkdir -p $(SHELLCHECK_DIR)
+	curl -fsSL https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/shellcheck-$(SHELLCHECK_VERSION).$$(uname -s | tr A-Z a-z).$$(uname -m | sed s/arm64/aarch64/).tar.gz | tar -xz --strip-components 1 -C $(SHELLCHECK_DIR) shellcheck-$(SHELLCHECK_VERSION)/shellcheck
+
+$(ACTIONLINT):
+	GOBIN=$(ACTIONLINT_DIR) GOTOOLCHAIN=go$(GO_VERSION) go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+
+.PHONY: lint-scripts
+lint-scripts: $(SHELLCHECK) $(ACTIONLINT) ## shellcheck the shell scripts, actionlint the workflows (pinned, fetched on first use)
+	$(SHELLCHECK) --exclude=SC1090 .github/scripts/*.sh $$(grep -lE '^#!.*\b(ba)?sh\b' .claude/skills/*/scripts/*)
+	$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
+
 .PHONY: lint
-lint: openapi-lint lint-migrations lint-api lint-web lint-comments ## Run every linter
+lint: openapi-lint lint-migrations lint-api lint-web lint-comments lint-scripts ## Run every linter
 
 .PHONY: build
 build: ## Build api and web
