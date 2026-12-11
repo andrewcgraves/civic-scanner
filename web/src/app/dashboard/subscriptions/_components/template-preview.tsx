@@ -19,7 +19,7 @@ import { BUTTON, INPUT } from "./styles";
 
 export const PREVIEW_DELAY_MS = 500;
 
-export type PreviewView =
+type PreviewView =
   PreviewState | { kind: "checking"; body: string | undefined };
 
 interface Answer {

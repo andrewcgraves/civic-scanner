@@ -1,10 +1,13 @@
 REDOCLY_CLI_VERSION ?= 2.78.0
 GO_COVERAGE_MIN ?= 90
 GOLANGCI_LINT_VERSION ?= v2.15.0
+DEADCODE_VERSION ?= v0.54.0
 
 GO_VERSION := $(shell awk '$$1 == "go" {print $$2}' api/go.mod)
 GOLANGCI_LINT_DIR := $(CURDIR)/api/bin/golangci-lint-$(GOLANGCI_LINT_VERSION)-go$(GO_VERSION)
 GOLANGCI_LINT := $(GOLANGCI_LINT_DIR)/golangci-lint
+DEADCODE_DIR := $(CURDIR)/api/bin/deadcode-$(DEADCODE_VERSION)-go$(GO_VERSION)
+DEADCODE := $(DEADCODE_DIR)/deadcode
 
 DATABASE_URL ?= postgres://civic:civic@localhost:5432/civic?sslmode=disable
 export DATABASE_URL
@@ -62,9 +65,13 @@ lint-migrations: ## Lint SQL migrations with Squawk
 $(GOLANGCI_LINT):
 	GOBIN=$(GOLANGCI_LINT_DIR) GOTOOLCHAIN=go$(GO_VERSION) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
+$(DEADCODE):
+	GOBIN=$(DEADCODE_DIR) GOTOOLCHAIN=go$(GO_VERSION) go install golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION)
+
 .PHONY: lint-api
-lint-api: $(GOLANGCI_LINT) ## go vet + golangci-lint (the CI version, built on first use)
+lint-api: $(GOLANGCI_LINT) $(DEADCODE) ## go vet + golangci-lint + deadcode (the CI versions, built on first use)
 	cd api && go vet ./... && $(GOLANGCI_LINT) run
+	cd api && dead="$$($(DEADCODE) -test -tags=integration ./...)" && if [ -n "$$dead" ]; then echo "$$dead"; exit 1; fi
 
 .PHONY: lint-web
 lint-web: ## eslint, prettier check, typecheck

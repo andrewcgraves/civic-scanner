@@ -21,7 +21,7 @@ import { PromptField } from "./prompt-field";
 import { SecretPanel } from "./secret-panel";
 import { BUTTON, INPUT } from "./styles";
 
-export interface AgencyOption {
+interface AgencyOption {
   slug: string;
   name: string;
 }

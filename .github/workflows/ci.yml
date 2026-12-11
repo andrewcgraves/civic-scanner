@@ -16,6 +16,7 @@ env:
   REDOCLY_CLI_VERSION: "2.78.0"
   SQUAWK_VERSION: "2.72.0"
   GOLANGCI_LINT_VERSION: "v2.15.0"
+  DEADCODE_VERSION: "v0.54.0"
   GO_COVERAGE_MIN: "90"
   REDOCLY_TELEMETRY: "off"
   NEXT_TELEMETRY_DISABLED: "1"
@@ -108,6 +109,14 @@ jobs:
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           working-directory: api
+      - name: deadcode
+        run: |
+          go install "golang.org/x/tools/cmd/deadcode@${DEADCODE_VERSION}"
+          dead="$("$(go env GOPATH)/bin/deadcode" -test -tags=integration ./...)"
+          if [ -n "$dead" ]; then
+            echo "$dead"
+            exit 1
+          fi
       - name: Unit tests with coverage
         env:
           GO_COVERAGE_MIN: "0"

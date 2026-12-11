@@ -10,7 +10,7 @@ export const TEMPLATE_REQUIRED =
 const MESSAGE_LIMIT = 300;
 const EXCERPT_LIMIT = 120;
 
-export interface Placeholder {
+interface Placeholder {
   name: string;
   hint: string;
 }
@@ -242,7 +242,7 @@ function placeholderProblem(
   };
 }
 
-export const TEMPLATE_CODES = [
+const TEMPLATE_CODES = [
   "template_required",
   "template_too_large",
   "invalid_template_json",
