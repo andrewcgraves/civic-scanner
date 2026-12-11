@@ -12,6 +12,12 @@ DEADCODE_DIR := $(CURDIR)/api/bin/deadcode-$(DEADCODE_VERSION)-go$(GO_VERSION)
 DEADCODE := $(DEADCODE_DIR)/deadcode
 SHELLCHECK_DIR := $(CURDIR)/api/bin/shellcheck-$(SHELLCHECK_VERSION)
 SHELLCHECK := $(SHELLCHECK_DIR)/shellcheck
+SHELLCHECK_PLATFORM := $(shell uname -s | tr A-Z a-z).$(shell uname -m | sed s/arm64/aarch64/)
+SHELLCHECK_SHA256_linux.x86_64 := 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
+SHELLCHECK_SHA256_linux.aarch64 := 67c620344c90f87fe229844d537bc45499c9e6bb93efeb136d0ccf05b6f51aed
+SHELLCHECK_SHA256_darwin.x86_64 := 5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65
+SHELLCHECK_SHA256_darwin.aarch64 := c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307
+SHELLCHECK_SHA256 ?= $(SHELLCHECK_SHA256_$(SHELLCHECK_PLATFORM))
 ACTIONLINT_DIR := $(CURDIR)/api/bin/actionlint-$(ACTIONLINT_VERSION)-go$(GO_VERSION)
 ACTIONLINT := $(ACTIONLINT_DIR)/actionlint
 
@@ -89,8 +95,14 @@ lint-comments: ## Fail on any comment CLAUDE.md does not allow
 	node .github/scripts/check-comments.mjs
 
 $(SHELLCHECK):
+	@if [ -z "$(SHELLCHECK_SHA256)" ]; then echo "No pinned shellcheck $(SHELLCHECK_VERSION) checksum for $(SHELLCHECK_PLATFORM)."; exit 1; fi
 	mkdir -p $(SHELLCHECK_DIR)
-	curl -fsSL https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/shellcheck-$(SHELLCHECK_VERSION).$$(uname -s | tr A-Z a-z).$$(uname -m | sed s/arm64/aarch64/).tar.gz | tar -xz --strip-components 1 -C $(SHELLCHECK_DIR) shellcheck-$(SHELLCHECK_VERSION)/shellcheck
+	tmp="$$(mktemp -d $(SHELLCHECK_DIR).XXXXXX)" && trap 'rm -rf "$$tmp"' EXIT && \
+	curl -fsSL -o "$$tmp/shellcheck.tar.gz" https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/shellcheck-$(SHELLCHECK_VERSION).$(SHELLCHECK_PLATFORM).tar.gz && \
+	actual="$$(shasum -a 256 "$$tmp/shellcheck.tar.gz" | cut -d ' ' -f 1)" && \
+	if [ "$$actual" != "$(SHELLCHECK_SHA256)" ]; then echo "shellcheck $(SHELLCHECK_VERSION) $(SHELLCHECK_PLATFORM) checksum mismatch: expected $(SHELLCHECK_SHA256), got $$actual."; exit 1; fi && \
+	tar -xzf "$$tmp/shellcheck.tar.gz" --strip-components 1 -C "$$tmp" shellcheck-$(SHELLCHECK_VERSION)/shellcheck && \
+	mv "$$tmp/shellcheck" $(SHELLCHECK)
 
 $(ACTIONLINT):
 	GOBIN=$(ACTIONLINT_DIR) GOTOOLCHAIN=go$(GO_VERSION) go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
