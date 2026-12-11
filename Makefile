@@ -77,8 +77,13 @@ lint-api: $(GOLANGCI_LINT) $(DEADCODE) ## go vet + golangci-lint + deadcode (the
 lint-web: ## eslint, prettier check, typecheck
 	cd web && pnpm lint && pnpm format:check && pnpm typecheck
 
+.PHONY: lint-comments
+lint-comments: ## Fail on any comment CLAUDE.md does not allow
+	node --test .github/scripts/check-comments.test.mjs
+	node .github/scripts/check-comments.mjs
+
 .PHONY: lint
-lint: openapi-lint lint-migrations lint-api lint-web ## Run every linter
+lint: openapi-lint lint-migrations lint-api lint-web lint-comments ## Run every linter
 
 .PHONY: build
 build: ## Build api and web
