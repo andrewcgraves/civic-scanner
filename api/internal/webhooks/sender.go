@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 	"github.com/andrewcgraves/civic-scanner/api/internal/netguard"
@@ -104,7 +105,7 @@ func NewSender(userAgent string, opts ...SenderOption) *Sender {
 }
 
 func (s *Sender) Send(ctx context.Context, req Request) Result {
-	start := time.Now()
+	start := clock.System{}.Now()
 	result := s.send(ctx, req)
 	result.Duration = time.Since(start)
 	return result

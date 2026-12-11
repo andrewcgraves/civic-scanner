@@ -13,9 +13,9 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/agendadiff"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
 )
@@ -69,7 +69,7 @@ type DescribeAgendaChangeWorker struct {
 
 	logger     *slog.Logger
 	store      changeStore
-	clock      sources.Clock
+	clock      clock.Clock
 	llm        llm.Client
 	tier       llm.Tier
 	llmTimeout time.Duration
@@ -222,7 +222,7 @@ type EnqueueAgendaChangesWorker struct {
 
 	logger *slog.Logger
 	store  changeSweepStore
-	clock  sources.Clock
+	clock  clock.Clock
 	queue  string
 }
 
@@ -272,7 +272,7 @@ func (w *EnqueueAgendaChangesWorker) Work(ctx context.Context, job *river.Job[En
 	return nil
 }
 
-func periodicChangeSweep(clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicChangeSweep(clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueAgendaChangesArgs{Slot: clock.Now().UTC().Truncate(changeSweepInterval)}, &river.InsertOpts{Queue: queue}
 	}

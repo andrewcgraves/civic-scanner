@@ -11,6 +11,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
@@ -90,7 +91,7 @@ func run(ctx context.Context) error {
 	fetcher := fetch.NewFallback(fetch.NewPlain(cfg.Fetch, fetch.WithLogger(logger)), firecrawl)
 	audio := media.NewDownloader(cfg.Audio, cfg.Fetch.UserAgent)
 	pdfExtractor := extract.NewSubprocess(cfg.Extract)
-	registry := sources.NewRegistry(sources.Deps{Fetcher: fetcher, Clock: sources.SystemClock{}, Logger: logger}, adapters)
+	registry := sources.NewRegistry(sources.Deps{Fetcher: fetcher, Clock: clock.UTC{}, Logger: logger}, adapters)
 	var summarizer llm.Client
 	if cfg.LLM.APIKey.IsSet() {
 		summarizer = llm.New(cfg.LLM)
@@ -155,7 +156,7 @@ func run(ctx context.Context) error {
 		logger.WarnContext(ctx, "object storage not configured: download_audio jobs will be cancelled; set the STORAGE_* variables before turning on the flag",
 			"flag", featureflags.DownloadAudio, "flag_on_now", featureflags.Enabled(ctx, featureflags.DownloadAudio))
 	}
-	if removed, err := jobs.SweepAudioTemp("", cfg.Audio.Timeout+time.Hour, time.Now()); err != nil {
+	if removed, err := jobs.SweepAudioTemp("", cfg.Audio.Timeout+time.Hour, clock.System{}.Now()); err != nil {
 		logger.WarnContext(ctx, "stale audio temp directories not swept", "error", err)
 	} else if removed > 0 {
 		logger.InfoContext(ctx, "stale audio temp directories removed", "count", removed)

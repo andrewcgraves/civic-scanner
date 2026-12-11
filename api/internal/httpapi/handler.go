@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -53,7 +54,7 @@ type Handler struct {
 	webhookSealer    *webhooks.Sealer
 	webhookAddresses webhooks.AddressCheck
 	webhookTestQueue store.WebhookTestQueue
-	now              func() time.Time
+	clock            clock.Clock
 
 	stripeEvents       StripeEventReceiver
 	submissionFollowUp store.SubmissionFollowUp
@@ -76,7 +77,7 @@ func WithSubmissionFollowUp(f store.SubmissionFollowUp) HandlerOption {
 func NewHandler(s Store, logger *slog.Logger, version string, opts ...HandlerOption) *Handler {
 	h := &Handler{
 		store: s, logger: logger, version: version, auth: &auth.Verifier{}, enabled: featureflags.Enabled, feeds: newFeedCache(), billing: &billing.Service{}, stripeEvents: &billing.Webhook{},
-		now: time.Now,
+		clock: clock.System{},
 	}
 	for _, opt := range opts {
 		opt(h)

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -148,7 +149,7 @@ func TestNilRegistryHasNoAdapters(t *testing.T) {
 }
 
 func TestSystemClockIsUTC(t *testing.T) {
-	now := sources.SystemClock{}.Now()
+	now := clock.UTC{}.Now()
 	if now.Location() != time.UTC || time.Since(now) > time.Minute {
 		t.Errorf("SystemClock.Now() = %v", now)
 	}

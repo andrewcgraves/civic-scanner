@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/open-feature/go-sdk/openfeature"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -150,7 +151,7 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 		Sender:    f.sender,
 		Addresses: webhooks.AddressCheck{Resolver: publicResolver{}},
 		Enabled:   func(_ context.Context, flag featureflags.Key) bool { return !f.flagsOff[flag] },
-		Now:       func() time.Time { return deliveryNow },
+		Clock:     clock.Func(func() time.Time { return deliveryNow }),
 		Logger:    slog.New(slog.NewJSONHandler(f.logs, nil)),
 	}
 	return f

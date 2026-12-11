@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/migrations"
@@ -39,9 +40,9 @@ func Pool(t testing.TB) *pgxpool.Pool {
 
 func WaitForJobState(t testing.TB, pool *pgxpool.Pool, jobID int64, want string) {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := clock.System{}.Now().Add(15 * time.Second)
 	var state string
-	for time.Now().Before(deadline) {
+	for (clock.System{}).Now().Before(deadline) {
 		if err := pool.QueryRow(t.Context(), `SELECT state FROM river_job WHERE id = $1`, jobID).Scan(&state); err != nil {
 			t.Fatalf("query job %d: %v", jobID, err)
 		}

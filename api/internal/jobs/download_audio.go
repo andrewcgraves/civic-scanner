@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -116,7 +117,7 @@ func (NoAudioFollowUp) AudioStored(context.Context, pgx.Tx, store.Recording) err
 type EnqueueDownloadAudio struct {
 	Queue   string
 	Store   *store.Store
-	Clock   sources.Clock
+	Clock   clock.Clock
 	Enabled featureflags.Func
 }
 
@@ -149,7 +150,7 @@ func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 
 func (e EnqueueDownloadAudio) now() time.Time {
 	if e.Clock == nil {
-		return time.Now()
+		return clock.System{}.Now()
 	}
 	return e.Clock.Now()
 }
@@ -198,7 +199,7 @@ type DownloadAudioWorker struct {
 	store      *store.Store
 	storage    storage.Store
 	downloader AudioDownloader
-	clock      sources.Clock
+	clock      clock.Clock
 	enabled    featureflags.Func
 	followUp   AudioFollowUp
 	timeout    time.Duration

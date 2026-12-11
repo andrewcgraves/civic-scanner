@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 )
 
@@ -45,17 +46,9 @@ type Adapter interface {
 	Meetings(ctx context.Context, window Window) ([]Meeting, error)
 }
 
-type Clock interface {
-	Now() time.Time
-}
-
-type SystemClock struct{}
-
-func (SystemClock) Now() time.Time { return time.Now().UTC() }
-
 type Deps struct {
 	Fetcher fetch.Fetcher
-	Clock   Clock
+	Clock   clock.Clock
 	Logger  *slog.Logger
 }
 

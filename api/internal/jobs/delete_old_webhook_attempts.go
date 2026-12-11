@@ -7,8 +7,8 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -42,7 +42,7 @@ type DeleteOldWebhookAttemptsWorker struct {
 
 	logger  *slog.Logger
 	store   webhookAttemptRetentionStore
-	clock   sources.Clock
+	clock   clock.Clock
 	enabled featureflags.Func
 }
 
@@ -80,7 +80,7 @@ func (w *DeleteOldWebhookAttemptsWorker) Work(ctx context.Context, job *river.Jo
 	return nil
 }
 
-func periodicWebhookAttemptRetention(schedule dailySchedule, clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicWebhookAttemptRetention(schedule dailySchedule, clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return DeleteOldWebhookAttemptsArgs{Slot: schedule.last(clock.Now().Add(scheduleSlack))}, &river.InsertOpts{Queue: queue}
 	}

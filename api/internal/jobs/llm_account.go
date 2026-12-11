@@ -10,8 +10,8 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 )
 
 const (
@@ -31,7 +31,7 @@ func (e *llmPausedError) Error() string {
 }
 
 type llmBreaker struct {
-	clock    sources.Clock
+	clock    clock.Clock
 	cooldown time.Duration
 
 	mu    sync.Mutex
@@ -51,7 +51,7 @@ type admission struct {
 	probe bool
 }
 
-func newLLMBreaker(clock sources.Clock, cooldown time.Duration) *llmBreaker {
+func newLLMBreaker(clock clock.Clock, cooldown time.Duration) *llmBreaker {
 	return &llmBreaker{clock: clock, cooldown: cooldown, state: map[string]*breakerState{}}
 }
 

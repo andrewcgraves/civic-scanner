@@ -159,7 +159,7 @@ func preview(t *testing.T, env webhookEnv, body string) (int, v1.WebhookTemplate
 
 func TestPreviewWebhookTemplate(t *testing.T) {
 	clock := &testClock{now: time.Date(2026, 11, 20, 12, 30, 0, 0, time.UTC)}
-	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, WithClock(clock.Now))
+	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, WithClock(clock))
 	template := `{"t":"{{event.label}} | {{meeting.title}} | {{agency.name}} ({{agency.slug}}) | {{agenda.version}} | {{agenda.changeNote}} | {{event.test}} | {{meeting.link}}","n":1.5}`
 	status, out, _ := preview(t, env, `{"type":"agenda_changed","template":`+jsonString(t, template)+`}`)
 	if status != http.StatusOK || out.Type != v1.WebhookAgendaChanged {

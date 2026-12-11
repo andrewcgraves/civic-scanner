@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -22,8 +23,8 @@ func WithWebhookTestQueue(q store.WebhookTestQueue) HandlerOption {
 	return func(h *Handler) { h.webhookTestQueue = q }
 }
 
-func WithClock(now func() time.Time) HandlerOption {
-	return func(h *Handler) { h.now = now }
+func WithClock(c clock.Clock) HandlerOption {
+	return func(h *Handler) { h.clock = c }
 }
 
 func retryAfterSeconds(wait time.Duration) int {

@@ -15,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 )
 
 const (
@@ -206,7 +208,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	rc := http.NewResponseController(w)
 	_ = g.copy(resp.Body, head, idle, func(p []byte) error {
-		_ = rc.SetWriteDeadline(time.Now().Add(g.cfg.IdleTimeout))
+		_ = rc.SetWriteDeadline(clock.System{}.Now().Add(g.cfg.IdleTimeout))
 		_, err := w.Write(p) //nolint:gosec
 		return err
 	})

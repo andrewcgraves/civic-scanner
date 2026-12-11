@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
@@ -218,7 +219,7 @@ func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[Transcr
 
 	checkpoint := newChunkCheckpoint(w.storage, logger, TranscriptObjectsPrefix(id),
 		ChunkCheckpointPrefix(id, info, CheckpointInputs{Model: w.settings.Model, ProviderOptions: w.settings.ProviderOptions}))
-	started := time.Now()
+	started := clock.System{}.Now()
 	t, err := w.transcribe(ctx, path, dir, checkpoint)
 	if errors.Is(err, transcribe.ErrNotConfigured) {
 		logger.InfoContext(ctx, "transcription skipped: transcription not configured")

@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 )
@@ -97,7 +97,7 @@ func (w *EnqueueTranscriptionsWorker) Work(ctx context.Context, job *river.Job[E
 	return nil
 }
 
-func periodicTranscriptSweep(clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicTranscriptSweep(clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueTranscriptionsArgs{Slot: clock.Now().UTC().Truncate(transcriptSweepInterval)}, &river.InsertOpts{Queue: queue}
 	}

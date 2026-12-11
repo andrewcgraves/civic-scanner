@@ -16,6 +16,7 @@ import (
 	"github.com/open-feature/go-sdk/openfeature"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -87,7 +88,7 @@ func TestTheFlagIsCheckedBeforeTheCache(t *testing.T) {
 
 func testCache(now *time.Time) *feedCache {
 	c := newFeedCache()
-	c.now = func() time.Time { return *now }
+	c.clock = clock.Func(func() time.Time { return *now })
 	return c
 }
 
@@ -274,7 +275,7 @@ func TestRendererCanHoldAgendaItemsUntilTheirSummary(t *testing.T) {
 	now := time.Date(2027, 1, 22, 17, 0, 0, 0, time.UTC)
 	feed := goldenFeed()
 	feed.Items[2].AgendaSummary = nil
-	r := feedRenderer{webURL: testWebURL, now: func() time.Time { return now }, summaryGrace: 2 * time.Hour}
+	r := feedRenderer{webURL: testWebURL, clock: clock.Func(func() time.Time { return now }), summaryGrace: 2 * time.Hour}
 	body, err := r.render(feed)
 	if err != nil {
 		t.Fatal(err)

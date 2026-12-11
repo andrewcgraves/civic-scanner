@@ -13,9 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
@@ -103,7 +103,7 @@ func (w *EnqueueWebhookFanOutsWorker) Work(ctx context.Context, job *river.Job[E
 	return nil
 }
 
-func periodicWebhookSweep(clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicWebhookSweep(clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueWebhookFanOutsArgs{Slot: clock.Now().UTC().Truncate(webhookSweepInterval)}, &river.InsertOpts{Queue: queue}
 	}
@@ -221,7 +221,7 @@ type DeliverWebhookWorker struct {
 	river.WorkerDefaults[DeliverWebhookArgs]
 
 	delivery *webhooks.Delivery
-	clock    sources.Clock
+	clock    clock.Clock
 }
 
 func (w *DeliverWebhookWorker) Timeout(*river.Job[DeliverWebhookArgs]) time.Duration {

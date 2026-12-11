@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -44,7 +44,7 @@ type EnqueueTranscriptSummariesWorker struct {
 
 	logger  *slog.Logger
 	store   transcriptSummarySweepStore
-	clock   sources.Clock
+	clock   clock.Clock
 	llm     llm.Client
 	enabled featureflags.Func
 	queue   string
@@ -101,7 +101,7 @@ func (w *EnqueueTranscriptSummariesWorker) Work(ctx context.Context, job *river.
 	return nil
 }
 
-func periodicTranscriptSummarySweep(clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicTranscriptSummarySweep(clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueTranscriptSummariesArgs{Slot: clock.Now().UTC().Truncate(transcriptSummarySweepInterval)}, &river.InsertOpts{Queue: queue}
 	}

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
@@ -51,20 +52,20 @@ type Verifier struct {
 	issuers  []string
 	audience string
 	keys     *jwks
-	now      func() time.Time
+	clock    clock.Clock
 }
 
 type Option func(*options)
 
 type options struct {
 	client *http.Client
-	now    func() time.Time
+	clock  clock.Clock
 	logger *slog.Logger
 }
 
 func WithHTTPClient(c *http.Client) Option { return func(o *options) { o.client = c } }
 
-func WithClock(now func() time.Time) Option { return func(o *options) { o.now = now } }
+func WithClock(c clock.Clock) Option { return func(o *options) { o.clock = c } }
 
 func WithLogger(l *slog.Logger) Option { return func(o *options) { o.logger = l } }
 
@@ -80,7 +81,7 @@ func New(cfg config.WorkOS, opts ...Option) (*Verifier, error) {
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return nil, fmt.Errorf("auth: JWKS URL must be https, got %q", jwksURL)
 	}
-	o := options{now: time.Now, logger: slog.New(slog.DiscardHandler)}
+	o := options{clock: clock.System{}, logger: slog.New(slog.DiscardHandler)}
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -95,8 +96,8 @@ func New(cfg config.WorkOS, opts ...Option) (*Verifier, error) {
 		clientID: cfg.ClientID,
 		issuers:  slices.Clone(cfg.Issuers),
 		audience: cfg.Audience,
-		keys:     newJWKS(jwksURL, &pinned, o.now, o.logger),
-		now:      o.now,
+		keys:     newJWKS(jwksURL, &pinned, o.clock, o.logger),
+		clock:    o.clock,
 	}, nil
 }
 
@@ -189,7 +190,7 @@ type claims struct {
 }
 
 func (v *Verifier) check(c claims) error {
-	now := v.now()
+	now := v.clock.Now()
 	switch {
 	case !slices.Contains(v.issuers, c.Issuer):
 		return invalid("issuer")

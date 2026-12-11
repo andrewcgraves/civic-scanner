@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -76,7 +77,7 @@ type rssGUID struct {
 
 type feedRenderer struct {
 	webURL       string
-	now          func() time.Time
+	clock        clock.Clock
 	summaryGrace time.Duration
 	maxBytes     int
 }
@@ -203,7 +204,7 @@ func (r feedRenderer) item(event store.FeedItem, agencyName string) (rssItem, bo
 }
 
 func (r feedRenderer) agendaReady(event store.FeedItem) bool {
-	return r.summaryGrace <= 0 || event.AgendaSummary != nil || r.now().Sub(event.OccurredAt) >= r.summaryGrace
+	return r.summaryGrace <= 0 || event.AgendaSummary != nil || r.clock.Now().Sub(event.OccurredAt) >= r.summaryGrace
 }
 
 func summaryParagraphs(summary *string) []string {

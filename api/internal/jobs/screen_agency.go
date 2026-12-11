@@ -12,9 +12,9 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/screen"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -73,7 +73,7 @@ type ScreenAgencyWorker struct {
 	logger   *slog.Logger
 	store    *store.Store
 	screener screen.Screener
-	clock    sources.Clock
+	clock    clock.Clock
 	enabled  featureflags.Func
 }
 

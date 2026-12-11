@@ -19,6 +19,8 @@ linters:
       forbid:
         - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
           msg: build clients with internal/httpclient
+        - pattern: ^time\.Now$
+          msg: read the time through a clock.Clock from internal/clock
   exclusions:
     generated: lax
     paths:
@@ -27,6 +29,9 @@ linters:
       - linters:
           - forbidigo
         path: _test\.go
+      - linters:
+          - forbidigo
+        path: internal/clock/
       - linters:
           - revive
         text: "^(exported|package-comments):"

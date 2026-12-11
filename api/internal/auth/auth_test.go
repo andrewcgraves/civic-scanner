@@ -49,17 +49,17 @@ func rsaKey(t testing.TB, i int) *rsa.PrivateKey {
 	return testKeys[i]
 }
 
-type clock struct{ now atomic.Int64 }
+type testClock struct{ now atomic.Int64 }
 
-func newClock() *clock {
-	c := &clock{}
+func newClock() *testClock {
+	c := &testClock{}
 	c.now.Store(time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC).UnixNano())
 	return c
 }
 
-func (c *clock) Now() time.Time             { return time.Unix(0, c.now.Load()).UTC() }
-func (c *clock) Advance(d time.Duration)    { c.now.Add(int64(d)) }
-func (c *clock) unix(d time.Duration) int64 { return c.Now().Add(d).Unix() }
+func (c *testClock) Now() time.Time             { return time.Unix(0, c.now.Load()).UTC() }
+func (c *testClock) Advance(d time.Duration)    { c.now.Add(int64(d)) }
+func (c *testClock) unix(d time.Duration) int64 { return c.Now().Add(d).Unix() }
 
 type jwksServer struct {
 	*httptest.Server
@@ -150,7 +150,7 @@ func rs256(kid string) map[string]any {
 	return map[string]any{"alg": "RS256", "typ": "JWT", "kid": kid}
 }
 
-func validClaims(c *clock) map[string]any {
+func validClaims(c *testClock) map[string]any {
 	return map[string]any{
 		"iss":         testIssuer,
 		"sub":         "user_01TEST",
@@ -182,7 +182,7 @@ func with(claims map[string]any, key string, value any) map[string]any {
 
 type fixture struct {
 	t      *testing.T
-	clock  *clock
+	clock  *testClock
 	server *jwksServer
 	v      *Verifier
 }
@@ -196,7 +196,7 @@ func newFixture(t *testing.T, mutate ...func(*config.WorkOS)) *fixture {
 	for _, m := range mutate {
 		m(&cfg)
 	}
-	v, err := New(cfg, WithHTTPClient(srv.Client()), WithClock(c.Now))
+	v, err := New(cfg, WithHTTPClient(srv.Client()), WithClock(c))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -748,7 +748,7 @@ func TestJWKSRefreshFailureIsLoggedOncePerAttempt(t *testing.T) {
 	f := newFixture(t)
 	f.server.set(func(s *jwksServer) { s.status = http.StatusBadGateway })
 	v, err := New(config.WorkOS{ClientID: testClientID, BaseURL: f.server.URL, Issuers: []string{testIssuer}},
-		WithHTTPClient(f.server.Client()), WithClock(f.clock.Now), WithLogger(logger))
+		WithHTTPClient(f.server.Client()), WithClock(f.clock), WithLogger(logger))
 	if err != nil {
 		t.Fatal(err)
 	}

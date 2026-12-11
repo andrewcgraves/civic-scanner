@@ -22,6 +22,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
@@ -151,7 +152,7 @@ func TestWebhookDeliveryLogAndQueuedTestAgainstPostgres(t *testing.T) {
 		Sealer:    sealer,
 		Sender:    webhooks.NewSender("civic-scanner-test", receiver.SenderOptions()...),
 		Addresses: receiver.AddressCheck(),
-		Now:       time.Now,
+		Clock:     clock.System{},
 		Logger:    slog.New(slog.DiscardHandler),
 	}
 	s := newAuthServer(t, webhookFlagsOn,

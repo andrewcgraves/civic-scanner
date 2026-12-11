@@ -30,7 +30,7 @@ const monthNames = `january|february|march|april|may|june|july|august|september|
 var (
 	namedDate   = regexp.MustCompile(`(?i)\b(` + monthNames + `)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*(\d{4})\b`)
 	slashedDate = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})/(\d{4})\b`)
-	clock       = regexp.MustCompile(`(?i)\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\b\.?`)
+	clockTime   = regexp.MustCompile(`(?i)\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\b\.?`)
 	noon        = regexp.MustCompile(`(?i)\bnoon\b`)
 	weekday     = regexp.MustCompile(`(?i)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b\.?`)
 	slug        = regexp.MustCompile(`^(` + monthNames + `)(\d{4})([a-z]+)$`)
@@ -111,7 +111,7 @@ func parseWhen(text string) when {
 	}
 
 	w.timeText = strings.IndexFunc(rest, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0
-	if m := clock.FindStringSubmatch(rest); m != nil {
+	if m := clockTime.FindStringSubmatch(rest); m != nil {
 		h, _ := strconv.Atoi(m[1])
 		mi := 0
 		if m[2] != "" {

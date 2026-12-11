@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -47,7 +47,7 @@ type DeleteExpiredAudioWorker struct {
 	logger  *slog.Logger
 	store   audioRetentionStore
 	storage storage.Store
-	clock   sources.Clock
+	clock   clock.Clock
 	enabled featureflags.Func
 }
 
@@ -104,7 +104,7 @@ func (w *DeleteExpiredAudioWorker) delete(ctx context.Context, logger *slog.Logg
 	return fmt.Errorf("mark audio of recording %s deleted: %w", rec.ID, err)
 }
 
-func periodicAudioRetention(schedule dailySchedule, clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicAudioRetention(schedule dailySchedule, clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return DeleteExpiredAudioArgs{Slot: schedule.last(clock.Now().Add(scheduleSlack))}, &river.InsertOpts{Queue: queue}
 	}

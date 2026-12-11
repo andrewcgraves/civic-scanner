@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 )
 
 const (
@@ -39,7 +41,7 @@ type keySet struct {
 type jwks struct {
 	url    string
 	client *http.Client
-	now    func() time.Time
+	clock  clock.Clock
 	logger *slog.Logger
 
 	mu          sync.Mutex
@@ -49,14 +51,14 @@ type jwks struct {
 	inflight    chan struct{}
 }
 
-func newJWKS(url string, client *http.Client, now func() time.Time, logger *slog.Logger) *jwks {
-	return &jwks{url: url, client: client, now: now, logger: logger}
+func newJWKS(url string, client *http.Client, c clock.Clock, logger *slog.Logger) *jwks {
+	return &jwks{url: url, client: client, clock: c, logger: logger}
 }
 
 func (j *jwks) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	j.mu.Lock()
 	set := j.set
-	now := j.now()
+	now := j.clock.Now()
 	if set != nil && set.keys[kid] != nil && now.Sub(set.fetchedAt) < jwksTTL {
 		j.mu.Unlock()
 		return set.keys[kid], nil
@@ -83,7 +85,7 @@ func (j *jwks) lookup(kid string, refreshed bool) (*rsa.PublicKey, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	set := j.set
-	if set == nil || j.now().Sub(set.fetchedAt) >= jwksMaxStale {
+	if set == nil || j.clock.Now().Sub(set.fetchedAt) >= jwksMaxStale {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, j.lastErr)
 	}
 	if key := set.keys[kid]; key != nil {
@@ -119,7 +121,7 @@ func (j *jwks) refresh(done chan struct{}) {
 		j.lastErr = err
 		j.logger.Warn("WorkOS key set refresh failed", "error", err)
 	} else {
-		j.set = &keySet{keys: keys, fetchedAt: j.now()}
+		j.set = &keySet{keys: keys, fetchedAt: j.clock.Now()}
 		j.lastErr = nil
 	}
 	j.inflight = nil

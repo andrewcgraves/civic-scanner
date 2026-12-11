@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -95,7 +95,7 @@ func (s dailySchedule) Next(t time.Time) time.Time {
 	return s.last(t).AddDate(0, 0, 1)
 }
 
-func periodicChecks(schedule dailySchedule, clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicChecks(schedule dailySchedule, clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueAgencyChecksArgs{Slot: schedule.last(clock.Now().Add(scheduleSlack))}, &river.InsertOpts{Queue: queue}
 	}

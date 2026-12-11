@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -65,7 +66,7 @@ type CheckAgencyWorker struct {
 	pool     *pgxpool.Pool
 	store    *store.Store
 	registry *sources.Registry
-	clock    sources.Clock
+	clock    clock.Clock
 	grace    time.Duration
 	enabled  featureflags.Func
 	followUp FollowUp

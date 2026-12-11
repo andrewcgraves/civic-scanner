@@ -54,7 +54,7 @@ func (h *Handler) PreviewWebhookTemplate(ctx context.Context, req v1.PreviewWebh
 		}
 		slug, name = agency.Slug, agency.Name
 	}
-	event, err := webhooks.SampleEvent(eventType, slug, name, h.now())
+	event, err := webhooks.SampleEvent(eventType, slug, name, h.clock.Now())
 	if err != nil {
 		h.logger.ErrorContext(ctx, "build webhook preview event failed", "error", err, "user_id", user.ID)
 		return v1.PreviewWebhookTemplatedefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil

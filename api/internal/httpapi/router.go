@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 )
 
@@ -94,7 +95,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := time.Now()
+			start := clock.System{}.Now()
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
 			logger.InfoContext(r.Context(), "http request",

@@ -8,8 +8,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -52,7 +52,7 @@ func (h *Handler) loadFeed(ctx context.Context, slug string) (renderedFeed, erro
 	if err != nil {
 		return renderedFeed{}, err
 	}
-	body, err := feedRenderer{webURL: h.webURL, now: time.Now, summaryGrace: agendaSummaryGrace}.render(feed)
+	body, err := feedRenderer{webURL: h.webURL, clock: clock.System{}, summaryGrace: agendaSummaryGrace}.render(feed)
 	if err != nil {
 		return renderedFeed{}, err
 	}
