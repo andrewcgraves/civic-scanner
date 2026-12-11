@@ -14,6 +14,7 @@ linters:
     - gosec
     - misspell
     - revive
+    - sloglint
     - sqlclosecheck
   settings:
     depguard:
@@ -69,6 +70,8 @@ linters:
           msg: read the environment in internal/config
         - pattern: ^http\.(DefaultClient|Get|Post)$
           msg: use an http.Client with a timeout
+    sloglint:
+      context: all
   exclusions:
     generated: lax
     paths:
