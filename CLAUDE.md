@@ -2,18 +2,11 @@
 
 ## No comments in code
 
-**Do not leave comments in code.** Code explains itself through naming and structure. Do not add explanatory, narrating, TODO, or doc comments, in any language or config file.
+**Do not leave comments in code or config, in any language.** Name and structure the code instead, and do not add a comment to satisfy a linter. `make lint-comments` fails on any comment except the functional directives and generated files listed in `.github/scripts/check-comments.mjs`; extend that list only for a directive a tool reads.
 
 ## README
 
 `README.md` is a short getting-started page, not documentation: what the project is, setup, the workflow, deploy and the few operational commands someone needs. Keep each addition to a line or two. Do not add design notes, implementation detail, rationale, per-feature write-ups or anything the code already shows.
-
-The only exceptions:
-
-- Functional directives, which tools read: `//go:generate`, `//go:build`, `//go:embed`, bare `//nolint:<linter>`, goose `-- +goose ...` annotations, `-- squawk-ignore <rule>`, `-- migration: contract`, `eslint-disable` lines, shebangs, the `# vX.Y.Z` version after a pinned action SHA in workflows, the `## ` target descriptions in the `Makefile` (printed by `make help`), and editor type or schema directives (`# yaml-language-server: $schema=...`, `/** @type {...} */`).
-- Generated files, which are never edited by hand: `api/internal/httpapi/v1/api.gen.go`, `web/src/lib/api/v1.d.ts`, `web/pnpm-lock.yaml`, `pnpm-lock.yaml`.
-
-Do not add a comment to satisfy a linter. The doc-comment lint rules are disabled in `api/.golangci.yml`.
 
 ## Layout
 
