@@ -1,32 +1,25 @@
 name: Deploy check
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  deployment_status:
 
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-check
-  cancel-in-progress: true
-
 jobs:
   production:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'civic-scanner / production'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 2
+          ref: ${{ github.event.deployment.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Production API health and home page
         env:
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.event.deployment.sha }}
           API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
           WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
         run: .github/scripts/check-deploy.sh
