@@ -1,4 +1,4 @@
-import { createRef, type FormEvent } from "react";
+import { createRef, type SubmitEvent } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -21,7 +21,7 @@ describe("Button", () => {
   });
 
   it("submits its form", () => {
-    const onSubmit = vi.fn((event: FormEvent) => {
+    const onSubmit = vi.fn((event: SubmitEvent) => {
       event.preventDefault();
     });
     render(
