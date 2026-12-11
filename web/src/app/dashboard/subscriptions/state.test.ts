@@ -19,8 +19,6 @@ import {
   checkTemplate,
   formatLabel,
   initialForm,
-  isSlug,
-  isSubscriptionId,
   normalPrompt,
   outcomePath,
   promptLength,
@@ -137,21 +135,6 @@ describe("readValues and readId", () => {
     });
     expect(readsPrompt(data)).toBe(false);
     expect(readId(new FormData())).toBe("");
-  });
-});
-
-describe("isSubscriptionId and isSlug", () => {
-  it("accepts lower-case UUIDs only", () => {
-    expect(isSubscriptionId(ID)).toBe(true);
-    expect(isSubscriptionId(ID.toUpperCase())).toBe(false);
-    expect(isSubscriptionId("../admin")).toBe(false);
-  });
-
-  it("accepts slugs only", () => {
-    expect(isSlug("la-metro")).toBe(true);
-    expect(isSlug("La Metro")).toBe(false);
-    expect(isSlug("a".repeat(101))).toBe(false);
-    expect(isSlug("")).toBe(false);
   });
 });
 

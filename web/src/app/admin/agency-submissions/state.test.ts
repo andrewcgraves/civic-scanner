@@ -6,7 +6,6 @@ import {
   errorCode,
   errorMessage,
   isLiveSlug,
-  isSubmissionId,
   readOutcome,
   readReview,
   suggestSlug,
@@ -63,15 +62,6 @@ describe("suggestSlug", () => {
       expect(suggestSlug(name)).toBe("");
     },
   );
-});
-
-describe("isSubmissionId", () => {
-  it("accepts a lower-case UUID only", () => {
-    expect(isSubmissionId("8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10")).toBe(true);
-    expect(isSubmissionId("8B0E6C43-3F3B-4F39-9A31-2A1F7C1A9E10")).toBe(false);
-    expect(isSubmissionId("../me")).toBe(false);
-    expect(isSubmissionId("")).toBe(false);
-  });
 });
 
 describe("readReview", () => {

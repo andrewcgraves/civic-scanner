@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
+import { isUuid } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
 import { SubscriptionForm } from "../../_components/subscription-form";
@@ -12,7 +13,7 @@ import {
   loadAgencyChoices,
   requireSubscriptions,
 } from "../../server";
-import { agencyName, isSubscriptionId } from "../../state";
+import { agencyName } from "../../state";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function EditSubscriptionPage({
 }) {
   await requireSubscriptions();
   const { id } = await params;
-  if (!isSubscriptionId(id)) {
+  if (!isUuid(id)) {
     notFound();
   }
   const [result, choices, prompts] = await Promise.all([

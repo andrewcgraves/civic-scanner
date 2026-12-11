@@ -1,9 +1,8 @@
 import { apiBaseUrl } from "@/lib/api/client";
+import { isSlug } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
 
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const MAX_SLUG_LENGTH = 100;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const PASSED_RESPONSE_HEADERS = ["content-type", "etag", "cache-control"];
 
@@ -37,7 +36,7 @@ async function proxyFeed(
   { params }: FeedRouteContext,
 ): Promise<Response> {
   const { slug } = await params;
-  if (slug.length > MAX_SLUG_LENGTH || !SLUG_PATTERN.test(slug)) {
+  if (!isSlug(slug)) {
     return plainResponse(method, 404, "Not found");
   }
 

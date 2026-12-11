@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { isUuid } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
 import {
@@ -13,7 +14,6 @@ import {
   errorCode,
   errorMessage,
   isLiveSlug,
-  isSubmissionId,
   readReview,
   type ReviewState,
 } from "./state";
@@ -51,7 +51,7 @@ export async function approveSubmission(
   if (!(await isSignInEnabled())) {
     return { kind: "not-allowed", slug };
   }
-  if (!isSubmissionId(id)) {
+  if (!isUuid(id)) {
     return { kind: "gone", slug };
   }
   if (!isLiveSlug(slug)) {
@@ -77,7 +77,7 @@ export async function rejectSubmission(
   if (!(await isSignInEnabled())) {
     return { kind: "not-allowed", slug: "" };
   }
-  if (!isSubmissionId(id)) {
+  if (!isUuid(id)) {
     return { kind: "gone", slug: "" };
   }
   const result = await callApiAsUser((api) =>

@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/v1";
+import { isSlug } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
 import {
@@ -20,9 +21,6 @@ export const PROMPT_MAX_LENGTH = 500;
 
 const ECHO_LIMIT = 4096;
 const MESSAGE_LIMIT = 300;
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const FORM_CODES = new Set([
   "invalid_body",
@@ -220,14 +218,6 @@ export function readId(formData: FormData): string {
 
 export function readReturnsToSubscription(formData: FormData): boolean {
   return formData.get("returnTo") === RETURN_TO_SUBSCRIPTION;
-}
-
-export function isSubscriptionId(value: string): boolean {
-  return UUID_PATTERN.test(value);
-}
-
-export function isSlug(value: string): boolean {
-  return value.length <= 100 && SLUG_PATTERN.test(value);
 }
 
 export function checkUrl(url: string): string | undefined {

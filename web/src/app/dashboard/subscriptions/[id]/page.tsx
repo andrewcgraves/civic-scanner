@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { readApiAsUser, type UserApiResult } from "@/lib/auth/api";
 import type { components } from "@/lib/api/v1";
+import { isUuid } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
 import { DeliveryLog } from "../_components/delivery-log";
@@ -28,7 +29,6 @@ import {
 import {
   agencyName,
   formatLabel,
-  isSubscriptionId,
   readOutcome,
   type Subscription,
 } from "../state";
@@ -126,7 +126,7 @@ export default async function SubscriptionPage({
 }) {
   await requireSubscriptions();
   const { id } = await params;
-  if (!isSubscriptionId(id)) {
+  if (!isUuid(id)) {
     notFound();
   }
   const query = await searchParams;
