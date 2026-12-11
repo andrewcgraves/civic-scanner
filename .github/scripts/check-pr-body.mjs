@@ -12,6 +12,13 @@ export const TEMPLATE_PATH = join(
 const HEADING = /^(#{1,6})\s+(.*?)[\s#]*$/;
 const FENCE = /^\s*(```|~~~)/;
 const CHECKLIST_ITEM = /^\s*[-*+] \[[ xX]\] (.+)$/;
+const ATTRIBUTION = /^\s*🤖 Generated with /u;
+const IMAGE = /!\[[^[\]]*\]\([^()\s]*\)/g;
+const LINK = /\[([^[\]]*)\]\([^()\s]*\)/g;
+const HTML_TAG = /<\/?[A-Za-z][^<>]*>/g;
+const URL = /https?:\/\/\S*/g;
+const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]\])?(?=\s|$)/;
+const WORD = /[\p{L}\p{N}]/u;
 
 function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -33,6 +40,19 @@ function sections(markdown) {
     if (current !== null) found.get(current).push(line);
   }
   return found;
+}
+
+function hasText(line) {
+  if (FENCE.test(line) || HEADING.test(line) || ATTRIBUTION.test(line)) {
+    return false;
+  }
+  const text = line
+    .replace(IMAGE, "")
+    .replace(LINK, "$1")
+    .replace(HTML_TAG, "")
+    .replace(URL, "")
+    .replace(LIST_MARKER, "");
+  return WORD.test(text);
 }
 
 function checklistItems(lines) {
@@ -57,6 +77,8 @@ export function bodyProblems(body, template) {
       problems.push("its `## Summary` section is empty");
     } else if (text === placeholder) {
       problems.push("its `## Summary` section is still the template's text");
+    } else if (!summary.some(hasText)) {
+      problems.push("its `## Summary` section has no text");
     }
   }
 

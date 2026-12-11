@@ -58,6 +58,47 @@ test("a summary that is only an HTML comment is empty", () => {
   ]);
 });
 
+test("a summary with no words or numbers fails", () => {
+  const summaries = [
+    ".",
+    "### Web",
+    "![screenshot](https://example.com/shot.png)",
+    '<img src="https://example.com/shot.png" alt="screenshot">',
+    "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+    "-",
+    "1.",
+    "- [x]",
+    "---",
+    "​",
+    "https://example.com/issues/1",
+    "```md\n```",
+  ];
+  for (const summary of summaries) {
+    const body = TEMPLATE.replace("## Summary\n", `## Summary\n\n${summary}\n`);
+    assert.deepEqual(
+      bodyProblems(body, TEMPLATE),
+      ["its `## Summary` section has no text"],
+      summary,
+    );
+  }
+});
+
+test("a summary with real text among markup passes", () => {
+  const summaries = [
+    "- Adds a page.",
+    "Fixes [CIV-118](https://linear.app/x/issue/CIV-118).",
+    "[CIV-118](https://linear.app/x/issue/CIV-118)",
+    "![screenshot](https://example.com/shot.png)\n\nShows the new menu.",
+    "Bumps Go to 1.26.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+    "```sh\nmake ci\n```",
+    "42",
+  ];
+  for (const summary of summaries) {
+    const body = TEMPLATE.replace("## Summary\n", `## Summary\n\n${summary}\n`);
+    assert.deepEqual(bodyProblems(body, TEMPLATE), [], summary);
+  }
+});
+
 test("a summary left as the template's placeholder fails", () => {
   const template =
     "## Summary\n\nDescribe the change.\n\n## Checklist\n\n- [ ] Tested.\n";
