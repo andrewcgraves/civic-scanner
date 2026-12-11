@@ -2,11 +2,19 @@ package testdb
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
@@ -14,13 +22,31 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/migrations"
 )
 
+const (
+	databasePrefix = "civic_test_"
+	templatePrefix = "civic_template_"
+	setupLockID    = 7_241_905_317
+)
+
+var (
+	setupOnce    sync.Once
+	packageURL   string
+	errPackageDB error
+)
+
 func URL(t testing.TB) string {
 	t.Helper()
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
+	base := os.Getenv("DATABASE_URL")
+	if base == "" {
 		t.Fatal("DATABASE_URL must be set for integration tests")
 	}
-	return url
+	setupOnce.Do(func() {
+		packageURL, errPackageDB = createPackageDatabase(context.Background(), base)
+	})
+	if errPackageDB != nil {
+		t.Fatalf("test database: %v", errPackageDB)
+	}
+	return packageURL
 }
 
 func Pool(t testing.TB) *pgxpool.Pool {
@@ -35,6 +61,102 @@ func Pool(t testing.TB) *pgxpool.Pool {
 		t.Fatalf("migrate: %v", err)
 	}
 	return pool
+}
+
+func createPackageDatabase(ctx context.Context, base string) (string, error) {
+	fingerprint, err := migrations.Fingerprint()
+	if err != nil {
+		return "", err
+	}
+	template := templatePrefix + fingerprint[:16]
+	name := databasePrefix + strconv.Itoa(os.Getpid())
+
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		return "", fmt.Errorf("connect: %w", err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock($1)`, setupLockID); err != nil {
+		return "", fmt.Errorf("lock: %w", err)
+	}
+
+	if err := ensureTemplate(ctx, admin, base, template); err != nil {
+		return "", err
+	}
+	if err := dropAbandoned(ctx, admin); err != nil {
+		return "", err
+	}
+	if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+ident(name)+` WITH (FORCE)`); err != nil {
+		return "", fmt.Errorf("drop %s: %w", name, err)
+	}
+	if _, err := admin.Exec(ctx, `CREATE DATABASE `+ident(name)+` TEMPLATE `+ident(template)); err != nil {
+		return "", fmt.Errorf("create %s: %w", name, err)
+	}
+	return withDatabase(base, name)
+}
+
+func ensureTemplate(ctx context.Context, admin *pgx.Conn, base, template string) error {
+	var exists bool
+	if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, template).Scan(&exists); err != nil {
+		return fmt.Errorf("find template: %w", err)
+	}
+	if !exists {
+		if _, err := admin.Exec(ctx, `CREATE DATABASE `+ident(template)); err != nil {
+			return fmt.Errorf("create template: %w", err)
+		}
+	}
+	templateURL, err := withDatabase(base, template)
+	if err != nil {
+		return err
+	}
+	pool, err := store.Open(ctx, templateURL, 2)
+	if err != nil {
+		return fmt.Errorf("open template: %w", err)
+	}
+	defer pool.Close()
+	if err := migrations.Up(ctx, pool, config.Migration{}, slog.New(slog.DiscardHandler)); err != nil {
+		return fmt.Errorf("migrate template: %w", err)
+	}
+	return nil
+}
+
+func dropAbandoned(ctx context.Context, admin *pgx.Conn) error {
+	rows, err := admin.Query(ctx, `SELECT datname FROM pg_database WHERE datname LIKE $1`, databasePrefix+"%")
+	if err != nil {
+		return fmt.Errorf("list test databases: %w", err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("list test databases: %w", err)
+	}
+	for _, name := range names {
+		pid, err := strconv.Atoi(strings.TrimPrefix(name, databasePrefix))
+		if err != nil || running(pid) {
+			continue
+		}
+		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+ident(name)+` WITH (FORCE)`); err != nil {
+			return fmt.Errorf("drop %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func running(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+func withDatabase(base, name string) (string, error) {
+	u, err := url.Parse(base)
+	if err != nil {
+		return "", fmt.Errorf("parse DATABASE_URL: %w", err)
+	}
+	u.Path = "/" + name
+	return u.String(), nil
+}
+
+func ident(name string) string {
+	return pgx.Identifier{name}.Sanitize()
 }
 
 func WaitForJobState(t testing.TB, pool *pgxpool.Pool, jobID int64, want string) {
