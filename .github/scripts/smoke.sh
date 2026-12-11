@@ -63,4 +63,4 @@ else
   failed=1
 fi
 
-exit "$failed"
+[ "$failed" -eq 0 ]
