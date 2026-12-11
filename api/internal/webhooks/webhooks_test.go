@@ -3,6 +3,7 @@ package webhooks
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -87,6 +88,21 @@ func TestSealOpensOnlyForTheSameSubscriptionAndKey(t *testing.T) {
 		if _, err := s.Open(store.WebhookSubscriptionID{UUID: id}, bad); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%s: err = %v, want ErrUnreadable", name, err)
 		}
+	}
+}
+
+func TestSealerOpensASecretSealedBeforeTypedSubscriptionIDs(t *testing.T) {
+	s, err := NewSealer(config.NewSecret("0123456789abcdef0123456789abcdef"), config.Secret{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := hex.DecodeString("01319b56c158c53741a793e863374839a4237d8c31bb0641629b7d0688c56227788df5d7d328d3fa41dbfc85f585dc4fb21a63d1f1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := store.WebhookSubscriptionID{UUID: uuid.MustParse("0b7e6a1c-3f2d-4c5e-9a8b-1d2e3f405162")}
+	if opened, err := s.Open(id, sealed); err != nil || opened.Reveal() != "whsec_origin-main-secret" {
+		t.Errorf("Open = %q, %v; want the secret sealed for this subscription", opened.Reveal(), err)
 	}
 }
 
