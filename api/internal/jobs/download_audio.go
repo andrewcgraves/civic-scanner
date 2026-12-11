@@ -85,7 +85,7 @@ func retryAfter(kind store.DownloadFailureKind, c failureContext) *time.Time {
 		if c.previous == store.FailureIncomplete {
 			wait = weeklyRetry
 		}
-	default:
+	case store.FailureUnsupported, store.FailureNoAudio, store.FailureMalformed, store.FailureRefused, store.FailureLimit:
 		wait = weeklyRetry
 	}
 	at := c.now.Add(wait)
