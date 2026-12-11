@@ -13,6 +13,16 @@ const PROCESS_IMPORTS = ["process", "node:process"].map((name) => ({
   message: ENV_MESSAGE,
 }));
 
+const PAGE_LINK_RULES = [
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
+].map((selector) => ({
+  selector,
+  message: "Link to pages with next/link.",
+}));
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -70,18 +80,7 @@ export default defineConfig([
   {
     files: ["**/*.tsx"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...[
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
-        ].map((selector) => ({
-          selector,
-          message: "Link to pages with next/link.",
-        })),
-      ],
+      "no-restricted-syntax": ["error", ...PAGE_LINK_RULES],
     },
   },
   {
@@ -124,6 +123,7 @@ export default defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
+        ...PAGE_LINK_RULES,
         {
           selector: "JSXOpeningElement[name.name='button']",
           message: "Use Button from @/components/ui/button.",
