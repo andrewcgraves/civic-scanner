@@ -117,7 +117,7 @@ run-worker: ## Build the api binaries into api/bin and run the worker, with the 
 	cd api && go build -o bin/ ./cmd/... && bin/worker
 
 .PHONY: test
-test: test-api test-web ## Unit tests (api with -race, web)
+test: test-api test-web test-pr-body ## Unit tests (api with -race, web, the pull request body check)
 
 .PHONY: test-api
 test-api: ## api unit tests with -race
@@ -151,7 +151,7 @@ coverage-web: ## web unit coverage; fails below the thresholds in web/
 	cd web && pnpm test:coverage
 
 .PHONY: prepush
-prepush: install lint test test-pr-body generate-check build ## Run before every push: install, every linter, unit tests, codegen drift, build (no Docker)
+prepush: install lint test generate-check build ## Run before every push: install, every linter, unit tests, codegen drift, build (no Docker)
 
 .PHONY: ci
 ci: install lint test generate-check build ## Everything CI runs, on its own Postgres and object store so checkouts can run it at once
