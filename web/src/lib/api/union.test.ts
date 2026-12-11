@@ -52,6 +52,13 @@ describe("unionMembers", () => {
     );
   });
 
+  it("fails type-checking when a member is listed twice", () => {
+    const errors = typeErrors(`["user", "admin", "admin"]`);
+
+    expect(errors).not.toEqual([]);
+    expect(errors.join("\n")).toMatch(/repeated\W+"admin"/);
+  });
+
   it("fails type-checking when a value is not a member", () => {
     expect(typeErrors(`["user", "admin", "root"]`).join("\n")).toContain(
       `Type '"root"' is not assignable to type 'Role'.`,
