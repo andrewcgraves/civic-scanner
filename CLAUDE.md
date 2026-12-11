@@ -2,7 +2,8 @@
 
 ## No comments in code
 
-**Do not leave comments in code or config, in any language.** Name and structure the code instead, and do not add a comment to satisfy a linter. `make lint-comments` fails on any comment except the functional directives and generated files listed in `.github/scripts/check-comments.mjs`; extend that list only for a directive a tool reads.
+**Do not leave comments in code or config, in any language.** Name and structure the code instead, and do not add a comment to satisfy a linter. `make lint-comments` fails on any comment except the functional directives listed in `.github/scripts/check-comments.mjs`; extend that list only for a directive a tool reads.
+The files it skips are the generated files, which are never edited by hand, and `.github/dependabot.yml` and `.github/workflows/dependabot-auto-merge.yml`, whose comments the owner keeps.
 
 ## README
 
