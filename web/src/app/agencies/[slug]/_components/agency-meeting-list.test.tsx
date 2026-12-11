@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { AgencyMeetingList } from "./agency-meeting-list";
 
@@ -44,9 +44,12 @@ describe("AgencyMeetingList", () => {
       />,
     );
 
-    const [passed, upcoming] = within(
+    const items = within(
       screen.getByRole("list", { name: "Meetings" }),
-    ).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    ).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    const [passed, upcoming] = items;
+    assert(passed && upcoming);
     expect(passed).toHaveTextContent("Planning CommitteeDate passed");
     expect(passed).not.toHaveTextContent("Scheduled");
     expect(within(passed).getByText("Date passed")).toHaveClass(
@@ -95,16 +98,19 @@ describe("AgencyMeetingList", () => {
 
     const items = within(
       screen.getByRole("list", { name: "Past meetings" }),
-    ).getAllByRole("listitem") as [HTMLElement, HTMLElement];
-    expect(items[0]).toHaveTextContent(
+    ).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    const [cancelled, held] = items;
+    assert(cancelled && held);
+    expect(cancelled).toHaveTextContent(
       "Board of DirectorsCancelledWednesday, January 20, 2027 at 9:00 AM PST",
     );
-    expect(within(items[0]).getByRole("link")).toHaveAttribute(
+    expect(within(cancelled).getByRole("link")).toHaveAttribute(
       "href",
       "https://metro.legistar.com/m/1",
     );
-    expect(items[1]).toHaveTextContent("Finance CommitteeHeld");
-    expect(within(items[1]).queryByRole("link")).not.toBeInTheDocument();
+    expect(held).toHaveTextContent("Finance CommitteeHeld");
+    expect(within(held).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("encodes meeting ids in links", () => {

@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Subscription } from "../state";
 
@@ -74,7 +74,8 @@ describe("SubscriptionList", () => {
 
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    const [first, second] = items as [HTMLElement, HTMLElement];
+    const [first, second] = items;
+    assert(first && second);
     expect(
       within(first).getByRole("heading", { level: 3, name: "LA Metro" }),
     ).toBeVisible();
