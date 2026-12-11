@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SQUAWK_VERSION="${SQUAWK_VERSION:-2.72.0}"
 CONTRACT_EXCLUDE="require-lock-timeout,require-statement-timeout,ban-drop-column,ban-drop-table"
 
 cd "$(dirname "$0")/../.."
 
-if command -v squawk >/dev/null 2>&1; then
-  squawk=(squawk)
-else
-  squawk=(npx --yes "squawk-cli@${SQUAWK_VERSION}")
+squawk=node_modules/.bin/squawk
+if [ ! -x "$squawk" ]; then
+  echo "Squawk is not installed. Run 'make install' (or 'pnpm install' at the repository root)." >&2
+  exit 2
 fi
 
 if [ "$#" -eq 0 ]; then
@@ -22,7 +21,7 @@ if [ "$#" -eq 0 ]; then
   exit 0
 fi
 
-reporter=tty
+reporter="tty"
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   reporter=gcc
 fi
@@ -35,13 +34,13 @@ for file in "$@"; do
   else
     args+=(--assume-in-transaction)
   fi
-  kind=expand
+  kind="expand"
   if grep -qiE '^-- migration: contract[[:space:]]*$' "$file"; then
     kind=contract
     args+=("--exclude=${CONTRACT_EXCLUDE}")
   fi
   echo "==> $file ($kind)"
-  if ! awk '/^-- \+goose Down/ { exit } { print }' "$file" | "${squawk[@]}" "${args[@]}"; then
+  if ! awk '/^-- \+goose Down/ { exit } { print }' "$file" | "$squawk" "${args[@]}"; then
     failed=1
   fi
 done

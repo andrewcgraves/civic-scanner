@@ -38,7 +38,10 @@ function failure(result: UserApiResult<unknown>, slug: string): ReviewState {
             message: errorMessage(result.error) ?? SLUG_RULE,
           }
         : { kind: "unavailable", slug };
-    default:
+    case "failed":
+    case "ok":
+    case "payment-required":
+    case "unavailable":
       return { kind: "unavailable", slug };
   }
 }

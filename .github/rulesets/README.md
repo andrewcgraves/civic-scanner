@@ -21,3 +21,8 @@ Editing this file does not change the live ruleset; re-import after changes.
 the file sets `required_approving_review_count` to `0` while there is one
 maintainer. Pull requests and `ci-ok` stay mandatory. Set it to `1` when there
 is a second reviewer.
+
+**Drift:** `.github/workflows/ruleset-drift.yml` compares the live ruleset with
+`main.json` every day and fails on a difference. Bypass actors are compared only
+when the `RULESET_READ_TOKEN` secret (fine-grained, Administration read-only on
+this repository) is set.

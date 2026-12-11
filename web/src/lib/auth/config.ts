@@ -1,3 +1,5 @@
+import "server-only";
+
 export const CALLBACK_PATH = "/auth/callback";
 export const MIN_COOKIE_PASSWORD_LENGTH = 32;
 
@@ -35,6 +37,14 @@ function redirectUriProblem(value: string): string | undefined {
     return `NEXT_PUBLIC_WORKOS_REDIRECT_URI must end in ${CALLBACK_PATH}`;
   }
   return undefined;
+}
+
+export function workosCookieName(): string {
+  return trimmed(process.env.WORKOS_COOKIE_NAME);
+}
+
+export function workosCookieDomain(): string {
+  return trimmed(process.env.WORKOS_COOKIE_DOMAIN);
 }
 
 export function hasPublicRedirectUri(): boolean {

@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -22,11 +24,17 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
+	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
-const shutdownTimeout = 25 * time.Second
+const (
+	jobDrainTimeout = 20 * time.Second
+	cleanupTimeout  = 6 * time.Second
+)
+
+var version = "dev"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -62,15 +70,20 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
-	if cfg.Webhooks.Problem != "" {
-		logger.ErrorContext(ctx, "webhook delivery is not configured: the secret key is invalid", "problem", cfg.Webhooks.Problem)
+	var cleanups []func()
+	defer func() { cleanUp(cleanupTimeout, cleanups) }()
+
+	stopTelemetry, err := telemetry.Start(ctx, cfg.Telemetry, "civic-scanner-worker", version, logger)
+	if err != nil {
+		return err
 	}
+	cleanups = append(cleanups, stopTelemetry)
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {
 		return err
 	}
-	defer shutdownFlags()
+	cleanups = append(cleanups, shutdownFlags)
 
 	maxConns, err := config.DatabaseMaxConns(config.WorkerDatabaseMaxConns)
 	if err != nil {
@@ -80,7 +93,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
+	cleanups = append(cleanups, pool.Close)
 
 	bucket, err := storage.New(cfg.Storage)
 	if err != nil {
@@ -138,12 +151,23 @@ func run(ctx context.Context) error {
 	if err := client.Start(context.WithoutCancel(ctx)); err != nil {
 		return err
 	}
-	logger.InfoContext(ctx, "worker started", "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
+	if cfg.WorkerHealth.Enabled() {
+		stopHealth, err := serveHealth(cfg.WorkerHealth.Port, health{ping: pool.Ping, stopped: client.Stopped(), logger: logger})
+		if err != nil {
+			return errors.Join(fmt.Errorf("worker health: %w", err), client.Stop(context.WithoutCancel(ctx)))
+		}
+		cleanups = append(cleanups, func() {
+			healthCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+			defer cancel()
+			_ = stopHealth(healthCtx)
+		})
+	}
+	logger.InfoContext(ctx, "worker started", "version", version, "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
 		"agenda_refresh_grace", cfg.Ingest.AgendaRefreshGrace.String(),
 		"pdf_extractor", pdfExtractor.Binary, "agenda_summary_tier", cfg.Summary.AgendaTier, "llm_configured", summarizer != nil, "llm_provider", cfg.LLM.Provider,
 		"audio_limit", audio.Tool.Limit, "ffmpeg", audio.Tool.FFmpeg, "yt_dlp", audio.Tool.YTDLP,
 		"storage_configured", cfg.Storage.Configured(), "transcription_configured", transcriber != nil,
-		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns)
+		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns, "health_port", cfg.WorkerHealth.Port)
 	if _, err := os.Stat(pdfExtractor.Binary); err != nil {
 		logger.WarnContext(ctx, "pdf extractor not found: PDF agendas will be cancelled; build it next to the worker or set EXTRACT_PDF_BINARY",
 			"pdf_extractor", pdfExtractor.Binary, "error", err)
@@ -164,7 +188,23 @@ func run(ctx context.Context) error {
 
 	<-ctx.Done()
 	logger.InfoContext(ctx, "worker shutting down")
-	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), jobDrainTimeout)
 	defer cancel()
 	return client.Stop(stopCtx)
+}
+
+func cleanUp(timeout time.Duration, steps []func()) {
+	var wg sync.WaitGroup
+	for _, step := range steps {
+		wg.Go(step)
+	}
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
 }

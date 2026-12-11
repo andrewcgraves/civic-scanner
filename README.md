@@ -23,7 +23,7 @@ A Go API and worker and a Next.js front end in one repo, sharing one OpenAPI con
 ## Quickstart
 
 ```sh
-make install    # web dependencies
+make install    # root and web dependencies and the pre-push hook (runs make prepush)
 make dev-db     # Postgres on localhost:5432 (db/user/password: civic) and S3 on localhost:9090
 make migrate    # goose and River migrations
 make test       # unit tests
@@ -66,6 +66,8 @@ Merging to `main` deploys:
 
 - **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). Each runs `/app/migrate up` before deploying and waits for CI.
 - **Web on Vercel** (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
+
+When Railway reports a successful production deploy, the `Deploy check` workflow checks that production `/v1/healthz` is healthy at that commit and the home page loads. It skips until the `PRODUCTION_API_BASE_URL` (with `/v1`) and `PRODUCTION_WEB_URL` repository variables are set.
 
 Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
 

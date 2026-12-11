@@ -298,7 +298,7 @@ func riverResult(o webhooks.Outcome) error {
 		return river.JobCancel(o.Err)
 	case webhooks.Postponed:
 		return river.JobSnooze(o.Wait)
-	default:
-		return nil
+	case webhooks.Sent, webhooks.Skipped:
 	}
+	return nil
 }

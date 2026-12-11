@@ -28,13 +28,20 @@ vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(mocks.requestHeaders),
 }));
 
+import {
+  accept,
+  isPendingAgencySubmissionList,
+  parseUser,
+  parseWebhookSubscriptionList,
+} from "@/lib/api/guards";
+
 const ME = {
   id: "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10",
   email: "person@example.com",
   createdAt: "2026-11-01T00:00:00Z",
 };
 
-function apiResponse(status: number, body: unknown = undefined) {
+function apiResponse(status: number, body?: unknown) {
   return () =>
     Promise.resolve(
       body === undefined
@@ -408,6 +415,61 @@ describe("isApiUrl", () => {
   });
 });
 
+describe("callApiAsUser with a guard", () => {
+  beforeEach(() => {
+    mocks.withAuth.mockReset();
+    mocks.refreshSession.mockReset();
+    mocks.requestHeaders = new Headers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.withAuth.mockResolvedValue({
+      user: { id: "user_1" },
+      accessToken: "token-1",
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("returns data that matches the guard", async () => {
+    const user = { ...ME, role: "user", plan: "free", planGranted: false };
+    const { callApiAsUser } = await load([apiResponse(200, user)]);
+
+    expect(await callApiAsUser((api) => api.GET("/me"), parseUser)).toEqual({
+      status: "ok",
+      data: user,
+    });
+  });
+
+  it("returns a role: owner it does not know as unknown", async () => {
+    const user = { ...ME, role: "owner", plan: "free", planGranted: false };
+    const { callApiAsUser } = await load([apiResponse(200, user)]);
+
+    expect(await callApiAsUser((api) => api.GET("/me"), parseUser)).toEqual({
+      status: "ok",
+      data: { ...user, role: "unknown" },
+    });
+  });
+
+  it("fails data that does not, including after a refresh", async () => {
+    mocks.refreshSession.mockResolvedValue({ accessToken: "token-2" });
+    const { callApiAsUser } = await load([
+      apiResponse(401),
+      apiResponse(200, {
+        ...ME,
+        role: "user",
+        plan: "free",
+        planGranted: "yes",
+      }),
+    ]);
+
+    expect(await callApiAsUser((api) => api.GET("/me"), parseUser)).toEqual({
+      status: "failed",
+    });
+  });
+});
+
 describe("readApiAsUser", () => {
   beforeEach(() => {
     mocks.withAuth.mockReset();
@@ -432,7 +494,10 @@ describe("readApiAsUser", () => {
     ]);
 
     expect(
-      await readApiAsUser((api) => api.GET("/admin/agency-submissions")),
+      await readApiAsUser(
+        (api) => api.GET("/admin/agency-submissions"),
+        accept(isPendingAgencySubmissionList),
+      ),
     ).toEqual({ status: "ok", data: { submissions: [] } });
     expect(sentAuthorization(fetchMock, 0).authorization).toBe(
       "Bearer token-1",
@@ -443,7 +508,10 @@ describe("readApiAsUser", () => {
     const { readApiAsUser, fetchMock } = await load([apiResponse(401)]);
 
     expect(
-      await readApiAsUser((api) => api.GET("/admin/agency-submissions")),
+      await readApiAsUser(
+        (api) => api.GET("/admin/agency-submissions"),
+        accept(isPendingAgencySubmissionList),
+      ),
     ).toEqual({ status: "signed-out" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(mocks.refreshSession).not.toHaveBeenCalled();
@@ -454,7 +522,7 @@ describe("readApiAsUser", () => {
     mocks.withAuth.mockResolvedValue({ user: null });
     const { readApiAsUser, fetchMock } = await load([]);
 
-    expect(await readApiAsUser((api) => api.GET("/me"))).toEqual({
+    expect(await readApiAsUser((api) => api.GET("/me"), parseUser)).toEqual({
       status: "signed-out",
     });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -467,16 +535,73 @@ describe("readApiAsUser", () => {
     });
     const { readApiAsUser, fetchMock } = await load([]);
 
-    expect(await readApiAsUser((api) => api.GET("/me"))).toEqual({
+    expect(await readApiAsUser((api) => api.GET("/me"), parseUser)).toEqual({
       status: "unavailable",
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps a subscription list with a format this build does not know", async () => {
+    const subscription = {
+      id: "s1",
+      agency: "la-metro",
+      url: "https://hooks.example.com/x",
+      payloadVersion: "v1",
+      format: "standard",
+      template: null,
+      status: "active",
+      pausedReason: null,
+      pausedAt: null,
+      consecutiveFailedEvents: 0,
+      createdAt: "2026-11-01T00:00:00Z",
+      updatedAt: "2026-11-01T00:00:00Z",
+      secretRotatedAt: "2026-11-01T00:00:00Z",
+    };
+    const { readApiAsUser } = await load([
+      apiResponse(200, {
+        subscriptions: [
+          subscription,
+          { ...subscription, id: "s2", format: "teams" },
+        ],
+      }),
+    ]);
+
+    expect(
+      await readApiAsUser(
+        (api) => api.GET("/webhook-subscriptions"),
+        parseWebhookSubscriptionList,
+      ),
+    ).toEqual({
+      status: "ok",
+      data: {
+        subscriptions: [
+          subscription,
+          { ...subscription, id: "s2", format: "unknown" },
+        ],
+      },
+    });
+  });
+
+  it("fails a response that does not match its guard", async () => {
+    const { readApiAsUser } = await load([
+      apiResponse(200, { submissions: [{ id: "s1" }] }),
+    ]);
+
+    expect(
+      await readApiAsUser(
+        (api) => api.GET("/admin/agency-submissions"),
+        accept(isPendingAgencySubmissionList),
+      ),
+    ).toEqual({ status: "failed" });
+    expect(console.warn).toHaveBeenCalledWith(
+      "API call as the user returned an unexpected response shape (status 200)",
+    );
+  });
+
   it("passes other answers through", async () => {
     const { readApiAsUser } = await load([apiResponse(403)]);
 
-    expect(await readApiAsUser((api) => api.GET("/me"))).toEqual({
+    expect(await readApiAsUser((api) => api.GET("/me"), parseUser)).toEqual({
       status: "forbidden",
     });
   });

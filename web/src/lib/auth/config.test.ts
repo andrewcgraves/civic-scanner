@@ -180,7 +180,7 @@ describe("getAuthConfig", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    delete (globalThis as { [LOGGED]?: true })[LOGGED];
+    Reflect.deleteProperty(globalThis, LOGGED);
   });
 
   it("logs nothing when sign-in is not configured", async () => {

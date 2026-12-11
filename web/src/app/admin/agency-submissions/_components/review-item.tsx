@@ -24,7 +24,11 @@ function slugError(state: ReviewState): string | null {
       return state.message;
     case "slug-taken":
       return "Another agency already has this slug. Choose a different one.";
-    default:
+    case "gone":
+    case "idle":
+    case "not-allowed":
+    case "reviewed":
+    case "unavailable":
       return null;
   }
 }
@@ -58,7 +62,9 @@ function ProblemNotice({ state }: { state: ReviewState }) {
           The review could not be saved right now. Please try again later.
         </Notice>
       );
-    default:
+    case "idle":
+    case "invalid-slug":
+    case "slug-taken":
       return null;
   }
 }

@@ -22,7 +22,7 @@ import { FormatField } from "./format-field";
 import { PromptField } from "./prompt-field";
 import { SecretPanel } from "./secret-panel";
 
-export interface AgencyOption {
+interface AgencyOption {
   slug: string;
   name: string;
 }
@@ -102,7 +102,8 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           The subscription could not be saved right now. Please try again later.
         </Notice>
       );
-    default:
+    case "created":
+    case "idle":
       return null;
   }
 }
@@ -174,7 +175,7 @@ export function SubscriptionForm({
             url: mode.url,
             format: mode.format,
             template: mode.template ?? "",
-            prompt: mode.prompt,
+            ...(mode.prompt === undefined ? {} : { prompt: mode.prompt }),
           },
     ),
   );

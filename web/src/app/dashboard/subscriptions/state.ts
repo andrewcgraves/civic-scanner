@@ -1,5 +1,8 @@
-import { unionMembers } from "@/lib/api/union";
-import type { components } from "@/lib/api/v1";
+import {
+  WEBHOOK_FORMATS,
+  type WebhookFormat,
+  type WebhookSubscription,
+} from "@/lib/api/guards";
 import { isSlug } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
@@ -13,8 +16,8 @@ import {
   type TemplateProblem,
 } from "./custom-template";
 
-export type Subscription = components["schemas"]["WebhookSubscription"];
-export type SubscriptionFormat = components["schemas"]["WebhookFormat"];
+export type Subscription = WebhookSubscription;
+export type SubscriptionFormat = WebhookFormat;
 
 export const MAX_SUBSCRIPTIONS = 25;
 export const URL_MAX_LENGTH = 2048;
@@ -47,12 +50,7 @@ const FIELDS: readonly SubscriptionField[] = [
 
 export type SubscriptionValues = Record<SubscriptionField, string>;
 
-export const FORMATS = unionMembers<SubscriptionFormat>()([
-  "standard",
-  "discord",
-  "slack",
-  "custom",
-]);
+export const FORMATS = WEBHOOK_FORMATS;
 
 export const DEFAULT_FORMAT: SubscriptionFormat = "standard";
 
@@ -74,8 +72,8 @@ export const FORMAT_HINTS: Record<SubscriptionFormat, string> = {
   custom: "Your own JSON object, filled in from placeholders.",
 };
 
-export function formatLabel(value: string): string {
-  return isFormat(value) ? FORMAT_LABELS[value] : value;
+export function formatLabel(value: Subscription["format"]): string {
+  return value === "unknown" ? "Unknown format" : FORMAT_LABELS[value];
 }
 
 export type FieldErrors = Partial<Record<SubscriptionField, string>>;
@@ -131,7 +129,7 @@ export function normalPrompt(value: string): string {
 }
 
 export function promptLength(value: string): number {
-  return [...normalPrompt(value)].length;
+  return Array.from(normalPrompt(value)).length;
 }
 
 export function checkPrompt(value: string): string | undefined {

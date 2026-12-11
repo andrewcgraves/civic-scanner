@@ -8,6 +8,7 @@ describe("StatusBadge", () => {
     [{ status: "active", pausedReason: null }, "Active"],
     [{ status: "paused", pausedReason: "owner" }, "Paused"],
     [{ status: "paused", pausedReason: null }, "Paused"],
+    [{ status: "unknown", pausedReason: null }, "Status unknown"],
     [
       { status: "paused", pausedReason: "failed_deliveries" },
       "Paused: deliveries failing",

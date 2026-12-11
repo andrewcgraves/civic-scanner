@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+if ! make prepush </dev/null; then
+  echo >&2
+  echo "pre-push: make prepush failed; fix it before pushing." >&2
+  exit 1
+fi

@@ -43,7 +43,7 @@ func TestNewSecretIsRandomAndPrefixed(t *testing.T) {
 func TestNewSecretNeverPrints(t *testing.T) {
 	secret := NewSecret()
 	var logs bytes.Buffer
-	slog.New(slog.NewJSONHandler(&logs, nil)).Info("x", "secret", secret)
+	slog.New(slog.NewJSONHandler(&logs, nil)).InfoContext(t.Context(), "x", "secret", secret)
 	for _, out := range []string{fmt.Sprintf("%v %s %+v %#v", secret, secret, secret, secret), logs.String()} {
 		if strings.Contains(out, secret.Reveal()) || strings.Contains(out, SecretPrefix) {
 			t.Errorf("the secret was printed: %s", out)

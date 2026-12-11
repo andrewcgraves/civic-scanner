@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -6,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
+import { accept, isPendingAgencySubmissionList } from "@/lib/api/guards";
 import { isSignInEnabled } from "@/lib/auth/server";
 import { hasSessionCookie } from "@/lib/auth/session";
 import { routes } from "@/lib/routes";
@@ -24,9 +26,9 @@ function OutcomeNotice({ outcome }: { outcome: ReviewOutcome }) {
       {outcome.kind === "approved" ? (
         <Notice title="The agency is live">
           It is listed on the site at{" "}
-          <a href={routes.agency(outcome.slug)} className="link">
+          <Link href={routes.agency(outcome.slug)} className="link">
             /agencies/{outcome.slug}
-          </a>
+          </Link>
           . Its meetings appear once a source adapter is registered for this
           slug.
         </Notice>
@@ -51,8 +53,9 @@ export default async function ReviewAgenciesPage({
   if (!(await hasSessionCookie())) {
     redirect(routes.signIn(routes.agencySubmissions));
   }
-  const result = await readApiAsUser((api) =>
-    api.GET("/admin/agency-submissions"),
+  const result = await readApiAsUser(
+    (api) => api.GET("/admin/agency-submissions"),
+    accept(isPendingAgencySubmissionList),
   );
   if (result.status === "signed-out") {
     redirect(routes.signIn(routes.agencySubmissions));

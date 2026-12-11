@@ -13,10 +13,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  REDOCLY_CLI_VERSION: "2.78.0"
-  SQUAWK_VERSION: "2.72.0"
-  GOLANGCI_LINT_VERSION: "v2.15.0"
-  GO_COVERAGE_MIN: "90"
   REDOCLY_TELEMETRY: "off"
   NEXT_TELEMETRY_DISABLED: "1"
 
@@ -34,6 +30,7 @@ jobs:
       migrations: ${{ steps.filter.outputs.migrations }}
       migration_compat: ${{ steps.filter.outputs.migration_compat }}
       migration_files: ${{ steps.filter.outputs.migration_files_files }}
+      scripts: ${{ steps.filter.outputs.scripts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,6 +42,7 @@ jobs:
           filters: |
             ci: &ci
               - '.github/workflows/ci.yml'
+              - 'Makefile'
             api:
               - *ci
               - 'api/**'
@@ -54,12 +52,17 @@ jobs:
               - *ci
               - 'web/**'
               - 'openapi/**'
+            lint_tools: &lint_tools
+              - 'package.json'
+              - 'pnpm-lock.yaml'
             openapi:
               - *ci
+              - *lint_tools
               - 'openapi/**'
               - 'redocly.yaml'
             migrations:
               - *ci
+              - *lint_tools
               - 'api/migrations/**'
               - '.squawk.toml'
               - '.github/scripts/lint-migrations.sh'
@@ -67,6 +70,29 @@ jobs:
               - 'api/migrations/**'
             migration_files:
               - added|modified: 'api/migrations/*.sql'
+            scripts:
+              - '.github/workflows/**'
+              - '.github/scripts/*.sh'
+              - '.claude/skills/*/scripts/**'
+              - '.claude/hooks/**'
+              - '.githooks/**'
+              - 'Makefile'
+
+  scripts-lint:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache: false
+      - name: shellcheck and actionlint
+        run: make lint-scripts
 
   openapi-lint:
     needs: changes
@@ -77,20 +103,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install lint tools
+        run: make install-tools
       - name: Lint OpenAPI specs
-        run: npx --yes "@redocly/cli@${REDOCLY_CLI_VERSION}" lint openapi/*.yaml --format=github-actions
+        run: make openapi-lint
 
   api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,18 +130,19 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
       - name: Build
-        run: go build ./...
-      - name: Vet
-        run: go vet ./...
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        run: make build-api
+      - name: Name the golangci-lint build
+        id: golangci-lint
+        run: echo "dir=$(basename "$(make -s print-GOLANGCI_LINT_DIR)")" >> "$GITHUB_OUTPUT"
+      - name: Restore golangci-lint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          version: ${{ env.GOLANGCI_LINT_VERSION }}
-          working-directory: api
+          path: api/bin/${{ steps.golangci-lint.outputs.dir }}
+          key: ${{ runner.os }}-${{ runner.arch }}-${{ steps.golangci-lint.outputs.dir }}
+      - name: Vet and golangci-lint
+        run: make lint-api
       - name: Unit tests with coverage
-        env:
-          GO_COVERAGE_MIN: "0"
-        run: ../.github/scripts/go-coverage.sh "Go unit" coverage.unit.out
+        run: make coverage-api-unit
       - name: Upload unit coverage
         if: ${{ !cancelled() && hashFiles('api/coverage.unit.out') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -122,23 +153,13 @@ jobs:
             api/coverage.unit.html
             api/coverage.unit.total
       - name: Generated code is up to date (oapi-codegen)
-        run: |
-          go generate ./...
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::Generated Go code is out of date. Run 'make generate' and commit the result."
-            git status --short
-            git diff
-            exit 1
-          fi
+        run: make generate-check-api
 
   api-integration:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: api
     services:
       postgres:
         image: postgres:18
@@ -203,7 +224,7 @@ jobs:
       - name: Unit and integration tests with coverage
         env:
           TESTBIN_REQUIRE: "1"
-        run: ../.github/scripts/go-coverage.sh "Go unit + integration" coverage.out integration
+        run: make coverage-api
       - name: Upload coverage
         if: ${{ !cancelled() && hashFiles('api/coverage.out') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -223,20 +244,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
-      - name: Install Squawk
-        run: npm install --global "squawk-cli@${SQUAWK_VERSION}"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install lint tools
+        run: make install-tools
       - name: Lint migrations
         env:
           MIGRATION_FILES: ${{ needs.changes.outputs.migration_files }}
-        run: |
-          files=()
-          if [ -n "$MIGRATION_FILES" ]; then
-            mapfile -t files < <(jq -r '.[]' <<<"$MIGRATION_FILES")
-          fi
-          .github/scripts/lint-migrations.sh "${files[@]}"
+        run: make lint-migrations MIGRATIONS="$(jq -r '.[]?' <<<"${MIGRATION_FILES:-[]}" | paste -sd ' ' -)"
 
   migrations-compat:
     needs: changes
@@ -306,9 +327,6 @@ jobs:
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -322,15 +340,11 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Lint
-        run: pnpm lint
-      - name: Format check
-        run: pnpm format:check
-      - name: Typecheck
-        run: pnpm typecheck
+        run: make install-web
+      - name: Lint, format check, typecheck
+        run: make lint-web
       - name: Test with coverage
-        run: pnpm test:coverage
+        run: make coverage-web
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('web/coverage/coverage-summary.json') != '' }}
         run: |
@@ -340,7 +354,7 @@ jobs:
               "| Metric | Covered | Total | % |",
               "| --- | --- | --- | --- |",
               (to_entries[] | select(.key != "branchesTrue") | "| \(.key) | \(.value.covered) | \(.value.total) | \(.value.pct) |")
-          ' coverage/coverage-summary.json >>"$GITHUB_STEP_SUMMARY"
+          ' web/coverage/coverage-summary.json >>"$GITHUB_STEP_SUMMARY"
       - name: Upload coverage
         if: ${{ !cancelled() && hashFiles('web/coverage/coverage-summary.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -348,16 +362,30 @@ jobs:
           name: web-coverage
           path: web/coverage/
       - name: Generated types are up to date (openapi-typescript)
-        run: |
-          pnpm generate
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::Generated TypeScript types are out of date. Run 'make generate' and commit the result."
-            git status --short
-            git diff
-            exit 1
-          fi
+        run: make generate-check-web
       - name: Build
-        run: pnpm build
+        run: make build-web
+
+  comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: No comments outside the allowed directives
+        run: make lint-comments
 
   coverage-comment:
     needs:
@@ -389,7 +417,9 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: .github/scripts/coverage-comment.sh coverage/current coverage/baseline | tee coverage/comment.md
+        run: |
+          GO_COVERAGE_MIN="$(make -s print-GO_COVERAGE_MIN)" \
+            .github/scripts/coverage-comment.sh coverage/current coverage/baseline | tee coverage/comment.md
       - name: Post or update the comment
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -414,6 +444,8 @@ jobs:
       - migrations-lint
       - migrations-compat
       - web
+      - comments
+      - scripts-lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

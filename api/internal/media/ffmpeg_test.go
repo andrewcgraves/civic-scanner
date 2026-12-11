@@ -345,6 +345,9 @@ func TestExtractAudioWithRealFFmpeg(t *testing.T) {
 
 func TestExtractAudioRefusesMissingAndFailingSegments(t *testing.T) {
 	requireFFmpeg(t)
+	retryDelay := segmentRetryDelay
+	segmentRetryDelay = time.Millisecond
+	t.Cleanup(func() { segmentRetryDelay = retryDelay })
 	dir := mediaDir(t)
 	tool := realTool(t)
 	cases := map[string]struct {
@@ -421,6 +424,7 @@ func TestFFmpegCannotReachTheNetworkExceptThroughTheGateway(t *testing.T) {
 	tool := realTool(t).withDefaults()
 	for name, uri := range hostileURIs("127.0.0.1:1") {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			trap := newTrap(t)
 			uri := strings.ReplaceAll(uri, "127.0.0.1:1", trap.addr())
 			playlists := map[string]string{

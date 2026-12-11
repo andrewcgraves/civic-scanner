@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
+import { parseWebhookSubscription } from "@/lib/api/guards";
 import { isUuid } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
@@ -39,8 +40,10 @@ export default async function EditSubscriptionPage({
     notFound();
   }
   const [result, choices, prompts] = await Promise.all([
-    readApiAsUser((api) =>
-      api.GET("/webhook-subscriptions/{id}", { params: { path: { id } } }),
+    readApiAsUser(
+      (api) =>
+        api.GET("/webhook-subscriptions/{id}", { params: { path: { id } } }),
+      parseWebhookSubscription,
     ),
     loadAgencyChoices(),
     isDirectedPromptsEnabled(),

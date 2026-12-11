@@ -111,7 +111,7 @@ function Outcome({ state, waiting }: { state: TestState; waiting: boolean }) {
           The test could not be sent right now. Please try again later.
         </Notice>
       );
-    default:
+    case "idle":
       return null;
   }
 }

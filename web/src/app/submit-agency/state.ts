@@ -53,7 +53,7 @@ export function checkValues(values: SubmissionValues): FieldErrors {
   const website = values.website.trim();
   if (name === "") {
     errors.name = "Enter the agency's name.";
-  } else if ([...name].length > NAME_MAX_LENGTH) {
+  } else if (Array.from(name).length > NAME_MAX_LENGTH) {
     errors.name = `Name must be at most ${String(NAME_MAX_LENGTH)} characters.`;
   }
   if (website === "") {

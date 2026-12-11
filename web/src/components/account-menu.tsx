@@ -109,9 +109,13 @@ function SignedInMenu({
           </Link>
         ) : null}
         {admin ? (
-          <a href={routes.agencySubmissions} className={MENU_ITEM}>
+          <Link
+            href={routes.agencySubmissions}
+            onClick={close}
+            className={MENU_ITEM}
+          >
             Review agencies
-          </a>
+          </Link>
         ) : null}
         <form action={signOutAction} className="mt-1 border-t border-line pt-1">
           <Button

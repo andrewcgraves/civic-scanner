@@ -24,7 +24,7 @@ func setStripeEnv(t *testing.T, key, price, webURL string) {
 	t.Setenv("PUBLIC_WEB_URL", webURL)
 }
 
-func TestLoadStripeUnsetIsNotConfiguredWithoutAProblem(t *testing.T) {
+func TestLoadStripeUnsetIsNotConfigured(t *testing.T) {
 	setStripeEnv(t, "", "", "")
 
 	cfg, err := Load()
@@ -32,7 +32,7 @@ func TestLoadStripeUnsetIsNotConfiguredWithoutAProblem(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	if cfg.Stripe.Configured() || cfg.Stripe != (Stripe{}) {
-		t.Errorf("Stripe = %+v, want not configured and no problem", cfg.Stripe)
+		t.Errorf("Stripe = %+v, want not configured", cfg.Stripe)
 	}
 }
 
@@ -55,13 +55,13 @@ func TestLoadStripe(t *testing.T) {
 			t.Fatalf("STRIPE_SECRET_KEY=%q: %v", key, err)
 		}
 		s := cfg.Stripe
-		if !s.Configured() || s.Problem != "" || s.SecretKey.Reveal() != strings.TrimSpace(key) || s.PriceID != testStripePrice || s.Mode() != want.mode {
-			t.Errorf("STRIPE_SECRET_KEY=%q: configured %v, problem %q, price %q, mode %s", key, s.Configured(), s.Problem, s.PriceID, s.Mode())
+		if !s.Configured() || s.SecretKey.Reveal() != strings.TrimSpace(key) || s.PriceID != testStripePrice || s.Mode() != want.mode {
+			t.Errorf("STRIPE_SECRET_KEY=%q: configured %v, price %q, mode %s", key, s.Configured(), s.PriceID, s.Mode())
 		}
 	}
 }
 
-func TestLoadStripeProblemsTurnBillingOffWithoutFailing(t *testing.T) {
+func TestLoadStripeRefusesInvalidSettings(t *testing.T) {
 	for name, tc := range map[string]struct{ key, price, webURL, want string }{
 		"price without key":        {"", testStripePrice, "https://civic.example", "STRIPE_PRICE_ID is set without STRIPE_SECRET_KEY"},
 		"key without price":        {testStripeKey, "", "https://civic.example", "STRIPE_SECRET_KEY is set without STRIPE_PRICE_ID"},
@@ -81,20 +81,13 @@ func TestLoadStripeProblemsTurnBillingOffWithoutFailing(t *testing.T) {
 		"live restricted key http": {"rk_live_FAKEFAKEFAKE", testStripePrice, "http://localhost:3000", "PUBLIC_WEB_URL must be an https URL"},
 	} {
 		setStripeEnv(t, tc.key, tc.price, tc.webURL)
-		cfg, err := Load()
-		if err != nil {
-			t.Errorf("%s: Load failed: %v", name, err)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want it to contain %q", name, err, tc.want)
 			continue
 		}
-		s := cfg.Stripe
-		if s.Configured() || s.SecretKey.IsSet() || s.PriceID != "" {
-			t.Errorf("%s: Stripe = configured %v, key set %v, price %q; want billing off", name, s.Configured(), s.SecretKey.IsSet(), s.PriceID)
-		}
-		if !strings.Contains(s.Problem, tc.want) {
-			t.Errorf("%s: problem = %q, want it to contain %q", name, s.Problem, tc.want)
-		}
-		if strings.Contains(s.Problem, fakeMarker) || strings.Contains(s.Problem, "FAKE123") {
-			t.Errorf("%s: the problem shows a value: %q", name, s.Problem)
+		if strings.Contains(err.Error(), fakeMarker) || strings.Contains(err.Error(), "FAKE123") {
+			t.Errorf("%s: the error shows a value: %q", name, err)
 		}
 	}
 }
@@ -115,28 +108,15 @@ func TestLoadStripeWebhookSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := cfg.Stripe
-	if !s.WebhookConfigured() || s.WebhookSecret.Reveal() != "whsec_FAKEFAKEFAKE" || s.WebhookProblem != "" {
-		t.Errorf("webhook configured %v, problem %q", s.WebhookConfigured(), s.WebhookProblem)
+	if !s.WebhookConfigured() || s.WebhookSecret.Reveal() != "whsec_FAKEFAKEFAKE" {
+		t.Errorf("webhook configured %v", s.WebhookConfigured())
 	}
-	if s.Configured() || s.Problem != "" {
-		t.Errorf("the webhook secret alone configured checkout: configured %v, problem %q", s.Configured(), s.Problem)
-	}
-}
-
-func TestLoadStripeWebhookSecretSurvivesACheckoutProblem(t *testing.T) {
-	setStripeEnv(t, testStripeKey, "", "https://civic.example")
-	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_FAKEFAKEFAKE")
-
-	cfg, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s := cfg.Stripe; s.Configured() || s.Problem == "" || !s.WebhookConfigured() {
-		t.Errorf("Stripe = configured %v, problem %q, webhook configured %v", s.Configured(), s.Problem, s.WebhookConfigured())
+	if s.Configured() {
+		t.Error("the webhook secret alone configured checkout")
 	}
 }
 
-func TestLoadStripeWebhookSecretProblems(t *testing.T) {
+func TestLoadStripeRefusesAnInvalidWebhookSecret(t *testing.T) {
 	for name, value := range map[string]string{
 		"secret key":   testStripeKey,
 		"prefix only":  "whsec_",
@@ -146,20 +126,13 @@ func TestLoadStripeWebhookSecretProblems(t *testing.T) {
 	} {
 		setStripeEnv(t, testStripeKey, testStripePrice, "https://civic.example")
 		t.Setenv("STRIPE_WEBHOOK_SECRET", value)
-		cfg, err := Load()
-		if err != nil {
-			t.Errorf("%s: Load failed: %v", name, err)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "STRIPE_WEBHOOK_SECRET must be") {
+			t.Errorf("%s: err = %v, want the STRIPE_WEBHOOK_SECRET error", name, err)
 			continue
 		}
-		s := cfg.Stripe
-		if s.WebhookConfigured() || s.WebhookSecret.IsSet() || !strings.Contains(s.WebhookProblem, "STRIPE_WEBHOOK_SECRET must be") {
-			t.Errorf("%s: webhook configured %v, problem %q", name, s.WebhookConfigured(), s.WebhookProblem)
-		}
-		if strings.Contains(s.WebhookProblem, fakeMarker) {
-			t.Errorf("%s: the problem shows the value: %q", name, s.WebhookProblem)
-		}
-		if !s.Configured() {
-			t.Errorf("%s: a bad webhook secret turned checkout off", name)
+		if strings.Contains(err.Error(), fakeMarker) {
+			t.Errorf("%s: the error shows the value: %q", name, err)
 		}
 	}
 }
@@ -190,8 +163,8 @@ func TestSecretsNeverPrint(t *testing.T) {
 	} {
 		var buf bytes.Buffer
 		logger := slog.New(handler(&buf))
-		logger.Info("config", "config", cfg, "stripe", cfg.Stripe, "key", cfg.Stripe.SecretKey)
-		logger.Info("grouped", slog.Group("billing", "key", cfg.Stripe.SecretKey))
+		logger.InfoContext(t.Context(), "config", "config", cfg, "stripe", cfg.Stripe, "key", cfg.Stripe.SecretKey)
+		logger.InfoContext(t.Context(), "grouped", slog.Group("billing", "key", cfg.Stripe.SecretKey))
 		outputs = append(outputs, name+": "+buf.String())
 	}
 

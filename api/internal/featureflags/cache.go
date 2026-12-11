@@ -80,7 +80,7 @@ func (c *flagCache) values(ctx context.Context, distinctID string) (flagValues, 
 	}
 	if call == nil {
 		var ok bool
-		call, ok = c.startRefreshLocked(distinctID)
+		call, ok = c.startRefreshLocked(ctx, distinctID)
 		if !ok {
 			c.mu.Unlock()
 			return c.fetchWithContext(ctx, distinctID)
@@ -96,7 +96,7 @@ func (c *flagCache) values(ctx context.Context, distinctID string) (flagValues, 
 	}
 }
 
-func (c *flagCache) startRefreshLocked(distinctID string) (*refresh, bool) {
+func (c *flagCache) startRefreshLocked(ctx context.Context, distinctID string) (*refresh, bool) {
 	entry := c.entries[distinctID]
 	if entry == nil {
 		if len(c.entries) >= c.maxEntries && !c.evictLocked() {
@@ -107,11 +107,11 @@ func (c *flagCache) startRefreshLocked(distinctID string) (*refresh, bool) {
 	}
 	call := &refresh{done: make(chan struct{})}
 	entry.inflight = call
-	go c.run(distinctID, entry, call)
+	go c.run(context.WithoutCancel(ctx), distinctID, entry, call)
 	return call, true
 }
 
-func (c *flagCache) run(distinctID string, entry *cacheEntry, call *refresh) {
+func (c *flagCache) run(ctx context.Context, distinctID string, entry *cacheEntry, call *refresh) {
 	values, err := c.fetch(distinctID)
 
 	c.mu.Lock()
@@ -126,7 +126,7 @@ func (c *flagCache) run(distinctID string, entry *cacheEntry, call *refresh) {
 	c.mu.Unlock()
 
 	if err != nil {
-		c.logger.Warn("feature flag refresh failed", "error", err, "serving_stale", call.err == nil && call.values != nil)
+		c.logger.WarnContext(ctx, "feature flag refresh failed", "error", err, "serving_stale", call.err == nil && call.values != nil)
 		if call.err != nil {
 			call.err = fmt.Errorf("%w: %w", errRefreshFailed, err)
 		}

@@ -60,7 +60,10 @@ export async function submitAgency(
         return { kind: "limit", values };
       }
       return rejected(values, result.error);
-    default:
+    case "failed":
+    case "forbidden":
+    case "payment-required":
+    case "unavailable":
       return { kind: "unavailable", values };
   }
 }

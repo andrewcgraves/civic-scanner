@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,7 +64,8 @@ function StatusNotice({ state }: { state: SubmissionState }) {
           )}
         </Notice>
       );
-    default:
+    case "idle":
+    case "submitted":
       return null;
   }
 }
@@ -118,7 +120,15 @@ function Field({
   );
 }
 
-function SubmittedNotice({ name, website }: { name: string; website: string }) {
+function SubmittedNotice({
+  name,
+  website,
+  onAnother,
+}: {
+  name: string;
+  website: string;
+  onAnother: () => void;
+}) {
   const announcement = useRef<HTMLDivElement>(null);
   useEffect(() => {
     announcement.current?.focus();
@@ -134,22 +144,40 @@ function SubmittedNotice({ name, website }: { name: string; website: string }) {
         </Notice>
       </div>
       <p>
-        <a href={routes.submitAgency} className="link">
+        <Link href={routes.submitAgency} onClick={onAnother} className="link">
           Suggest another agency
-        </a>
+        </Link>
       </p>
     </div>
   );
 }
 
 export function SubmissionForm() {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <Submission
+      key={attempt}
+      onAnother={() => {
+        setAttempt((n) => n + 1);
+      }}
+    />
+  );
+}
+
+function Submission({ onAnother }: { onAnother: () => void }) {
   const [state, formAction, pending] = useActionState(
     submitAgency,
     INITIAL_STATE,
   );
 
   if (state.kind === "submitted") {
-    return <SubmittedNotice name={state.name} website={state.website} />;
+    return (
+      <SubmittedNotice
+        name={state.name}
+        website={state.website}
+        onAnother={onAnother}
+      />
+    );
   }
 
   const errors = state.kind === "invalid" ? state.errors : {};

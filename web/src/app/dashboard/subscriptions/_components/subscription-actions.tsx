@@ -40,7 +40,7 @@ export function SubscriptionActions({
   agencyName: string;
   url: string;
   paused: boolean;
-  statusButton?: boolean;
+  statusButton?: boolean | undefined;
 }) {
   const [statusState, changeStatus, changing] = useActionState(
     paused ? resumeSubscription : pauseSubscription,
@@ -145,7 +145,12 @@ export function SubscriptionActions({
           title={`New secret for ${agencyName}`}
           secret={shownSecret}
           footer={
-            <Button type="button" onClick={() => setHidden(shownSecret)}>
+            <Button
+              type="button"
+              onClick={() => {
+                setHidden(shownSecret);
+              }}
+            >
               Done, hide the secret
             </Button>
           }

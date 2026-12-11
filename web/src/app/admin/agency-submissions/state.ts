@@ -1,7 +1,7 @@
 import { isSlug } from "@/lib/ids";
 import { routes } from "@/lib/routes";
 
-export const SLUG_MIN_LENGTH = 2;
+const SLUG_MIN_LENGTH = 2;
 export const SLUG_MAX_LENGTH = 60;
 
 const SUBMITTED_PREFIX = "submitted-";

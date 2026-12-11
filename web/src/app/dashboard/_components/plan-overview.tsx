@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -77,9 +78,9 @@ function SubscriptionsSummary({ paid }: { paid: boolean }) {
           : "Webhook subscriptions are part of the paid plan."}
       </p>
       <p className="mt-3">
-        <a href={routes.subscriptions} className="link">
+        <Link href={routes.subscriptions} className="link">
           {paid ? "Manage your subscriptions" : "See what subscriptions do"}
-        </a>
+        </Link>
       </p>
     </div>
   );

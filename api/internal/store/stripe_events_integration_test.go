@@ -143,7 +143,7 @@ func TestApplyStripeEventConcurrentRedeliveriesApplyOnce(t *testing.T) {
 		case store.StripeEventApplied:
 			applied++
 		case store.StripeEventDuplicate:
-		default:
+		case store.StripeEventStale, store.StripeEventUnknownCustomer, store.StripeEventIgnored:
 			t.Errorf("outcome %s", o)
 		}
 	}

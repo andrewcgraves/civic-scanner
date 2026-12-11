@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { AgencyList } from "@/components/agency-list";
 import { UnavailableNotice } from "@/components/ui/notice";
@@ -35,9 +36,9 @@ export default async function AgenciesPage() {
         description="The transportation agencies whose board meetings Civic Scanner follows."
       >
         {canSuggest ? (
-          <a href={routes.submitAgency} className="link">
+          <Link href={routes.submitAgency} className="link">
             Suggest an agency
-          </a>
+          </Link>
         ) : undefined}
       </PageHeader>
       {agencies.ok ? (

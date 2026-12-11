@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { readApiAsUser } from "@/lib/auth/api";
+import { parseWebhookSubscriptionList } from "@/lib/api/guards";
 import { isBillingEnabled } from "@/lib/billing/server";
 import { routes } from "@/lib/routes";
 
@@ -90,9 +92,9 @@ function ListBody({
         title="Your subscriptions cannot be loaded right now"
       >
         Please try again later. Nothing about your subscriptions has changed.{" "}
-        <a href={routes.subscriptions} className="underline">
+        <Link href={routes.subscriptions} className="underline">
           Try again
-        </a>
+        </Link>
       </Notice>
     );
   }
@@ -118,7 +120,10 @@ export default async function SubscriptionsPage({
 }) {
   await requireSubscriptions();
   const [result, choices, billing, prompts] = await Promise.all([
-    readApiAsUser((api) => api.GET("/webhook-subscriptions")),
+    readApiAsUser(
+      (api) => api.GET("/webhook-subscriptions"),
+      parseWebhookSubscriptionList,
+    ),
     loadAgencyChoices(),
     isBillingEnabled(),
     isDirectedPromptsEnabled(),

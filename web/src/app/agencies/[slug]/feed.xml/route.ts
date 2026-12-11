@@ -1,4 +1,4 @@
-import { apiBaseUrl } from "@/lib/api/client";
+import { apiBaseUrl } from "@/lib/api/config";
 import { isSlug } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";

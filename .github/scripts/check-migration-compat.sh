@@ -5,6 +5,11 @@ if [ -z "${DATABASE_URL:-}" ]; then
   echo "DATABASE_URL must point at an empty database." >&2
   exit 2
 fi
+dsn="${DATABASE_URL%%\?*}"
+if ! [[ "$dsn" =~ ^postgres(ql)?://[^/]+/[^/]+$ ]]; then
+  echo "DATABASE_URL must be a postgres:// URL that names a database." >&2
+  exit 2
+fi
 if [ -z "${BASE_DIR:-}" ] && [ -z "${BASE_REF:-}" ]; then
   echo "Set BASE_DIR to a checkout of the production code, or BASE_REF to a git ref to check out." >&2
   exit 2
@@ -45,7 +50,9 @@ echo "==> Applying this change's migrations"
 (cd "$root/api" && go run ./cmd/migrate up)
 
 echo "==> Running the API integration tests of $(git -C "$base_dir" rev-parse --short HEAD) against the migrated database"
-if ! (cd "$base_dir/api" && go test -tags=integration -count=1 ./...); then
+if ! (cd "$base_dir/api" &&
+  DATABASE_URL="${dsn%/*}/postgres${DATABASE_URL#"$dsn"}" TESTDB_TEMPLATE="${dsn##*/}" \
+    go test -tags=integration -count=1 ./...); then
   echo
   echo "::error::Migration is not backward compatible: the integration tests of the code in production fail against the new schema."
   echo "For a short window the old code runs against the new schema, so a migration may only add structures the old code ignores."

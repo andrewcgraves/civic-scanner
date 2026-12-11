@@ -128,6 +128,7 @@ func TestExtractAudioClassifiesFailures(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			tool := fakeTool(t, bin, tc.body)
 			tool.MaxBytes = 4096
 			dst := filepath.Join(t.TempDir(), "audio.mp3")
@@ -171,6 +172,7 @@ func TestExtractAudioChecksTheLengthOfTheResult(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			tool := fakeTool(t, bin, writeOutput)
 			tool.FFprobe = script(t, probe(tc.source, tc.output))
 			tool.MaxDuration = time.Hour

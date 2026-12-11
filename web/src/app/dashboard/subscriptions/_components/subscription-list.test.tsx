@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Subscription } from "../state";
 
@@ -29,6 +29,8 @@ vi.mock("./paused-notice", () => ({
     <p>{`paused notice for ${agencyName}, ${reason}${compact === true ? ", compact" : ""}`}</p>
   ),
 }));
+
+import { parseWebhookSubscriptionList } from "@/lib/api/guards";
 
 const { AddButton, SubscriptionList } = await import("./subscription-list");
 
@@ -74,7 +76,8 @@ describe("SubscriptionList", () => {
 
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    const [first, second] = items as [HTMLElement, HTMLElement];
+    const [first, second] = items;
+    assert(first && second);
     expect(
       within(first).getByRole("heading", { level: 3, name: "LA Metro" }),
     ).toBeVisible();
@@ -91,6 +94,38 @@ describe("SubscriptionList", () => {
     expect(second).toHaveTextContent(/Discord · added/);
     expect(second).toHaveTextContent("actions for metrolink, paused");
     expect(screen.getByText("You are using 2 of 25.")).toBeVisible();
+  });
+
+  it("shows a subscription in a format or status this build does not know beside the others", () => {
+    const parsed = parseWebhookSubscriptionList({
+      subscriptions: [
+        subscription(1),
+        { ...subscription(2), format: "teams", status: "archived" },
+        subscription(3, { format: "slack" }),
+      ],
+    });
+
+    render(
+      <SubscriptionList
+        subscriptions={parsed?.subscriptions ?? []}
+        names={NAMES}
+      />,
+    );
+
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    const [first, second, third] = items as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    expect(within(first).getByText(/Standard JSON · added/)).toBeVisible();
+    expect(within(second).getByText(/Unknown format · added/)).toBeVisible();
+    expect(within(second).getByText("Status unknown")).toBeVisible();
+    expect(
+      within(second).getByText("actions for LA Metro, no status button"),
+    ).toBeVisible();
+    expect(within(third).getByText(/Slack · added/)).toBeVisible();
   });
 
   it("shows why each subscription is paused or failing", () => {
@@ -153,12 +188,16 @@ describe("SubscriptionList", () => {
       />,
     );
 
-    const rows = screen.getAllByRole("listitem");
-    const line = within(rows[0]!).getByText("Directed prompt:").closest("p");
+    const rows = screen.getAllByRole("listitem") as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    const line = within(rows[0]).getByText("Directed prompt:").closest("p");
     expect(line).toHaveTextContent(`Directed prompt: ${prompt}`);
     expect(line).toHaveClass("line-clamp-2");
-    expect(within(rows[1]!).queryByText(/Directed prompt/)).toBeNull();
-    expect(within(rows[2]!).queryByText(/Directed prompt/)).toBeNull();
+    expect(within(rows[1]).queryByText(/Directed prompt/)).toBeNull();
+    expect(within(rows[2]).queryByText(/Directed prompt/)).toBeNull();
   });
 
   it("hides a saved prompt while directed prompts are off", () => {

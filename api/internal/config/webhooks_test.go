@@ -30,18 +30,21 @@ func TestLoadWebhooks(t *testing.T) {
 			t.Setenv("DATABASE_URL", "postgres://localhost/test")
 			t.Setenv("WEBHOOK_SECRET_KEY", tc.value)
 			cfg, err := Load()
+			if tc.problem {
+				if err == nil || !strings.HasPrefix(err.Error(), "WEBHOOK_SECRET_KEY must be") || strings.Contains(err.Error(), tc.value) {
+					t.Fatalf("err = %v, want the WEBHOOK_SECRET_KEY error without the value", err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
 			w := cfg.Webhooks
-			if w.Configured() != tc.configured || (w.Problem != "") != tc.problem {
-				t.Fatalf("configured %v, problem %q", w.Configured(), w.Problem)
+			if w.Configured() != tc.configured {
+				t.Fatalf("configured %v", w.Configured())
 			}
 			if tc.configured && w.SecretKey.Reveal() != string(key) {
 				t.Error("the key was not decoded")
-			}
-			if tc.problem && (w.SecretKey.IsSet() || strings.Contains(w.Problem, tc.value)) {
-				t.Errorf("a refused key was kept or named in the problem: %q", w.Problem)
 			}
 		})
 	}
@@ -67,18 +70,18 @@ func TestLoadWebhooksPreviousKey(t *testing.T) {
 			t.Setenv("WEBHOOK_SECRET_KEY", tc.current)
 			t.Setenv("WEBHOOK_SECRET_KEY_PREVIOUS", tc.previous)
 			cfg, err := Load()
+			if tc.problem != "" {
+				if err == nil || !strings.HasPrefix(err.Error(), tc.problem) {
+					t.Fatalf("err = %v, want %q", err, tc.problem)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
 			w := cfg.Webhooks
-			if w.Configured() != tc.configured || !strings.HasPrefix(w.Problem, tc.problem) || (tc.problem == "") != (w.Problem == "") {
-				t.Fatalf("configured %v, problem %q", w.Configured(), w.Problem)
-			}
-			if tc.configured && (w.SecretKey.Reveal() != string(current) || w.PreviousKey.Reveal() != string(previous)) {
+			if w.Configured() != tc.configured || w.SecretKey.Reveal() != string(current) || w.PreviousKey.Reveal() != string(previous) {
 				t.Error("the keys were not decoded")
-			}
-			if tc.problem != "" && (w.SecretKey.IsSet() || w.PreviousKey.IsSet()) {
-				t.Error("a refused configuration kept a key")
 			}
 		})
 	}
@@ -94,7 +97,7 @@ func TestWebhookKeyNeverPrints(t *testing.T) {
 		t.Fatalf("Load: %v, configured %v", err, cfg.Webhooks.Configured())
 	}
 	var logs bytes.Buffer
-	slog.New(slog.NewJSONHandler(&logs, nil)).Info("config", "webhooks", cfg.Webhooks)
+	slog.New(slog.NewJSONHandler(&logs, nil)).InfoContext(t.Context(), "config", "webhooks", cfg.Webhooks)
 	for _, out := range []string{fmt.Sprintf("%v %+v %#v %s", cfg, cfg, cfg, cfg.Webhooks.SecretKey), logs.String()} {
 		if strings.Contains(out, marker) {
 			t.Errorf("the webhook key was printed: %s", out)
