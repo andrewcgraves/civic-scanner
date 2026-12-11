@@ -8,9 +8,10 @@ import {
 import { cookies, headers } from "next/headers";
 import createClient, { type Client } from "openapi-fetch";
 
-import { apiBaseUrl } from "@/lib/api/client";
+import { apiBaseUrl } from "@/lib/api/config";
 import type { paths } from "@/lib/api/v1";
 
+import { workosCookieDomain } from "./config";
 import { SESSION_STATE_HEADER, sessionCookieName } from "./cookie";
 
 export type UserApiClient = Client<paths>;
@@ -115,7 +116,7 @@ async function attempt<T>(
 }
 
 async function forgetSession(): Promise<void> {
-  const domain = process.env.WORKOS_COOKIE_DOMAIN?.trim() ?? "";
+  const domain = workosCookieDomain();
   (await cookies()).delete({
     name: sessionCookieName(),
     path: "/",

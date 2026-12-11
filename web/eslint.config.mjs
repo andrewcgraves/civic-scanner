@@ -21,6 +21,15 @@ export default defineConfig([
     },
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "process",
+          property: "env",
+          message:
+            "Read the environment in next.config.ts or a src/lib/**/config.ts module.",
+        },
+      ],
       "@typescript-eslint/switch-exhaustiveness-check": [
         "error",
         {
@@ -28,6 +37,12 @@ export default defineConfig([
           considerDefaultExhaustiveForUnions: false,
         },
       ],
+    },
+  },
+  {
+    files: ["next.config.ts", "src/lib/**/config.ts"],
+    rules: {
+      "no-restricted-properties": "off",
     },
   },
   prettier,

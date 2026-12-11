@@ -37,6 +37,14 @@ function redirectUriProblem(value: string): string | undefined {
   return undefined;
 }
 
+export function workosCookieName(): string {
+  return trimmed(process.env.WORKOS_COOKIE_NAME);
+}
+
+export function workosCookieDomain(): string {
+  return trimmed(process.env.WORKOS_COOKIE_DOMAIN);
+}
+
 export function hasPublicRedirectUri(): boolean {
   const redirectUri = trimmed(process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI);
   return redirectUri !== "" && redirectUriProblem(redirectUri) === undefined;

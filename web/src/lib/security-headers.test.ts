@@ -47,10 +47,9 @@ describe("security headers", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://ph.civic.example/ingest");
 
-    expect(directives(contentSecurityPolicy()).get("connect-src")).toEqual([
-      "'self'",
-      "https://ph.civic.example",
-    ]);
+    expect(directives(contentSecurityPolicy(false)).get("connect-src")).toEqual(
+      ["'self'", "https://ph.civic.example"],
+    );
   });
 
   it.each([
@@ -60,20 +59,18 @@ describe("security headers", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", key);
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", host);
 
-    expect(directives(contentSecurityPolicy()).get("connect-src")).toEqual([
-      "'self'",
-    ]);
+    expect(directives(contentSecurityPolicy(false)).get("connect-src")).toEqual(
+      ["'self'"],
+    );
   });
 
   it("loads scripts only from the site, and allows eval only in development", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    expect(directives(contentSecurityPolicy()).get("script-src")).toEqual([
+    expect(directives(contentSecurityPolicy(false)).get("script-src")).toEqual([
       "'self'",
       "'unsafe-inline'",
     ]);
 
-    vi.stubEnv("NODE_ENV", "development");
-    expect(directives(contentSecurityPolicy()).get("script-src")).toContain(
+    expect(directives(contentSecurityPolicy(true)).get("script-src")).toContain(
       "'unsafe-eval'",
     );
   });
