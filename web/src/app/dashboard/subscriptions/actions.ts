@@ -65,7 +65,10 @@ function formFailure(
         values,
         ...rejection(result.error, values.template),
       };
-    default:
+    case "failed":
+    case "forbidden":
+    case "ok":
+    case "unavailable":
       return { kind: "unavailable", values };
   }
 }
@@ -78,7 +81,12 @@ function actionFailure(result: UserApiResult<unknown>): ActionState {
       return { kind: "gone" };
     case "payment-required":
       return { kind: "upgrade" };
-    default:
+    case "conflict":
+    case "failed":
+    case "forbidden":
+    case "ok":
+    case "rejected":
+    case "unavailable":
       return { kind: "unavailable" };
   }
 }
@@ -293,7 +301,11 @@ function testFailure(
         return { kind: "limited", retryAfter: readRetryAfter(retryAfter) };
       }
       return { kind: "unavailable" };
-    default:
+    case "conflict":
+    case "failed":
+    case "forbidden":
+    case "ok":
+    case "unavailable":
       return { kind: "unavailable" };
   }
 }
@@ -343,7 +355,11 @@ export async function readTest(id: string, testId: string): Promise<TestState> {
     case "not-found":
     case "payment-required":
       return testFailure(result, null);
-    default:
+    case "conflict":
+    case "failed":
+    case "forbidden":
+    case "rejected":
+    case "unavailable":
       return { kind: "queued", testId };
   }
 }

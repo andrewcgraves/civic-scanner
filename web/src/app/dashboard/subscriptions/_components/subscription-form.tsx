@@ -101,7 +101,8 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           The subscription could not be saved right now. Please try again later.
         </Notice>
       );
-    default:
+    case "created":
+    case "idle":
       return null;
   }
 }

@@ -145,7 +145,7 @@ function Status({
           </span>
         </>
       );
-    default:
+    case "checking":
       return <Badge>Checking…</Badge>;
   }
 }

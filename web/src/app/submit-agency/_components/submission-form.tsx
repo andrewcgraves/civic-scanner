@@ -64,7 +64,8 @@ function StatusNotice({ state }: { state: SubmissionState }) {
           )}
         </Notice>
       );
-    default:
+    case "idle":
+    case "submitted":
       return null;
   }
 }
