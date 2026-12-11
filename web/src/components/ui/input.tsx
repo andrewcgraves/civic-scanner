@@ -11,7 +11,19 @@ export function Input({
   className,
   ...props
 }: Omit<ComponentProps<"input">, "type"> & {
-  type?: "text" | "email" | "url" | "search" | "tel";
+  type?:
+    | "text"
+    | "email"
+    | "url"
+    | "search"
+    | "tel"
+    | "number"
+    | "password"
+    | "date"
+    | "time"
+    | "datetime-local"
+    | "month"
+    | "week";
 }) {
   return (
     <input

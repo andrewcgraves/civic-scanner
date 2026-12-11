@@ -35,7 +35,7 @@ export default defineConfig([
         },
         {
           selector:
-            "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type'][value.value=/^(hidden|radio|checkbox)$/]))",
+            "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type'][value.value=/^(file|hidden|radio|checkbox)$/])):not(:has(JSXAttribute[name.name='type'][value.expression.value=/^(file|hidden|radio|checkbox)$/]))",
           message: "Use Input from @/components/ui/input.",
         },
       ],

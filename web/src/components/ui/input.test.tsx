@@ -26,6 +26,15 @@ describe("Input", () => {
     expect(screen.getByRole("textbox", { name: "Website" })).toBeInvalid();
   });
 
+  it("can be a number field", () => {
+    render(<Input aria-label="Retries" type="number" defaultValue={3} />);
+
+    const box = screen.getByRole("spinbutton", { name: "Retries" });
+
+    expect(box).toHaveAttribute("type", "number");
+    expect(box).toHaveValue(3);
+  });
+
   it("can be read-only", () => {
     render(<Input aria-label="Signing secret" readOnly value="whsec_abc" />);
 
