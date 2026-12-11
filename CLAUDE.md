@@ -2,19 +2,12 @@
 
 ## No comments in code
 
-**Do not leave comments in code.** Code explains itself through naming and structure. Do not add explanatory, narrating, TODO, or doc comments, in any language or config file.
+**Do not leave comments in code or config, in any language.** Name and structure the code instead, and do not add a comment to satisfy a linter. `make lint-comments` fails on any comment except the functional directives listed in `.github/scripts/check-comments.mjs`; extend that list only for a directive a tool reads.
+The files it skips are the generated files, which are never edited by hand, and `.github/dependabot.yml` and `.github/workflows/dependabot-auto-merge.yml`, whose comments the owner keeps.
 
 ## README
 
 `README.md` is a short getting-started page, not documentation: what the project is, setup, the workflow, deploy and the few operational commands someone needs. Keep each addition to a line or two. Do not add design notes, implementation detail, rationale, per-feature write-ups or anything the code already shows.
-
-The only exceptions:
-
-- Functional directives, which tools read: `//go:generate`, `//go:build`, `//go:embed`, bare `//nolint:<linter>`, goose `-- +goose ...` annotations, `-- squawk-ignore <rule>`, `-- migration: contract`, `eslint-disable` lines, shebangs, the Dockerfile parser directives `# syntax=` and `# escape=` on a Dockerfile's first lines, the `# vX.Y.Z` version after a pinned action SHA in workflows, the `## ` target descriptions in the `Makefile` (printed by `make help`), and editor type or schema directives (`# yaml-language-server: $schema=...`, `/** @type {...} */`).
-- Generated files, which are never edited by hand: `api/internal/httpapi/v1/api.gen.go`, `web/src/lib/api/v1.d.ts`, `web/pnpm-lock.yaml`, `pnpm-lock.yaml`.
-- `.github/workflows/dependabot-auto-merge.yml` and `.github/dependabot.yml`, whose comments the owner keeps.
-
-Do not add a comment to satisfy a linter. The doc-comment lint rules are disabled in `api/.golangci.yml`.
 
 ## Layout
 
@@ -26,9 +19,7 @@ Do not add a comment to satisfy a linter. The doc-comment lint rules are disable
 
 ## OpenAPI-first workflow
 
-1. Edit `openapi/v1.yaml`.
-2. Run `make generate`.
-3. Commit the spec and the generated output together. CI fails on any drift.
+Change the API in `openapi/v1.yaml`, run `make generate`, and commit the spec and the generated code together; CI fails on any drift.
 
 ## Commands
 
@@ -47,13 +38,14 @@ Run from the repo root. `make help` lists every target.
 
 ## Before every push
 
-Run `make prepush` before every `git push` and fix everything it reports. Do not push while it fails, and do not rely on CI to find lint errors. Commit first: `generate-check` fails on uncommitted changes under `api/` and `web/`.
-
-Run `make ci` as well when the change touches migrations, the store, jobs or anything else covered by integration tests. It runs everything CI runs and needs Docker.
+`make prepush` must pass before every push; commit first, because `generate-check` fails on uncommitted changes under `api/` and `web/`.
+When the change touches migrations, the store, jobs or anything else integration tests cover, run `make ci` too (needs Docker).
 
 ## Pull requests
 
 Pull requests are public. Follow `.github/pull_request_template.md`: a short `## Summary` of what changed, then the checklist. `gh pr create --body` bypasses the template, so write its sections into the body.
+The `pr-body` check fails a body that lacks a filled-in `## Summary` or any checklist item; `gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs` runs it locally.
+After fixing a description, let the edit or a push rerun the check; its Re-run button replays the old body.
 
 Keep the description to the change itself, plus anything the story requires in the pull request and any merge-order constraint. Leave out how the work was produced, review findings, test logs, and risk or caveat notes; report those to the user instead.
 
