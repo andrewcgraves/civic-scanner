@@ -22,10 +22,8 @@ func TestResealRefusesBeforeTouchingTheDatabase(t *testing.T) {
 		key, previous string
 		want          string
 	}{
-		"no key":           {"", "", errResealNoKey.Error()},
-		"bad previous key": {encodedWebhookKey(1), "short", "WEBHOOK_SECRET_KEY_PREVIOUS must be"},
-		"previous only":    {"", encodedWebhookKey(1), "WEBHOOK_SECRET_KEY_PREVIOUS is set without WEBHOOK_SECRET_KEY"},
-		"unreachable":      {encodedWebhookKey(1), encodedWebhookKey(2), "could not connect to the database"},
+		"no key":      {"", "", errResealNoKey.Error()},
+		"unreachable": {encodedWebhookKey(1), encodedWebhookKey(2), "could not connect to the database"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("DATABASE_URL", unreachableDatabaseURL)
@@ -35,6 +33,20 @@ func TestResealRefusesBeforeTouchingTheDatabase(t *testing.T) {
 			err := dispatch(t.Context(), []string{resealCommand}, &out, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), nothingChanged) || out.Len() != 0 {
 				t.Errorf("err = %v, output %q; want %q and %q", err, out.String(), tc.want, nothingChanged)
+			}
+		})
+	}
+	for name, tc := range map[string]struct{ key, previous, want string }{
+		"bad previous key": {encodedWebhookKey(1), "short", "WEBHOOK_SECRET_KEY_PREVIOUS must be"},
+		"previous only":    {"", encodedWebhookKey(1), "WEBHOOK_SECRET_KEY_PREVIOUS is set without WEBHOOK_SECRET_KEY"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", unreachableDatabaseURL)
+			t.Setenv("WEBHOOK_SECRET_KEY", tc.key)
+			t.Setenv("WEBHOOK_SECRET_KEY_PREVIOUS", tc.previous)
+			var out strings.Builder
+			if err := dispatch(t.Context(), []string{resealCommand}, &out, io.Discard); err == nil || !strings.HasPrefix(err.Error(), tc.want) || out.Len() != 0 {
+				t.Errorf("err = %v, output %q; want %q", err, out.String(), tc.want)
 			}
 		})
 	}

@@ -61,9 +61,6 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
-	if cfg.Webhooks.Problem != "" {
-		logger.ErrorContext(ctx, "webhook delivery is not configured: the secret key is invalid", "problem", cfg.Webhooks.Problem)
-	}
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {

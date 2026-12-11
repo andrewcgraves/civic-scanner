@@ -83,8 +83,12 @@ func Load() (Config, error) {
 	if cfg.Web, err = loadWeb(); err != nil {
 		return Config{}, err
 	}
-	cfg.Stripe = loadStripe(cfg.Web.PublicURL)
-	cfg.Webhooks = loadWebhooks()
+	if cfg.Stripe, err = loadStripe(cfg.Web.PublicURL); err != nil {
+		return Config{}, err
+	}
+	if cfg.Webhooks, err = loadWebhooks(); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 

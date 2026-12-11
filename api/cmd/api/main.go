@@ -45,15 +45,6 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
-	if cfg.Stripe.Problem != "" {
-		logger.ErrorContext(ctx, "billing is not configured: the Stripe settings are invalid", "problem", cfg.Stripe.Problem)
-	}
-	if cfg.Webhooks.Problem != "" {
-		logger.ErrorContext(ctx, "webhook subscriptions are not configured: the secret key is invalid", "problem", cfg.Webhooks.Problem)
-	}
-	if cfg.Stripe.WebhookProblem != "" {
-		logger.ErrorContext(ctx, "stripe webhooks are not configured: the signing secret is invalid", "problem", cfg.Stripe.WebhookProblem)
-	}
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {
