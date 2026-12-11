@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,15 +78,20 @@ func createPackageDatabase(ctx context.Context, base, template string) (string, 
 	}
 
 	if template == "" {
-		if template, err = ensureTemplate(ctx, admin, base); err != nil {
+		fingerprint, err := migrations.Fingerprint()
+		if err != nil {
+			return "", err
+		}
+		template = templatePrefix + fingerprint[:16]
+		if err := ensureTemplate(ctx, admin, base, template); err != nil {
 			return "", err
 		}
 	}
 	if err := dropAbandoned(ctx, admin); err != nil {
 		return "", err
 	}
-	if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+ident(name)+` WITH (FORCE)`); err != nil {
-		return "", fmt.Errorf("drop %s: %w", name, err)
+	if err := dropDatabase(ctx, admin, name); err != nil {
+		return "", err
 	}
 	if _, err := admin.Exec(ctx, `CREATE DATABASE `+ident(name)+` TEMPLATE `+ident(template)); err != nil {
 		return "", fmt.Errorf("create %s: %w", name, err)
@@ -93,53 +99,68 @@ func createPackageDatabase(ctx context.Context, base, template string) (string, 
 	return withDatabase(base, name)
 }
 
-func ensureTemplate(ctx context.Context, admin *pgx.Conn, base string) (string, error) {
-	fingerprint, err := migrations.Fingerprint()
+func ensureTemplate(ctx context.Context, admin *pgx.Conn, base, template string) error {
+	templates, err := databases(ctx, admin, templatePrefix)
 	if err != nil {
-		return "", err
+		return err
 	}
-	template := templatePrefix + fingerprint[:16]
-	var exists bool
-	if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, template).Scan(&exists); err != nil {
-		return "", fmt.Errorf("find template: %w", err)
-	}
-	if !exists {
+	if !slices.Contains(templates, template) {
+		for _, stale := range templates {
+			if err := dropDatabase(ctx, admin, stale); err != nil {
+				return err
+			}
+		}
 		if _, err := admin.Exec(ctx, `CREATE DATABASE `+ident(template)); err != nil {
-			return "", fmt.Errorf("create template: %w", err)
+			return fmt.Errorf("create template: %w", err)
 		}
 	}
 	templateURL, err := withDatabase(base, template)
 	if err != nil {
-		return "", err
+		return err
 	}
 	pool, err := store.Open(ctx, templateURL, 2)
 	if err != nil {
-		return "", fmt.Errorf("open template: %w", err)
+		return fmt.Errorf("open template: %w", err)
 	}
 	defer pool.Close()
 	if err := migrations.Up(ctx, pool, config.Migration{}, slog.New(slog.DiscardHandler)); err != nil {
-		return "", fmt.Errorf("migrate template: %w", err)
+		return fmt.Errorf("migrate template: %w", err)
 	}
-	return template, nil
+	return nil
 }
 
 func dropAbandoned(ctx context.Context, admin *pgx.Conn) error {
-	rows, err := admin.Query(ctx, `SELECT datname FROM pg_database WHERE datname LIKE $1`, databasePrefix+"%")
+	names, err := databases(ctx, admin, databasePrefix)
 	if err != nil {
-		return fmt.Errorf("list test databases: %w", err)
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return fmt.Errorf("list test databases: %w", err)
+		return err
 	}
 	for _, name := range names {
 		pid, err := strconv.Atoi(strings.TrimPrefix(name, databasePrefix))
 		if err != nil || running(pid) {
 			continue
 		}
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+ident(name)+` WITH (FORCE)`); err != nil {
-			return fmt.Errorf("drop %s: %w", name, err)
+		if err := dropDatabase(ctx, admin, name); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func databases(ctx context.Context, admin *pgx.Conn, prefix string) ([]string, error) {
+	rows, err := admin.Query(ctx, `SELECT datname FROM pg_database WHERE starts_with(datname, $1)`, prefix)
+	if err != nil {
+		return nil, fmt.Errorf("list %s databases: %w", prefix, err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list %s databases: %w", prefix, err)
+	}
+	return names, nil
+}
+
+func dropDatabase(ctx context.Context, admin *pgx.Conn, name string) error {
+	if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+ident(name)+` WITH (FORCE)`); err != nil {
+		return fmt.Errorf("drop %s: %w", name, err)
 	}
 	return nil
 }
