@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 )
 
 const (
@@ -33,7 +35,7 @@ type feedLoader func(ctx context.Context, slug string) (renderedFeed, error)
 type feedCache struct {
 	ttl      time.Duration
 	maxSize  int
-	now      func() time.Time
+	clock    clock.Clock
 	mu       sync.Mutex
 	entries  map[string]feedEntry
 	inflight map[string]*feedCall
@@ -43,7 +45,7 @@ func newFeedCache() *feedCache {
 	return &feedCache{
 		ttl:      feedCacheTTL,
 		maxSize:  feedCacheMaxSize,
-		now:      time.Now,
+		clock:    clock.System{},
 		entries:  map[string]feedEntry{},
 		inflight: map[string]*feedCall{},
 	}
@@ -51,7 +53,7 @@ func newFeedCache() *feedCache {
 
 func (c *feedCache) get(ctx context.Context, slug string, load feedLoader) (renderedFeed, error) {
 	c.mu.Lock()
-	if e, ok := c.entries[slug]; ok && c.now().Before(e.expires) {
+	if e, ok := c.entries[slug]; ok && c.clock.Now().Before(e.expires) {
 		c.mu.Unlock()
 		return e.feed, nil
 	}
@@ -86,7 +88,7 @@ func (c *feedCache) load(ctx context.Context, slug string, call *feedCall, load 
 }
 
 func (c *feedCache) put(slug string, feed renderedFeed) {
-	now := c.now()
+	now := c.clock.Now()
 	if _, ok := c.entries[slug]; !ok && len(c.entries) >= c.maxSize {
 		oldest := ""
 		for key, e := range c.entries {

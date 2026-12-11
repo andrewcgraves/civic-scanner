@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
@@ -28,8 +29,8 @@ const (
 var errUnsupportedDirectedEvent = errors.New("event has no text to read")
 
 type RunDirectedPromptsArgs struct {
-	SubscriptionID uuid.UUID `json:"subscription_id"`
-	EventID        uuid.UUID `json:"event_id"`
+	SubscriptionID store.WebhookSubscriptionID `json:"subscription_id"`
+	EventID        store.EventID               `json:"event_id"`
 }
 
 func (RunDirectedPromptsArgs) Kind() string { return "run_paid_prompts" }
@@ -42,7 +43,7 @@ func (RunDirectedPromptsArgs) InsertOpts() river.InsertOpts {
 }
 
 type directedPromptStore interface {
-	WebhookDelivery(ctx context.Context, subscriptionID, eventID uuid.UUID) (store.WebhookDelivery, error)
+	WebhookDelivery(ctx context.Context, subscriptionID store.WebhookSubscriptionID, eventID store.EventID) (store.WebhookDelivery, error)
 	GetAgendaVersion(ctx context.Context, versionID uuid.UUID) (store.AgendaVersion, error)
 	GetTranscriptByID(ctx context.Context, transcriptID uuid.UUID) (store.Transcript, error)
 	RecordDirectedRun(ctx context.Context, in store.DirectedRunInput) (store.DirectedRun, error)
@@ -57,7 +58,7 @@ type RunDirectedPromptsWorker struct {
 	store        directedPromptStore
 	llm          llm.Client
 	llmTimeout   time.Duration
-	enabled      func(context.Context, string) bool
+	enabled      featureflags.Func
 	deliverQueue string
 }
 
@@ -91,7 +92,7 @@ func (w *RunDirectedPromptsWorker) Work(ctx context.Context, job *river.Job[RunD
 		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "no_prompt")
 		return w.deliver(ctx, nil, d)
 	case !entitled.Directed.Allowed():
-		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "directed_flag_off", "flag", entitlement.FlagDirectedPrompts)
+		logger.InfoContext(ctx, "directed prompt not run: standard delivery", "reason", "directed_flag_off", "flag", featureflags.DirectedPrompts)
 		return w.deliver(ctx, nil, d)
 	case d.DirectedOutcome != nil && *d.DirectedOutcome == store.DirectedRelevant:
 		logger.InfoContext(ctx, "directed prompt already run", "outcome", string(*d.DirectedOutcome))

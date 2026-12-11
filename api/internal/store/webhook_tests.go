@@ -15,8 +15,8 @@ type WebhookTestQueue interface {
 }
 
 type WebhookTestRequest struct {
-	UserID         uuid.UUID
-	SubscriptionID uuid.UUID
+	UserID         UserID
+	SubscriptionID WebhookSubscriptionID
 	EventType      EventType
 	Limit          int
 	Window         time.Duration
@@ -91,7 +91,10 @@ type QueuedWebhookTest struct {
 
 func (s *Store) QueuedWebhookTest(ctx context.Context, id uuid.UUID) (QueuedWebhookTest, error) {
 	t := QueuedWebhookTest{ID: id}
-	var userID, subscriptionID uuid.UUID
+	var (
+		userID         UserID
+		subscriptionID WebhookSubscriptionID
+	)
 	err := s.pool.QueryRow(ctx, `
 SELECT event_type, user_id, subscription_id FROM webhook_test_deliveries
 WHERE id = $1 AND subscription_id IS NOT NULL AND started_at IS NULL`, id).Scan(&t.EventType, &userID, &subscriptionID)

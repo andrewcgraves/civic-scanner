@@ -27,7 +27,7 @@ SELECT m.id, m.agency_id, m.title, m.starts_at, m.status, m.source_url, m.source
        a.id, a.slug, a.name, a.website, a.created_at
 FROM meetings m
 JOIN agencies a ON a.id = m.agency_id
-WHERE m.id = $1 AND a.status = 'live'`
+WHERE m.id = $1 AND a.status = $2`
 
 const latestAgendaWithoutTextSQL = `
 SELECT id, meeting_id, version, source_url, '', content_hash, summary, change_note, COALESCE(etag, ''), COALESCE(last_modified, ''), created_at, updated_at, change_event_pending
@@ -61,7 +61,7 @@ func (s *Store) GetLiveMeetingDetail(ctx context.Context, id uuid.UUID) (Meeting
 func getLiveMeetingDetail(ctx context.Context, q querier, id uuid.UUID) (MeetingDetail, error) {
 	var d MeetingDetail
 	a := &d.Agency
-	m, err := scanMeeting(q.QueryRow(ctx, liveMeetingSQL, id), &a.ID, &a.Slug, &a.Name, &a.Website, &a.CreatedAt)
+	m, err := scanMeeting(q.QueryRow(ctx, liveMeetingSQL, id, AgencyStatusLive), &a.ID, &a.Slug, &a.Name, &a.Website, &a.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MeetingDetail{}, fmt.Errorf("meeting %s: %w", id, ErrNotFound)
 	}

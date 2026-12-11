@@ -13,6 +13,18 @@ const PROCESS_IMPORTS = ["process", "node:process"].map((name) => ({
   message: ENV_MESSAGE,
 }));
 
+const PAGE_LINK_RULES = [
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > MemberExpression[object.name='routes']",
+  "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > CallExpression > MemberExpression.callee[object.name='routes']:not([property.name=/^(signIn|agencyFeed)$/])",
+].map((selector) => ({
+  selector,
+  message: "Link to pages with next/link.",
+}));
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -70,18 +82,7 @@ export default defineConfig([
   {
     files: ["**/*.tsx"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...[
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(?!auth\\/)/]",
-          "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Identifier[name=/_PATH$/]:not([name=/SIGN_IN_PATH$/])",
-        ].map((selector) => ({
-          selector,
-          message: "Link to pages with next/link.",
-        })),
-      ],
+      "no-restricted-syntax": ["error", ...PAGE_LINK_RULES],
     },
   },
   {
@@ -131,6 +132,25 @@ export default defineConfig([
               message: "Test support is for tests only.",
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/ui/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...PAGE_LINK_RULES,
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message: "Use Button from @/components/ui/button.",
+        },
+        {
+          selector:
+            "JSXOpeningElement[name.name='input']:not(:has(JSXAttribute[name.name='type'][value.value=/^(file|hidden|radio|checkbox)$/])):not(:has(JSXAttribute[name.name='type'][value.expression.value=/^(file|hidden|radio|checkbox)$/]))",
+          message: "Use Input from @/components/ui/input.",
         },
       ],
     },

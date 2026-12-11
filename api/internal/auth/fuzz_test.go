@@ -20,9 +20,9 @@ func FuzzVerify(f *testing.F) {
 	f.Add("..")
 	f.Add("")
 
-	keys := newJWKS("https://127.0.0.1:1/sso/jwks/"+testClientID, &http.Client{Timeout: time.Second}, c.Now, slog.New(slog.DiscardHandler))
+	keys := newJWKS("https://127.0.0.1:1/sso/jwks/"+testClientID, &http.Client{Timeout: time.Second}, c, slog.New(slog.DiscardHandler))
 	keys.set = &keySet{keys: map[string]*rsa.PublicKey{"k1": &rsaKey(t, 0).PublicKey}, fetchedAt: c.Now()}
-	v := &Verifier{clientID: testClientID, issuers: []string{testIssuer}, keys: keys, now: c.Now}
+	v := &Verifier{clientID: testClientID, issuers: []string{testIssuer}, keys: keys, clock: c}
 	f.Fuzz(func(t *testing.T, token string) {
 		id, err := v.Verify(t.Context(), token)
 		switch {

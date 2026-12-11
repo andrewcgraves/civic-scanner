@@ -14,7 +14,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 	"github.com/andrewcgraves/civic-scanner/api/internal/netguard"
 )
 
@@ -61,6 +63,7 @@ type Sender struct {
 	dialer    netguard.Dialer
 	userAgent string
 	timeout   time.Duration
+	clock     clock.Clock
 }
 
 type SenderOption func(*Sender, *tls.Config)
@@ -82,33 +85,30 @@ func WithTimeout(d time.Duration) SenderOption {
 }
 
 func NewSender(userAgent string, opts ...SenderOption) *Sender {
-	s := &Sender{userAgent: userAgent, timeout: DefaultRequestTimeout}
+	s := &Sender{userAgent: userAgent, timeout: DefaultRequestTimeout, clock: clock.System{}}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 	for _, opt := range opts {
 		opt(s, tlsConfig)
 	}
 	s.dialer.Timeout = s.timeout
-	s.client = &http.Client{
-		Transport: &http.Transport{
-			Proxy:                  nil,
-			DialContext:            s.dialer.DialContext,
-			TLSClientConfig:        tlsConfig,
-			TLSHandshakeTimeout:    s.timeout,
-			ResponseHeaderTimeout:  s.timeout,
-			MaxResponseHeaderBytes: maxResponseBytes,
-			ForceAttemptHTTP2:      true,
-			MaxIdleConns:           20,
-			IdleConnTimeout:        90 * time.Second,
-		},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	s.client = httpclient.Guarded(0, &http.Transport{
+		Proxy:                  nil,
+		DialContext:            s.dialer.DialContext,
+		TLSClientConfig:        tlsConfig,
+		TLSHandshakeTimeout:    s.timeout,
+		ResponseHeaderTimeout:  s.timeout,
+		MaxResponseHeaderBytes: maxResponseBytes,
+		ForceAttemptHTTP2:      true,
+		MaxIdleConns:           20,
+		IdleConnTimeout:        90 * time.Second,
+	}, func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse })
 	return s
 }
 
 func (s *Sender) Send(ctx context.Context, req Request) Result {
-	start := time.Now()
+	start := s.clock.Now()
 	result := s.send(ctx, req)
-	result.Duration = time.Since(start)
+	result.Duration = s.clock.Now().Sub(start)
 	return result
 }
 

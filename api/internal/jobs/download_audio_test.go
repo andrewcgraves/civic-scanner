@@ -14,6 +14,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage/storagetest"
@@ -27,8 +29,8 @@ func audioJob() *river.Job[DownloadAudioArgs] {
 	}
 }
 
-func audioFlag(on bool) func(context.Context, string) bool {
-	return func(_ context.Context, name string) bool { return on && name == FlagDownloadAudio }
+func audioFlag(on bool) featureflags.Func {
+	return func(_ context.Context, name featureflags.Key) bool { return on && name == featureflags.DownloadAudio }
 }
 
 type unusedDownloader struct{ t *testing.T }
@@ -89,25 +91,25 @@ func TestFailurePolicy(t *testing.T) {
 	recent := now.Add(-24 * time.Hour)
 	old := now.Add(-5 * 24 * time.Hour)
 	cases := []struct {
-		kind     string
+		kind     store.DownloadFailureKind
 		meeting  time.Time
-		previous string
+		previous store.DownloadFailureKind
 		wait     time.Duration
 	}{
-		{media.KindInvalidURL, recent, "", 0},
-		{media.KindUnsupported, recent, "", weekly},
-		{media.KindMalformed, recent, "", weekly},
-		{media.KindNoAudio, recent, "", weekly},
-		{media.KindRefused, recent, "", weekly},
-		{media.KindLimit, recent, "", weekly},
-		{media.KindNoMedia, recent, "", daily},
-		{media.KindNoMedia, time.Time{}, "", daily},
-		{media.KindNoMedia, old, "", weekly},
-		{media.KindIncomplete, recent, "", daily},
-		{media.KindIncomplete, recent, media.KindTransient, daily},
-		{media.KindIncomplete, recent, media.KindIncomplete, weekly},
-		{media.KindUnavailable, recent, "", daily},
-		{media.KindTransient, recent, "", daily},
+		{store.FailureInvalidURL, recent, "", 0},
+		{store.FailureUnsupported, recent, "", weekly},
+		{store.FailureMalformed, recent, "", weekly},
+		{store.FailureNoAudio, recent, "", weekly},
+		{store.FailureRefused, recent, "", weekly},
+		{store.FailureLimit, recent, "", weekly},
+		{store.FailureNoMedia, recent, "", daily},
+		{store.FailureNoMedia, time.Time{}, "", daily},
+		{store.FailureNoMedia, old, "", weekly},
+		{store.FailureIncomplete, recent, "", daily},
+		{store.FailureIncomplete, recent, store.FailureTransient, daily},
+		{store.FailureIncomplete, recent, store.FailureIncomplete, weekly},
+		{store.FailureUnavailable, recent, "", daily},
+		{store.FailureTransient, recent, "", daily},
 	}
 	for _, tc := range cases {
 		if got := PermanentFailure(tc.kind); got != (tc.wait == 0) {
@@ -120,13 +122,13 @@ func TestFailurePolicy(t *testing.T) {
 	}
 
 	later := now.Add(time.Hour)
-	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: media.KindRefused, RetryAfter: &later}}, now); !wait {
+	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: store.FailureRefused, RetryAfter: &later}}, now); !wait {
 		t.Error("waiting before retry_after = false")
 	}
-	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: media.KindRefused, RetryAfter: &now}}, later); wait {
+	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: store.FailureRefused, RetryAfter: &now}}, later); wait {
 		t.Error("waiting after retry_after = true")
 	}
-	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: media.KindInvalidURL}}, later); !wait {
+	if _, wait := waiting(store.Recording{Download: store.DownloadState{Failure: store.FailureInvalidURL}}, later); !wait {
 		t.Error("waiting after a permanent failure = false")
 	}
 	if _, wait := waiting(store.Recording{}, now); wait {
@@ -137,6 +139,7 @@ func TestFailurePolicy(t *testing.T) {
 func TestSweepAudioTempRemovesOnlyOldAudioDirectories(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
+	at := clock.Func(func() time.Time { return now })
 	old := now.Add(-3 * time.Hour)
 	for _, name := range []string{AudioTempPrefix + "old", AudioTempPrefix + "new", "other-old"} {
 		if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
@@ -151,7 +154,7 @@ func TestSweepAudioTempRemovesOnlyOldAudioDirectories(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	removed, err := SweepAudioTemp(dir, 2*time.Hour, now)
+	removed, err := SweepAudioTemp(dir, 2*time.Hour, at)
 	if err != nil || removed != 1 {
 		t.Fatalf("SweepAudioTemp = %d, %v; want 1", removed, err)
 	}
@@ -163,10 +166,10 @@ func TestSweepAudioTempRemovesOnlyOldAudioDirectories(t *testing.T) {
 	if strings.Join(names, ",") != AudioTempPrefix+"file,"+AudioTempPrefix+"new,other-old" {
 		t.Errorf("left %v", names)
 	}
-	if _, err := SweepAudioTemp(filepath.Join(dir, "missing"), time.Hour, now); err == nil {
+	if _, err := SweepAudioTemp(filepath.Join(dir, "missing"), time.Hour, at); err == nil {
 		t.Error("SweepAudioTemp on a missing directory returned no error")
 	}
-	if _, err := SweepAudioTemp("", 24*365*time.Hour, now); err != nil {
+	if _, err := SweepAudioTemp("", 24*365*time.Hour, at); err != nil {
 		t.Errorf("SweepAudioTemp on the default directory = %v", err)
 	}
 }
@@ -182,8 +185,8 @@ func TestStorageErrorsRetryOnlyTransientFailures(t *testing.T) {
 
 func TestEnqueueDownloadAudioSkipsWithoutWork(t *testing.T) {
 	held := store.Meeting{ID: uuid.New(), Status: "held"}
-	never := func(*testing.T) func(context.Context, string) bool {
-		return func(context.Context, string) bool {
+	never := func(*testing.T) featureflags.Func {
+		return func(context.Context, featureflags.Key) bool {
 			t.Fatal("flag checked")
 			return false
 		}

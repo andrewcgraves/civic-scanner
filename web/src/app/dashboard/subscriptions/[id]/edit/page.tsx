@@ -5,6 +5,8 @@ import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
 import { parseWebhookSubscription } from "@/lib/api/guards";
+import { isUuid } from "@/lib/ids";
+import { routes } from "@/lib/routes";
 
 import { SubscriptionForm } from "../../_components/subscription-form";
 import {
@@ -12,12 +14,7 @@ import {
   loadAgencyChoices,
   requireSubscriptions,
 } from "../../server";
-import {
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
-  agencyName,
-  isSubscriptionId,
-} from "../../state";
+import { agencyName } from "../../state";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +24,8 @@ export const metadata: Metadata = {
 };
 
 const BREADCRUMB = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: SUBSCRIPTIONS_PATH, label: "Subscriptions" },
+  { href: routes.dashboard, label: "Dashboard" },
+  { href: routes.subscriptions, label: "Subscriptions" },
   { label: "Edit" },
 ];
 
@@ -39,7 +36,7 @@ export default async function EditSubscriptionPage({
 }) {
   await requireSubscriptions();
   const { id } = await params;
-  if (!isSubscriptionId(id)) {
+  if (!isUuid(id)) {
     notFound();
   }
   const [result, choices, prompts] = await Promise.all([
@@ -52,13 +49,13 @@ export default async function EditSubscriptionPage({
     isDirectedPromptsEnabled(),
   ]);
   if (result.status === "signed-out") {
-    redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.subscriptions));
   }
   if (result.status === "not-found") {
     notFound();
   }
   if (result.status === "payment-required") {
-    redirect(SUBSCRIPTIONS_PATH);
+    redirect(routes.subscriptions);
   }
   if (result.status !== "ok") {
     return (

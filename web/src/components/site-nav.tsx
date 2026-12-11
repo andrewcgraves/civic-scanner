@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { routes } from "@/lib/routes";
 
-const NAV_ITEMS = [{ href: "/agencies", label: "Agencies" }] as const;
+const NAV_ITEMS = [{ href: routes.agencies, label: "Agencies" }] as const;
 
 function isCurrent(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

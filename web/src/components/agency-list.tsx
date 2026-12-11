@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { LinkList, LinkListItem } from "@/components/ui/link-list";
 import type { Agency } from "@/lib/api/client";
+import { routes } from "@/lib/routes";
 
 const LIST_LABEL = "Agencies";
 
@@ -36,7 +37,7 @@ function AgencyRows({
           return (
             <LinkListItem
               key={agency.id}
-              href={`/agencies/${encodeURIComponent(agency.slug)}`}
+              href={routes.agency(agency.slug)}
               title={agency.name}
               meta={hostname ?? undefined}
               aside={aside}

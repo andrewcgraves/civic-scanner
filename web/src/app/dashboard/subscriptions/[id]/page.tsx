@@ -13,6 +13,8 @@ import {
   parseWebhookSubscription,
 } from "@/lib/api/guards";
 import type { components } from "@/lib/api/v1";
+import { isUuid } from "@/lib/ids";
+import { routes } from "@/lib/routes";
 
 import { DeliveryLog } from "../_components/delivery-log";
 import { PausedNotice } from "../_components/paused-notice";
@@ -30,14 +32,9 @@ import {
   requireSubscriptions,
 } from "../server";
 import {
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
   agencyName,
-  editPath,
   formatLabel,
-  isSubscriptionId,
   readOutcome,
-  subscriptionPath,
   type Subscription,
 } from "../state";
 
@@ -52,8 +49,8 @@ type DeliveryList = components["schemas"]["WebhookDeliveryList"];
 
 function breadcrumb(name: string) {
   return [
-    { href: "/dashboard", label: "Dashboard" },
-    { href: SUBSCRIPTIONS_PATH, label: "Subscriptions" },
+    { href: routes.dashboard, label: "Dashboard" },
+    { href: routes.subscriptions, label: "Subscriptions" },
     { label: name },
   ];
 }
@@ -109,7 +106,7 @@ function LogBody({
   if (log.status === "rejected") {
     return (
       <Notice tone="error" title="That page of the log cannot be shown">
-        <Link href={subscriptionPath(id)} className="underline">
+        <Link href={routes.subscription(id)} className="underline">
           Show the newest deliveries
         </Link>
       </Notice>
@@ -118,7 +115,7 @@ function LogBody({
   return (
     <Notice tone="error">
       The delivery log is unavailable right now. Please try again later.{" "}
-      <Link href={subscriptionPath(id)} className="underline">
+      <Link href={routes.subscription(id)} className="underline">
         Try again
       </Link>
     </Notice>
@@ -134,7 +131,7 @@ export default async function SubscriptionPage({
 }) {
   await requireSubscriptions();
   const { id } = await params;
-  if (!isSubscriptionId(id)) {
+  if (!isUuid(id)) {
     notFound();
   }
   const query = await searchParams;
@@ -162,13 +159,13 @@ export default async function SubscriptionPage({
     isDirectedPromptsEnabled(),
   ]);
   if (result.status === "signed-out") {
-    redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.subscriptions));
   }
   if (result.status === "not-found") {
     notFound();
   }
   if (result.status === "payment-required") {
-    redirect(SUBSCRIPTIONS_PATH);
+    redirect(routes.subscriptions);
   }
   if (result.status !== "ok") {
     return (
@@ -196,7 +193,7 @@ export default async function SubscriptionPage({
           {formatLabel(subscription.format)} · added{" "}
           <MeetingTime value={subscription.createdAt} format="short-date" /> ·{" "}
           <Link
-            href={editPath(id)}
+            href={routes.editSubscription(id)}
             aria-label={`Edit ${name}`}
             className="link"
           >
@@ -225,7 +222,7 @@ export default async function SubscriptionPage({
           description="Each agenda and transcript is read against this. A webhook is sent only when something matches, with a short message about it. Meetings with nothing relevant are skipped and do not appear in the log below."
           actions={
             <Link
-              href={editPath(id)}
+              href={routes.editSubscription(id)}
               aria-label={`Edit the prompt for ${name}`}
               className="link"
             >
@@ -250,7 +247,7 @@ export default async function SubscriptionPage({
         title="Recent deliveries"
         description="Newest first. A failed attempt is retried for about a day. A test is sent once and never retried."
         actions={
-          <Link href={subscriptionPath(id)} className="link">
+          <Link href={routes.subscription(id)} className="link">
             {cursor === undefined ? "Refresh" : "Back to the newest"}
           </Link>
         }

@@ -11,6 +11,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
 
 const (
@@ -31,7 +32,7 @@ func newAnthropic(cfg config.LLM) Client {
 			option.WithoutEnvironmentDefaults(),
 			option.WithAPIKey(cfg.APIKey.Reveal()),
 			option.WithBaseURL(cfg.BaseURL),
-			option.WithHTTPClient(&http.Client{}),
+			option.WithHTTPClient(httpclient.New(0)),
 			option.WithMaxRetries(AnthropicMaxRetries),
 			option.WithRequestTimeout(cfg.Timeout),
 		),

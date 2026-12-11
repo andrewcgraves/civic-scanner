@@ -6,6 +6,7 @@ import {
   REQUEST_TIMEOUT_MS,
   type Loaded,
 } from "@/lib/api/load";
+import { routes } from "@/lib/routes";
 
 import { isUpcomingMeeting } from "./meeting-split";
 
@@ -26,7 +27,7 @@ export function parseCursor(
 }
 
 export function agencyPageHref(slug: string, cursor?: string): string {
-  const path = `/agencies/${encodeURIComponent(slug)}`;
+  const path = routes.agency(slug);
   return cursor === undefined
     ? path
     : `${path}?${new URLSearchParams({ cursor }).toString()}`;

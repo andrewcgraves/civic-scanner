@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -22,13 +23,9 @@ export function ErrorScreen({
       <Notice tone="error">
         This page could not be shown. Please try again in a moment.
       </Notice>
-      <button
-        type="button"
-        onClick={retry}
-        className="mt-6 rounded-md border border-line-strong bg-surface px-4 py-2 font-medium text-accent hover:bg-surface-muted"
-      >
+      <Button type="button" onClick={retry} className="mt-6">
         Try again
-      </button>
+      </Button>
     </>
   );
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
@@ -28,7 +29,7 @@ func newFeedServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	logger := slog.New(slog.DiscardHandler)
 	h := httpapi.NewHandler(store.New(pool), logger, "test",
 		httpapi.WithPublicWebURL("https://civic.example"),
-		httpapi.WithFlags(func(context.Context, string) bool { return true }))
+		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true }))
 	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(h, logger)))
 	t.Cleanup(srv.Close)
 	return srv

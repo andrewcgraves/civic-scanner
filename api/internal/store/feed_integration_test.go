@@ -149,7 +149,7 @@ func TestGetLiveAgencyFeedKeepsTheNewestEvents(t *testing.T) {
 	m := seedFeedMeeting(t, s, agencyID, "feed-limit-board")
 	var newest []uuid.UUID
 	for range store.MaxFeedItems + 5 {
-		newest = append([]uuid.UUID{recordTranscriptReady(t, s, pool, m.ID).ID}, newest...)
+		newest = append([]uuid.UUID{recordTranscriptReady(t, s, pool, m.ID).ID.UUID}, newest...)
 	}
 
 	feed, err := s.GetLiveAgencyFeed(ctx, "store-test-feed-limit")
@@ -160,7 +160,7 @@ func TestGetLiveAgencyFeedKeepsTheNewestEvents(t *testing.T) {
 		t.Fatalf("items = %d, want %d", len(feed.Items), store.MaxFeedItems)
 	}
 	for i, item := range feed.Items {
-		if item.EventID != newest[i] {
+		if item.EventID.UUID != newest[i] {
 			t.Fatalf("item %d = %s, want %s", i, item.EventID, newest[i])
 		}
 	}

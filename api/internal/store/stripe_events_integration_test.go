@@ -207,7 +207,7 @@ func TestApplyStripeEventUnknownCustomerAndIgnoredEvents(t *testing.T) {
 	f := newPlanFixture(t)
 	stranger := &store.SubscriptionState{ID: "sub_store_" + uuid.NewString(), CustomerID: "cus_nobody_" + uuid.NewString(), Status: "active", Paid: true}
 	id := newEventID(t, f.pool)
-	if result := f.apply(t, id, 0, stranger); result.Outcome != store.StripeEventUnknownCustomer || result.UserID != uuid.Nil {
+	if result := f.apply(t, id, 0, stranger); result.Outcome != store.StripeEventUnknownCustomer || result.UserID.UUID != uuid.Nil {
 		t.Errorf("unknown customer: %+v", result)
 	}
 	if result := f.apply(t, id, 0, stranger); result.Outcome != store.StripeEventDuplicate {

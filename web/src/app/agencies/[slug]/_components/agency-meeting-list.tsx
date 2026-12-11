@@ -6,6 +6,7 @@ import {
   meetingDisplay,
 } from "@/components/ui/meeting-status-badge";
 import type { MeetingSummary } from "@/lib/api/client";
+import { routes } from "@/lib/routes";
 
 export function AgencyMeetingList({
   label,
@@ -23,11 +24,7 @@ export function AgencyMeetingList({
       {meetings.map((meeting) => (
         <LinkListItem
           key={meeting.id}
-          href={
-            linkToMeetings
-              ? `/meetings/${encodeURIComponent(meeting.id)}`
-              : undefined
-          }
+          href={linkToMeetings ? routes.meeting(meeting.id) : undefined}
           title={meeting.title}
           meta={<MeetingTime value={meeting.startsAt} />}
           aside={

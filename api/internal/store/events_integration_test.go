@@ -72,7 +72,7 @@ func TestAddAgendaVersionRecordsPublishedThenChangedEvents(t *testing.T) {
 	} {
 		e := events[i]
 		p := agendaPayload(t, e)
-		if e.ID == uuid.Nil || e.Type != want.eventType || e.MeetingID != meetingID || e.OccurredAt.IsZero() ||
+		if e.ID.UUID == uuid.Nil || e.Type != want.eventType || e.MeetingID != meetingID || e.OccurredAt.IsZero() ||
 			p.AgendaVersionID != want.version.ID || p.Version != want.version.Version {
 			t.Errorf("events[%d] = %+v (payload %+v), want %s for version %d", i, e, p, want.eventType, want.version.Version)
 		}

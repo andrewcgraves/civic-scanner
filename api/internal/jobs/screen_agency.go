@@ -12,13 +12,13 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/screen"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 const (
-	FlagScreenAgencies     = "agency-screening"
 	screenAgencyTimeout    = 10 * time.Minute
 	screenAgencyAttempts   = 3
 	screenFailureWriteTime = 30 * time.Second
@@ -47,11 +47,11 @@ type Inserter interface {
 type EnqueueScreenAgency struct {
 	Client  Inserter
 	Queue   string
-	Enabled func(ctx context.Context, flag string) bool
+	Enabled featureflags.Func
 }
 
 func (e EnqueueScreenAgency) AgencySubmitted(ctx context.Context, tx pgx.Tx, sub store.AgencySubmission) error {
-	if e.Enabled == nil || !e.Enabled(ctx, FlagScreenAgencies) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.ScreenAgencies) {
 		return nil
 	}
 	if e.Client == nil {
@@ -73,8 +73,8 @@ type ScreenAgencyWorker struct {
 	logger   *slog.Logger
 	store    *store.Store
 	screener screen.Screener
-	clock    sources.Clock
-	enabled  func(context.Context, string) bool
+	clock    clock.Clock
+	enabled  featureflags.Func
 }
 
 func (w *ScreenAgencyWorker) Timeout(*river.Job[ScreenAgencyArgs]) time.Duration {
@@ -84,8 +84,8 @@ func (w *ScreenAgencyWorker) Timeout(*river.Job[ScreenAgencyArgs]) time.Duration
 func (w *ScreenAgencyWorker) Work(ctx context.Context, job *river.Job[ScreenAgencyArgs]) error {
 	id := job.Args.AgencyID
 	logger := w.logger.With("agency_id", id, "job_id", job.ID, "attempt", job.Attempt)
-	if !w.enabled(ctx, FlagScreenAgencies) {
-		logger.InfoContext(ctx, "agency screening skipped: flag off", "flag", FlagScreenAgencies)
+	if !w.enabled(ctx, featureflags.ScreenAgencies) {
+		logger.InfoContext(ctx, "agency screening skipped: flag off", "flag", featureflags.ScreenAgencies)
 		return nil
 	}
 	target, err := w.store.GetScreeningTarget(ctx, id)
@@ -95,7 +95,7 @@ func (w *ScreenAgencyWorker) Work(ctx context.Context, job *river.Job[ScreenAgen
 	if err != nil {
 		return err
 	}
-	if target.Status != "pending" {
+	if target.Status != store.AgencyStatusPending {
 		logger.InfoContext(ctx, "agency screening skipped: no longer pending", "status", target.Status)
 		return nil
 	}

@@ -3,17 +3,14 @@
 import type { ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 
+import { Button } from "@/components/ui/button";
+
 function SubmitButton({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-busy={pending}
-      className="rounded-md border border-line-strong bg-surface px-4 py-2 font-medium hover:bg-surface-muted disabled:cursor-wait disabled:opacity-60"
-    >
+    <Button type="submit" disabled={pending} aria-busy={pending}>
       {pending ? "Opening Stripe…" : children}
-    </button>
+    </Button>
   );
 }
 

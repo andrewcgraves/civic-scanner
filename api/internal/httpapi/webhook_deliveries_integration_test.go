@@ -24,8 +24,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -36,8 +36,8 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks/webhookstest"
 )
 
-func webhookFlagsOn(_ context.Context, flag string) bool {
-	return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
+func webhookFlagsOn(_ context.Context, flag featureflags.Key) bool {
+	return slices.Contains([]featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions}, flag)
 }
 
 func testSealer(t *testing.T) *webhooks.Sealer {
@@ -154,7 +154,7 @@ func TestWebhookDeliveryLogAndQueuedTestAgainstPostgres(t *testing.T) {
 		Sealer:    sealer,
 		Sender:    webhooks.NewSender("civic-scanner-test", receiver.SenderOptions()...),
 		Addresses: receiver.AddressCheck(),
-		Now:       time.Now,
+		Clock:     clock.System{},
 		Logger:    slog.New(slog.DiscardHandler),
 	}
 	s := newAuthServer(t, webhookFlagsOn,
@@ -257,7 +257,7 @@ func TestWebhookDeliveryLogAndQueuedTestAgainstPostgres(t *testing.T) {
 	for i, e := range events {
 		for attempt := 1; attempt <= i+1; attempt++ {
 			if err := db.RecordWebhookAttempt(ctx, store.WebhookAttemptInput{
-				SubscriptionID: created.Id, EventID: e.ID, Attempt: attempt, StartedAt: at.Add(time.Duration(i)*time.Minute + time.Duration(attempt)*time.Second),
+				SubscriptionID: store.WebhookSubscriptionID{UUID: created.Id}, EventID: e.ID, Attempt: attempt, StartedAt: at.Add(time.Duration(i)*time.Minute + time.Duration(attempt)*time.Second),
 				Duration: 20 * time.Millisecond, StatusCode: 500,
 			}); err != nil {
 				t.Fatal(err)
@@ -291,7 +291,7 @@ func TestWebhookDeliveryLogAndQueuedTestAgainstPostgres(t *testing.T) {
 	}
 	for i, d := range listed[1:] {
 		want := events[len(events)-1-i]
-		if d.EventId != want.ID || d.Test || d.Type != v1.WebhookTranscriptReady || d.Meeting.Id != meeting.ID || d.Succeeded || len(d.Attempts) != len(events)-i {
+		if d.EventId != want.ID.UUID || d.Test || d.Type != v1.WebhookTranscriptReady || d.Meeting.Id != meeting.ID || d.Succeeded || len(d.Attempts) != len(events)-i {
 			t.Errorf("delivery %d = %+v", i, d)
 		}
 	}

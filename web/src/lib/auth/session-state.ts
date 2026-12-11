@@ -1,3 +1,4 @@
+import { unionMembers } from "@/lib/api/union";
 import type { components } from "@/lib/api/v1";
 
 export type UserRole = components["schemas"]["User"]["role"];
@@ -13,9 +14,9 @@ export type SessionState =
       plan: UserPlan | null;
     };
 
-const ROLES: readonly UserRole[] = ["user", "admin"];
+const ROLES = unionMembers<UserRole>()(["user", "admin"]);
 
-const PLANS: readonly UserPlan[] = ["free", "paid", "granted"];
+const PLANS = unionMembers<UserPlan>()(["free", "paid", "granted"]);
 
 function parseRole(value: unknown): UserRole | null {
   return ROLES.find((role) => role === value) ?? null;

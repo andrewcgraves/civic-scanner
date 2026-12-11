@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   REJECTED_PATH,
-  REVIEW_SIGN_IN_PATH,
   approvedPath,
   errorCode,
   errorMessage,
   isLiveSlug,
-  isSubmissionId,
   readOutcome,
   readReview,
   suggestSlug,
@@ -66,15 +64,6 @@ describe("suggestSlug", () => {
   );
 });
 
-describe("isSubmissionId", () => {
-  it("accepts a lower-case UUID only", () => {
-    expect(isSubmissionId("8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10")).toBe(true);
-    expect(isSubmissionId("8B0E6C43-3F3B-4F39-9A31-2A1F7C1A9E10")).toBe(false);
-    expect(isSubmissionId("../me")).toBe(false);
-    expect(isSubmissionId("")).toBe(false);
-  });
-});
-
 describe("readReview", () => {
   it("reads and trims the id and slug", () => {
     const data = new FormData();
@@ -110,9 +99,6 @@ describe("error bodies", () => {
 
 describe("paths and outcomes", () => {
   it("builds the paths", () => {
-    expect(REVIEW_SIGN_IN_PATH).toBe(
-      "/auth/sign-in?returnTo=%2Fadmin%2Fagency-submissions",
-    );
     expect(approvedPath("big-bear")).toBe(
       "/admin/agency-submissions?approved=big-bear",
     );

@@ -13,14 +13,14 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/agendadiff"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
 )
 
 const (
-	FlagAgendaChanges   = "ingest-agenda-changes"
 	changeSweepInterval = time.Hour
 	changeSweepLimit    = 50
 	changeSweepGrace    = 10 * time.Minute
@@ -69,11 +69,11 @@ type DescribeAgendaChangeWorker struct {
 
 	logger     *slog.Logger
 	store      changeStore
-	clock      sources.Clock
+	clock      clock.Clock
 	llm        llm.Client
 	tier       llm.Tier
 	llmTimeout time.Duration
-	enabled    func(context.Context, string) bool
+	enabled    featureflags.Func
 }
 
 func (w *DescribeAgendaChangeWorker) Timeout(*river.Job[DescribeAgendaChangeArgs]) time.Duration {
@@ -165,7 +165,7 @@ func (w *DescribeAgendaChangeWorker) note(ctx context.Context, logger *slog.Logg
 		return fallback, store.NoteFromDiff, "no_differences", nil
 	case diff.TooLarge:
 		return fallback, store.NoteFromDiff, "too_large", nil
-	case !w.enabled(ctx, FlagAgendaChanges):
+	case !w.enabled(ctx, featureflags.AgendaChanges):
 		return fallback, store.NoteFromDiff, "flag_off", nil
 	case w.llm == nil:
 		return fallback, store.NoteFromDiff, "no_llm", nil
@@ -222,7 +222,7 @@ type EnqueueAgendaChangesWorker struct {
 
 	logger *slog.Logger
 	store  changeSweepStore
-	clock  sources.Clock
+	clock  clock.Clock
 	queue  string
 }
 
@@ -272,7 +272,7 @@ func (w *EnqueueAgendaChangesWorker) Work(ctx context.Context, job *river.Job[En
 	return nil
 }
 
-func periodicChangeSweep(clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicChangeSweep(clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueAgendaChangesArgs{Slot: clock.Now().UTC().Truncate(changeSweepInterval)}, &river.InsertOpts{Queue: queue}
 	}

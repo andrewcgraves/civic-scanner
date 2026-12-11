@@ -15,6 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
@@ -22,7 +24,6 @@ import (
 )
 
 const (
-	FlagDownloadAudio     = "ingest-download-audio"
 	AudioQueue            = "audio"
 	audioQueueWorkers     = 1
 	audioRetentionMonths  = 6
@@ -57,34 +58,34 @@ func AudioKey(recordingID uuid.UUID) string {
 	return audioKeyPrefix + recordingID.String() + audioKeyFileExtension
 }
 
-func PermanentFailure(kind string) bool {
-	return kind == media.KindInvalidURL
+func PermanentFailure(kind store.DownloadFailureKind) bool {
+	return kind == store.FailureInvalidURL
 }
 
 type failureContext struct {
 	now          time.Time
 	meetingStart time.Time
-	previous     string
+	previous     store.DownloadFailureKind
 }
 
-func retryAfter(kind string, c failureContext) *time.Time {
+func retryAfter(kind store.DownloadFailureKind, c failureContext) *time.Time {
 	var wait time.Duration
 	switch kind {
-	case media.KindInvalidURL:
+	case store.FailureInvalidURL:
 		return nil
-	case media.KindUnavailable, media.KindTransient:
+	case store.FailureUnavailable, store.FailureTransient:
 		wait = dailyRetry
-	case media.KindNoMedia:
+	case store.FailureNoMedia:
 		wait = weeklyRetry
 		if c.meetingStart.IsZero() || c.now.Sub(c.meetingStart) < noMediaDailyFor {
 			wait = dailyRetry
 		}
-	case media.KindIncomplete:
+	case store.FailureIncomplete:
 		wait = dailyRetry
-		if c.previous == media.KindIncomplete {
+		if c.previous == store.FailureIncomplete {
 			wait = weeklyRetry
 		}
-	default:
+	case store.FailureUnsupported, store.FailureNoAudio, store.FailureMalformed, store.FailureRefused, store.FailureLimit:
 		wait = weeklyRetry
 	}
 	at := c.now.Add(wait)
@@ -94,9 +95,9 @@ func retryAfter(kind string, c failureContext) *time.Time {
 func waiting(rec store.Recording, now time.Time) (string, bool) {
 	switch {
 	case PermanentFailure(rec.Download.Failure):
-		return "permanent failure " + rec.Download.Failure, true
+		return "permanent failure " + string(rec.Download.Failure), true
 	case rec.Download.RetryAfter != nil && now.Before(*rec.Download.RetryAfter):
-		return "backing off after " + rec.Download.Failure, true
+		return "backing off after " + string(rec.Download.Failure), true
 	}
 	return "", false
 }
@@ -116,15 +117,15 @@ func (NoAudioFollowUp) AudioStored(context.Context, pgx.Tx, store.Recording) err
 type EnqueueDownloadAudio struct {
 	Queue   string
 	Store   *store.Store
-	Clock   sources.Clock
-	Enabled func(ctx context.Context, flag string) bool
+	Clock   clock.Clock
+	Enabled featureflags.Func
 }
 
 func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m UpsertedMeeting) error {
-	if m.RecordingURL == "" || m.Meeting.Status != string(sources.StatusHeld) {
+	if m.RecordingURL == "" || m.Meeting.Status != store.MeetingHeld {
 		return nil
 	}
-	if e.Enabled == nil || !e.Enabled(ctx, FlagDownloadAudio) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.DownloadAudio) {
 		return nil
 	}
 	rec, _, err := e.Store.UpsertRecordingTx(ctx, tx, store.RecordingInput{MeetingID: m.Meeting.ID, SourceURL: m.RecordingURL})
@@ -134,7 +135,7 @@ func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 	if rec.Audio != nil || rec.AudioDeletedAt != nil {
 		return nil
 	}
-	if _, wait := waiting(rec, e.now()); wait {
+	if _, wait := waiting(rec, e.Clock.Now()); wait {
 		return nil
 	}
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
@@ -145,13 +146,6 @@ func (e EnqueueDownloadAudio) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 		return fmt.Errorf("enqueue download audio: %w", err)
 	}
 	return nil
-}
-
-func (e EnqueueDownloadAudio) now() time.Time {
-	if e.Clock == nil {
-		return time.Now()
-	}
-	return e.Clock.Now()
 }
 
 type FollowUps []FollowUp
@@ -165,7 +159,7 @@ func (f FollowUps) MeetingUpserted(ctx context.Context, tx pgx.Tx, m UpsertedMee
 	return nil
 }
 
-func SweepAudioTemp(dir string, olderThan time.Duration, now time.Time) (int, error) {
+func SweepAudioTemp(dir string, olderThan time.Duration, c clock.Clock) (int, error) {
 	if dir == "" {
 		dir = os.TempDir()
 	}
@@ -173,6 +167,7 @@ func SweepAudioTemp(dir string, olderThan time.Duration, now time.Time) (int, er
 	if err != nil {
 		return 0, fmt.Errorf("sweep audio temp: %w", err)
 	}
+	now := c.Now()
 	removed := 0
 	for _, entry := range entries {
 		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), AudioTempPrefix) {
@@ -198,8 +193,8 @@ type DownloadAudioWorker struct {
 	store      *store.Store
 	storage    storage.Store
 	downloader AudioDownloader
-	clock      sources.Clock
-	enabled    func(context.Context, string) bool
+	clock      clock.Clock
+	enabled    featureflags.Func
 	followUp   AudioFollowUp
 	timeout    time.Duration
 	tempDir    string
@@ -211,8 +206,8 @@ func (w *DownloadAudioWorker) Timeout(*river.Job[DownloadAudioArgs]) time.Durati
 
 func (w *DownloadAudioWorker) Work(ctx context.Context, job *river.Job[DownloadAudioArgs]) error {
 	logger := w.logger.With("recording_id", job.Args.RecordingID, "job_id", job.ID)
-	if !w.enabled(ctx, FlagDownloadAudio) {
-		logger.InfoContext(ctx, "download audio skipped: flag off", "flag", FlagDownloadAudio)
+	if !w.enabled(ctx, featureflags.DownloadAudio) {
+		logger.InfoContext(ctx, "download audio skipped: flag off", "flag", featureflags.DownloadAudio)
 		return nil
 	}
 	if w.downloader == nil {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
 
 const maxResponseBytes = 8 << 20
@@ -26,7 +27,7 @@ func New(cfg config.LLM) Client {
 	if cfg.Provider == config.LLMAnthropic {
 		return newAnthropic(cfg)
 	}
-	return &gateway{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}}
+	return &gateway{cfg: cfg, http: httpclient.New(cfg.Timeout)}
 }
 
 type chatMessage struct {

@@ -4,10 +4,7 @@ import { notFound } from "next/navigation";
 
 import { isSignInEnabled } from "@/lib/auth/server";
 import { isFlagEnabled } from "@/lib/flags/server";
-
-export const BILLING_PATH = "/billing";
-
-export const BILLING_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(BILLING_PATH)}`;
+import { routes } from "@/lib/routes";
 
 export const BILLING_ERRORS = {
   "already-subscribed":
@@ -20,7 +17,7 @@ export const BILLING_ERRORS = {
 export type BillingError = keyof typeof BILLING_ERRORS;
 
 export function billingErrorPath(error: BillingError): string {
-  return `${BILLING_PATH}?error=${error}`;
+  return `${routes.billing}?error=${error}`;
 }
 
 export function readBillingError(value: unknown): BillingError | null {

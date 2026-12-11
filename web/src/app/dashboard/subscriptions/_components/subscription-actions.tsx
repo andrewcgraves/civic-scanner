@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { Button, buttonClass } from "@/components/ui/button";
+import { routes } from "@/lib/routes";
 
 import {
   deleteSubscription,
@@ -9,19 +11,21 @@ import {
   resumeSubscription,
   rotateSecret,
 } from "../actions";
-import { IDLE_ACTION, editPath, subscriptionPath } from "../state";
+import { IDLE_ACTION } from "../state";
 
 import { ActionProblem } from "./action-problem";
 import { ConfirmDialog } from "./confirm-dialog";
 import { SecretPanel } from "./secret-panel";
-import { BUTTON, ROW_ACTION_DANGER, ROW_ACTION_LINK } from "./styles";
 
-const STATUS_LABELS: Record<string, string> = {
-  pause: "Pause",
-  "pause-pending": "Pausing…",
-  resume: "Resume",
-  "resume-pending": "Resuming…",
-};
+type StatusAction = "pause" | "resume";
+
+const STATUS_LABELS: Record<StatusAction | `${StatusAction}-pending`, string> =
+  {
+    pause: "Pause",
+    "pause-pending": "Pausing…",
+    resume: "Resume",
+    "resume-pending": "Resuming…",
+  };
 
 export function SubscriptionActions({
   id,
@@ -61,40 +65,40 @@ export function SubscriptionActions({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-0">
         <Link
-          href={subscriptionPath(id)}
+          href={routes.subscription(id)}
           aria-label={`Deliveries and tests for ${agencyName}`}
-          className={ROW_ACTION_LINK}
+          className={buttonClass("row")}
         >
           Deliveries and tests
         </Link>
         <Link
-          href={editPath(id)}
+          href={routes.editSubscription(id)}
           aria-label={`Edit ${agencyName}`}
-          className={ROW_ACTION_LINK}
+          className={buttonClass("row")}
         >
           Edit
         </Link>
         {statusButton ? (
           <form action={changeStatus} className="contents">
             <input type="hidden" name="id" value={id} />
-            <button
+            <Button
               type="submit"
               disabled={changing}
               aria-label={`${paused ? "Resume" : "Pause"} ${agencyName}`}
-              className={ROW_ACTION_LINK}
+              variant="row"
             >
               {
                 STATUS_LABELS[
-                  `${paused ? "resume" : "pause"}${changing ? "-pending" : ""}`
+                  `${paused ? "resume" : "pause"}${changing ? "-pending" : ""}` as const
                 ]
               }
-            </button>
+            </Button>
           </form>
         ) : null}
         <ConfirmDialog
           triggerLabel="Rotate secret"
           triggerAccessibleName={`Rotate the secret for ${agencyName}`}
-          triggerClassName={ROW_ACTION_LINK}
+          triggerVariant="row"
           title={`Rotate the secret for ${agencyName}?`}
           confirmLabel="Rotate secret"
           pendingLabel="Rotating…"
@@ -114,7 +118,7 @@ export function SubscriptionActions({
         <ConfirmDialog
           triggerLabel="Delete"
           triggerAccessibleName={`Delete ${agencyName}`}
-          triggerClassName={ROW_ACTION_DANGER}
+          triggerVariant="row-danger"
           title={`Delete the ${agencyName} subscription?`}
           confirmLabel="Delete subscription"
           pendingLabel="Deleting…"
@@ -141,15 +145,14 @@ export function SubscriptionActions({
           title={`New secret for ${agencyName}`}
           secret={shownSecret}
           footer={
-            <button
+            <Button
               type="button"
               onClick={() => {
                 setHidden(shownSecret);
               }}
-              className={BUTTON}
             >
               Done, hide the secret
-            </button>
+            </Button>
           }
         >
           The old secret stopped working just now.

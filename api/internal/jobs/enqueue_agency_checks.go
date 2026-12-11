@@ -9,7 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -33,14 +34,14 @@ type EnqueueAgencyChecksWorker struct {
 
 	logger  *slog.Logger
 	store   *store.Store
-	enabled func(context.Context, string) bool
+	enabled featureflags.Func
 	queue   string
 }
 
 func (w *EnqueueAgencyChecksWorker) Work(ctx context.Context, job *river.Job[EnqueueAgencyChecksArgs]) error {
 	logger := w.logger.With("job_id", job.ID, "slot", job.Args.Slot)
-	if !w.enabled(ctx, FlagCheckAgencies) {
-		logger.InfoContext(ctx, "agency checks not enqueued: flag off", "flag", FlagCheckAgencies)
+	if !w.enabled(ctx, featureflags.CheckAgencies) {
+		logger.InfoContext(ctx, "agency checks not enqueued: flag off", "flag", featureflags.CheckAgencies)
 		return nil
 	}
 	agencies, err := w.store.ListAgencies(ctx)
@@ -94,7 +95,7 @@ func (s dailySchedule) Next(t time.Time) time.Time {
 	return s.last(t).AddDate(0, 0, 1)
 }
 
-func periodicChecks(schedule dailySchedule, clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicChecks(schedule dailySchedule, clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueAgencyChecksArgs{Slot: schedule.last(clock.Now().Add(scheduleSlack))}, &river.InsertOpts{Queue: queue}
 	}

@@ -164,7 +164,7 @@ func TestWebhookFanOutTargetsAreActiveSubscriptionsOfTheEventsAgency(t *testing.
 	if fo.EventID != f.event.ID || fo.Sequence != f.event.Sequence || !slices.Equal(fo.Targets, want) {
 		t.Errorf("fan-out = %+v, want targets %+v", fo, want)
 	}
-	if _, err := s.WebhookFanOutTargets(ctx, uuid.New()); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.WebhookFanOutTargets(ctx, store.EventID{UUID: uuid.New()}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown event: %v", err)
 	}
 }
@@ -194,11 +194,11 @@ func TestWebhookDeliveryReadsTheSubscriptionAndTheEvent(t *testing.T) {
 
 	_, other := paidSubscription(t, pool, webhookAgency(t, pool, "live"), "https://hooks.example/other", true)
 	for name, ids := range map[string][2]uuid.UUID{
-		"another agency's event": {other.ID, f.event.ID},
-		"unknown subscription":   {uuid.New(), f.event.ID},
-		"unknown event":          {sub.ID, uuid.New()},
+		"another agency's event": {other.ID.UUID, f.event.ID.UUID},
+		"unknown subscription":   {uuid.New(), f.event.ID.UUID},
+		"unknown event":          {sub.ID.UUID, uuid.New()},
 	} {
-		if _, err := s.WebhookDelivery(ctx, ids[0], ids[1]); !errors.Is(err, store.ErrNotFound) {
+		if _, err := s.WebhookDelivery(ctx, store.WebhookSubscriptionID{UUID: ids[0]}, store.EventID{UUID: ids[1]}); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -317,10 +317,10 @@ func TestFailedWebhookEventsPauseTheSubscriptionUntilResumed(t *testing.T) {
 		t.Errorf("changing the URL does not resume: %+v, %v", read, err)
 	}
 
-	if _, err := s.RecordWebhookEventFailed(ctx, uuid.New(), 3); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.RecordWebhookEventFailed(ctx, store.WebhookSubscriptionID{UUID: uuid.New()}, 3); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown subscription: %v", err)
 	}
-	if err := s.RecordWebhookEventDelivered(ctx, uuid.New()); err != nil {
+	if err := s.RecordWebhookEventDelivered(ctx, store.WebhookSubscriptionID{UUID: uuid.New()}); err != nil {
 		t.Errorf("unknown subscription delivered: %v", err)
 	}
 }

@@ -13,8 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
@@ -50,7 +51,7 @@ func (EnqueueWebhookFanOutsArgs) InsertOpts() river.InsertOpts {
 }
 
 type webhookSweepStore interface {
-	ListEventsAwaitingFanOut(ctx context.Context, p store.FanOutParams) ([]uuid.UUID, error)
+	ListEventsAwaitingFanOut(ctx context.Context, p store.FanOutParams) ([]store.EventID, error)
 }
 
 type EnqueueWebhookFanOutsWorker struct {
@@ -102,14 +103,14 @@ func (w *EnqueueWebhookFanOutsWorker) Work(ctx context.Context, job *river.Job[E
 	return nil
 }
 
-func periodicWebhookSweep(clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicWebhookSweep(clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return EnqueueWebhookFanOutsArgs{Slot: clock.Now().UTC().Truncate(webhookSweepInterval)}, &river.InsertOpts{Queue: queue}
 	}
 }
 
 type FanOutWebhooksArgs struct {
-	EventID uuid.UUID `json:"event_id"`
+	EventID store.EventID `json:"event_id"`
 }
 
 func (FanOutWebhooksArgs) Kind() string { return "fan_out_webhooks" }
@@ -122,8 +123,8 @@ func (FanOutWebhooksArgs) InsertOpts() river.InsertOpts {
 }
 
 type webhookFanOutStore interface {
-	WebhookFanOutTargets(ctx context.Context, eventID uuid.UUID) (store.WebhookFanOut, error)
-	ClaimWebhookFanOutTx(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, sequence int64, deliveries int) (bool, error)
+	WebhookFanOutTargets(ctx context.Context, eventID store.EventID) (store.WebhookFanOut, error)
+	ClaimWebhookFanOutTx(ctx context.Context, tx pgx.Tx, eventID store.EventID, sequence int64, deliveries int) (bool, error)
 }
 
 type FanOutWebhooksWorker struct {
@@ -132,7 +133,7 @@ type FanOutWebhooksWorker struct {
 	logger       *slog.Logger
 	pool         *pgxpool.Pool
 	store        webhookFanOutStore
-	enabled      func(context.Context, string) bool
+	enabled      featureflags.Func
 	deliverQueue string
 	promptQueue  string
 }
@@ -202,8 +203,8 @@ func (w *FanOutWebhooksWorker) Work(ctx context.Context, job *river.Job[FanOutWe
 }
 
 type DeliverWebhookArgs struct {
-	SubscriptionID uuid.UUID `json:"subscription_id"`
-	EventID        uuid.UUID `json:"event_id"`
+	SubscriptionID store.WebhookSubscriptionID `json:"subscription_id"`
+	EventID        store.EventID               `json:"event_id"`
 }
 
 func (DeliverWebhookArgs) Kind() string { return "deliver_webhook" }
@@ -220,7 +221,7 @@ type DeliverWebhookWorker struct {
 	river.WorkerDefaults[DeliverWebhookArgs]
 
 	delivery *webhooks.Delivery
-	clock    sources.Clock
+	clock    clock.Clock
 }
 
 func (w *DeliverWebhookWorker) Timeout(*river.Job[DeliverWebhookArgs]) time.Duration {

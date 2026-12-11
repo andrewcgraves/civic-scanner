@@ -6,7 +6,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { FlagsProvider, useFlag } from "./client";
 import type { FlagKey } from "./registry";
 
-const REGISTERED: FlagKey = "test-only-flag";
+const REGISTERED: FlagKey = "meeting-transcripts";
 
 function Gated({ flag }: { flag: FlagKey }) {
   return <p>{useFlag(flag) ? "on" : "off"}</p>;

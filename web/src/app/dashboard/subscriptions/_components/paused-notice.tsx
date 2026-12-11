@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { MeetingTime } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
 
@@ -10,7 +11,6 @@ import { PAUSE_AFTER_FAILED_EVENTS, type PausedReason } from "../deliveries";
 import { IDLE_ACTION, RETURN_TO_SUBSCRIPTION } from "../state";
 
 import { ActionProblem } from "./action-problem";
-import { BUTTON } from "./styles";
 
 function Since({ pausedAt }: { pausedAt: string }) {
   return <MeetingTime value={pausedAt} format="short-datetime" />;
@@ -116,15 +116,14 @@ export function PausedNotice({
                 value={RETURN_TO_SUBSCRIPTION}
               />
             )}
-            <button
+            <Button
               type="submit"
               disabled={resuming}
               aria-busy={resuming}
               aria-label={`Resume ${agencyName}`}
-              className={`${BUTTON} text-ink`}
             >
               {resuming ? "Resuming…" : idleLabel}
-            </button>
+            </Button>
           </form>
         </div>
       </Notice>

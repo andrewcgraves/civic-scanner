@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
@@ -63,7 +64,7 @@ func newHarness(t *testing.T, fetcher fetch.Fetcher, followUp jobs.FollowUp) *ha
 	client, err := jobs.NewClient(pool, slog.New(slog.DiscardHandler), jobs.Config{
 		Registry:       registry,
 		Clock:          h.clock,
-		Enabled:        func(context.Context, string) bool { return true },
+		Enabled:        func(context.Context, featureflags.Key) bool { return true },
 		Queue:          h.queue,
 		NoPeriodicJobs: true,
 		FollowUp:       followUp,

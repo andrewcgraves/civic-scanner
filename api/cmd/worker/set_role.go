@@ -61,7 +61,7 @@ func parseSetRoleArgs(args []string) (roleTarget, error) {
 	}
 	who := strings.TrimSpace(args[0])
 	if id, err := uuid.Parse(who); err == nil && id != uuid.Nil {
-		return roleTarget{ref: store.UserRef{ID: id}, role: role}, nil
+		return roleTarget{ref: store.UserRef{ID: store.UserID{UUID: id}}, role: role}, nil
 	}
 	if strings.Contains(who, "@") && !strings.HasPrefix(who, "-") {
 		return roleTarget{ref: store.UserRef{Email: who}, role: role}, nil

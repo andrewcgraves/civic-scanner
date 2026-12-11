@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,13 +30,13 @@ type RecordingAudio struct {
 
 type DownloadState struct {
 	Attempts   int64
-	Failure    string
+	Failure    DownloadFailureKind
 	FailedAt   *time.Time
 	RetryAfter *time.Time
 }
 
 type DownloadFailure struct {
-	Kind       string
+	Kind       DownloadFailureKind
 	RetryAfter *time.Time
 }
 
@@ -50,9 +51,24 @@ type Recording struct {
 	UpdatedAt      time.Time
 }
 
-var downloadFailureKinds = map[string]bool{
-	"invalid_url": true, "unsupported": true, "no_media": true, "no_audio": true, "malformed": true, "refused": true,
-	"limit": true, "unavailable": true, "incomplete": true, "transient": true,
+type DownloadFailureKind string
+
+const (
+	FailureInvalidURL  DownloadFailureKind = "invalid_url"
+	FailureUnsupported DownloadFailureKind = "unsupported"
+	FailureNoMedia     DownloadFailureKind = "no_media"
+	FailureNoAudio     DownloadFailureKind = "no_audio"
+	FailureMalformed   DownloadFailureKind = "malformed"
+	FailureRefused     DownloadFailureKind = "refused"
+	FailureLimit       DownloadFailureKind = "limit"
+	FailureUnavailable DownloadFailureKind = "unavailable"
+	FailureIncomplete  DownloadFailureKind = "incomplete"
+	FailureTransient   DownloadFailureKind = "transient"
+)
+
+var DownloadFailureKinds = []DownloadFailureKind{
+	FailureInvalidURL, FailureUnsupported, FailureNoMedia, FailureNoAudio, FailureMalformed,
+	FailureRefused, FailureLimit, FailureUnavailable, FailureIncomplete, FailureTransient,
 }
 
 const recordingColumns = `id, meeting_id, source_url, audio_key, audio_expires_at, audio_deleted_at,
@@ -63,7 +79,7 @@ func scanRecording(row pgx.Row, extra ...any) (Recording, error) {
 		r         Recording
 		key       *string
 		expiresAt *time.Time
-		failure   *string
+		failure   *DownloadFailureKind
 	)
 	dest := append([]any{
 		&r.ID, &r.MeetingID, &r.SourceURL, &key, &expiresAt, &r.AudioDeletedAt,
@@ -254,7 +270,7 @@ func addRecordingAudio(ctx context.Context, q querier, recordingID uuid.UUID, au
 }
 
 func (s *Store) RecordDownloadFailure(ctx context.Context, recordingID uuid.UUID, failure DownloadFailure) (Recording, error) {
-	if !downloadFailureKinds[failure.Kind] {
+	if !slices.Contains(DownloadFailureKinds, failure.Kind) {
 		return Recording{}, fmt.Errorf("record download failure: kind %q: %w", failure.Kind, ErrInvalidFailure)
 	}
 	r, err := scanRecording(s.pool.QueryRow(ctx, `

@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
@@ -64,8 +65,10 @@ func newTranscriptSummaryStore(text string) *fakeTranscriptSummaryStore {
 	}}
 }
 
-func transcriptFlag(on bool) func(context.Context, string) bool {
-	return func(_ context.Context, name string) bool { return on && name == FlagSummarizeTranscripts }
+func transcriptFlag(on bool) featureflags.Func {
+	return func(_ context.Context, name featureflags.Key) bool {
+		return on && name == featureflags.SummarizeTranscripts
+	}
 }
 
 func transcriptSummaryWorker(st transcriptSummaryStore, client llm.Client) *SummarizeTranscriptWorker {

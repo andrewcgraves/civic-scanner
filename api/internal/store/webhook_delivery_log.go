@@ -24,7 +24,7 @@ type ListWebhookDeliveriesParams struct {
 }
 
 type WebhookDeliveryLogEntry struct {
-	EventID        uuid.UUID
+	EventID        EventID
 	EventType      EventType
 	Meeting        Meeting
 	Test           bool
@@ -40,9 +40,9 @@ type WebhookDeliveryPage struct {
 }
 
 type deliveryCursor struct {
-	SubscriptionID uuid.UUID `json:"s"`
-	FirstAttemptAt time.Time `json:"f"`
-	EventID        uuid.UUID `json:"e"`
+	SubscriptionID WebhookSubscriptionID `json:"s"`
+	FirstAttemptAt time.Time             `json:"f"`
+	EventID        EventID               `json:"e"`
 }
 
 func deliveryCursorChecksum(payload []byte) []byte {
@@ -50,12 +50,12 @@ func deliveryCursorChecksum(payload []byte) []byte {
 	return sum[:deliveryCursorChecksumSize]
 }
 
-func encodeDeliveryCursor(subscriptionID uuid.UUID, d WebhookDeliveryLogEntry) string {
+func encodeDeliveryCursor(subscriptionID WebhookSubscriptionID, d WebhookDeliveryLogEntry) string {
 	payload, _ := json.Marshal(deliveryCursor{SubscriptionID: subscriptionID, FirstAttemptAt: d.FirstAttemptAt.UTC(), EventID: d.EventID})
 	return base64.RawURLEncoding.EncodeToString(append(payload, deliveryCursorChecksum(payload)...))
 }
 
-func decodeDeliveryCursor(cursor string, subscriptionID uuid.UUID) (deliveryCursor, error) {
+func decodeDeliveryCursor(cursor string, subscriptionID WebhookSubscriptionID) (deliveryCursor, error) {
 	var c deliveryCursor
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil || len(raw) <= deliveryCursorChecksumSize {
@@ -65,7 +65,7 @@ func decodeDeliveryCursor(cursor string, subscriptionID uuid.UUID) (deliveryCurs
 	if !bytes.Equal(checksum, deliveryCursorChecksum(payload)) {
 		return c, ErrInvalidCursor
 	}
-	if err := json.Unmarshal(payload, &c); err != nil || c.FirstAttemptAt.IsZero() || c.EventID == uuid.Nil || c.SubscriptionID != subscriptionID {
+	if err := json.Unmarshal(payload, &c); err != nil || c.FirstAttemptAt.IsZero() || c.EventID.UUID == uuid.Nil || c.SubscriptionID != subscriptionID {
 		return deliveryCursor{}, ErrInvalidCursor
 	}
 	return c, nil
@@ -82,7 +82,7 @@ func clampDeliveriesLimit(limit int) int {
 	}
 }
 
-func (s *Store) ListWebhookDeliveries(ctx context.Context, userID, subscriptionID uuid.UUID, params ListWebhookDeliveriesParams) (WebhookDeliveryPage, error) {
+func (s *Store) ListWebhookDeliveries(ctx context.Context, userID UserID, subscriptionID WebhookSubscriptionID, params ListWebhookDeliveriesParams) (WebhookDeliveryPage, error) {
 	var cursor *deliveryCursor
 	if params.Cursor != "" {
 		c, err := decodeDeliveryCursor(params.Cursor, subscriptionID)
@@ -104,7 +104,7 @@ func (s *Store) ListWebhookDeliveries(ctx context.Context, userID, subscriptionI
 
 	var (
 		afterAt *time.Time
-		afterID *uuid.UUID
+		afterID *EventID
 	)
 	if cursor != nil {
 		afterAt, afterID = &cursor.FirstAttemptAt, &cursor.EventID
@@ -147,7 +147,7 @@ ORDER BY 2 DESC, 1 DESC, 11, 10, 9`, subscriptionID, afterAt, afterID, limit+1)
 	var deliveries []WebhookDeliveryLogEntry
 	for rows.Next() {
 		var (
-			eventID    uuid.UUID
+			eventID    EventID
 			firstAt    time.Time
 			test       bool
 			eventType  EventType

@@ -22,6 +22,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract/extracttest"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -237,7 +238,7 @@ func TestWithChangeDetectionOffEveryNewVersionRecordsItsEventAtOnce(t *testing.T
 	meeting := seedMeeting(t, pool, agencyID, "evt-versions")
 	source := serving("text/html", htmlAgenda(agendaV1))
 	agendaFollowUp := &recordingAgendaFollowUp{}
-	h := start(t, pool, jobs.Config{Fetcher: source, AgendaFollowUp: agendaFollowUp, Enabled: allFlagsBut(jobs.FlagAgendaChanges)})
+	h := start(t, pool, jobs.Config{Fetcher: source, AgendaFollowUp: agendaFollowUp, Enabled: allFlagsBut(featureflags.AgendaChanges)})
 	agendaURL := "https://agency.test/evt-versions/agenda"
 
 	testdb.WaitForJobState(t, pool, h.processAgenda(meeting.ID, agendaURL, day(3)), "completed")

@@ -106,18 +106,18 @@ func TestDeliverWebhookNextRetryCountsErrorsNotSnoozes(t *testing.T) {
 }
 
 type fakeWebhookSweepStore struct {
-	ids   []uuid.UUID
+	ids   []store.EventID
 	err   error
 	calls []store.FanOutParams
 }
 
-func (s *fakeWebhookSweepStore) ListEventsAwaitingFanOut(_ context.Context, p store.FanOutParams) ([]uuid.UUID, error) {
+func (s *fakeWebhookSweepStore) ListEventsAwaitingFanOut(_ context.Context, p store.FanOutParams) ([]store.EventID, error) {
 	s.calls = append(s.calls, p)
 	return s.ids, s.err
 }
 
 func TestWebhookSweepNeedsTheSecretKey(t *testing.T) {
-	st := &fakeWebhookSweepStore{ids: []uuid.UUID{uuid.New()}}
+	st := &fakeWebhookSweepStore{ids: []store.EventID{{UUID: uuid.New()}}}
 	w := &EnqueueWebhookFanOutsWorker{logger: discard, store: st, delivery: &webhooks.Delivery{Sender: fakeSender{}}, queue: "q"}
 	if err := w.Work(t.Context(), &river.Job[EnqueueWebhookFanOutsArgs]{JobRow: &rivertype.JobRow{}}); err != nil || len(st.calls) != 0 {
 		t.Errorf("Work = %v, calls %d", err, len(st.calls))
@@ -135,7 +135,7 @@ func TestWebhookSweepAsksForABatch(t *testing.T) {
 	if err := w.Work(t.Context(), job); err == nil {
 		t.Error("a store error is returned")
 	}
-	st.err, st.ids = nil, []uuid.UUID{uuid.New()}
+	st.err, st.ids = nil, []store.EventID{{UUID: uuid.New()}}
 	if err := w.Work(t.Context(), job); err == nil {
 		t.Error("outside a River client the insert fails")
 	}

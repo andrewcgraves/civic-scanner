@@ -147,7 +147,7 @@ func (w *Webhook) logResult(ctx context.Context, event stripe.Event, sub *store.
 	if sub != nil {
 		attrs = append(attrs, "subscription", sub.ID, "customer", sub.CustomerID, "status", sub.Status)
 	}
-	if result.UserID != uuid.Nil {
+	if result.UserID.UUID != uuid.Nil {
 		attrs = append(attrs, "user_id", result.UserID.String(), "plan", string(result.Plan), "previous_plan", string(result.PreviousPlan))
 	}
 	switch {

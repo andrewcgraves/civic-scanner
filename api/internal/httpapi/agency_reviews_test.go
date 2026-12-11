@@ -27,7 +27,7 @@ func approvePath(id uuid.UUID) string { return pendingPath + "/" + id.String() +
 func rejectPath(id uuid.UUID) string { return pendingPath + "/" + id.String() + "/reject" }
 
 func reviewHandler(role store.Role, flagOn bool, reviews *reviewCalls) (*Handler, *userCalls) {
-	users := &userCalls{user: store.User{ID: uuid.New(), Role: role}}
+	users := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: role}}
 	h := NewHandler(fakeStore{users: users, reviews: reviews}, slog.New(slog.DiscardHandler), "test",
 		WithAuthenticator(goodAuth()), WithFlags(flagsOn(flagOn)))
 	return h, users
@@ -112,11 +112,11 @@ func TestListPendingAgencySubmissions(t *testing.T) {
 	submitted := time.Date(2026, 11, 19, 10, 0, 0, 0, time.FixedZone("PST", -8*3600))
 	first := store.PendingAgencySubmission{
 		AgencyID: uuid.New(), Name: "Big Bear Transit", Website: "https://bigbear.example.org",
-		SubmittedAt: submitted, SubmittedBy: uuid.New(), SubmitterEmail: &email,
+		SubmittedAt: submitted, SubmittedBy: store.UserID{UUID: uuid.New()}, SubmitterEmail: &email,
 	}
 	second := store.PendingAgencySubmission{
 		AgencyID: uuid.New(), Name: "No Email", Website: "https://noemail.example.org",
-		SubmittedAt: submitted.Add(time.Hour), SubmittedBy: uuid.New(),
+		SubmittedAt: submitted.Add(time.Hour), SubmittedBy: store.UserID{UUID: uuid.New()},
 	}
 	reviews := &reviewCalls{pending: []store.PendingAgencySubmission{first, second}}
 	h, _ := reviewHandler(store.RoleAdmin, true, reviews)

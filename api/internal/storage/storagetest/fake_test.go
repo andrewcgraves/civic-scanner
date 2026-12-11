@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage/storagetest"
 )
@@ -83,7 +84,7 @@ func TestFakePutReplacesAndCopiesBody(t *testing.T) {
 func TestFakeListOlderThanUsesTheClock(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	fake := storagetest.New()
-	fake.Now = func() time.Time { return now }
+	fake.Clock = clock.Func(func() time.Time { return now })
 	putKey(t, fake, "old", "x")
 	now = now.Add(48 * time.Hour)
 	putKey(t, fake, "new", "x")

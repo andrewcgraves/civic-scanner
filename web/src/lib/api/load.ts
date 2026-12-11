@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 
+import { isSlug, isUuid } from "@/lib/ids";
+
 import { api } from "./client";
 import type { Agency, MeetingDetail, MeetingList } from "./client";
 import {
@@ -16,11 +18,6 @@ import {
 export type Loaded<T> = { ok: true; data: T } | { ok: false };
 
 export const REQUEST_TIMEOUT_MS = 10_000;
-
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const MAX_SLUG_LENGTH = 100;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface RequestInitOptions {
   cache: RequestCache;
@@ -76,7 +73,7 @@ function mapLoaded<T, U>(loaded: Loaded<T>, pick: (data: T) => U): Loaded<U> {
 }
 
 function requireSlug(slug: string): void {
-  if (slug.length > MAX_SLUG_LENGTH || !SLUG_PATTERN.test(slug)) {
+  if (!isSlug(slug)) {
     notFound();
   }
 }
@@ -128,7 +125,7 @@ export const loadAgencyMeetings = cache(
 
 export const loadMeeting = cache(
   async (id: string): Promise<Loaded<MeetingDetail>> => {
-    if (!UUID_PATTERN.test(id)) {
+    if (!isUuid(id)) {
       notFound();
     }
     return settle("GET /meetings/{id}", isMeetingDetail, (init) =>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -9,11 +8,12 @@ import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { readApiAsUser } from "@/lib/auth/api";
 import { accept, isPendingAgencySubmissionList } from "@/lib/api/guards";
-import { sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { hasSessionCookie } from "@/lib/auth/session";
+import { routes } from "@/lib/routes";
 
 import { ReviewItem } from "./_components/review-item";
-import { REVIEW_SIGN_IN_PATH, readOutcome, type ReviewOutcome } from "./state";
+import { readOutcome, type ReviewOutcome } from "./state";
 
 export const metadata: Metadata = {
   title: "Review agencies",
@@ -26,10 +26,7 @@ function OutcomeNotice({ outcome }: { outcome: ReviewOutcome }) {
       {outcome.kind === "approved" ? (
         <Notice title="The agency is live">
           It is listed on the site at{" "}
-          <Link
-            href={`/agencies/${encodeURIComponent(outcome.slug)}`}
-            className="link"
-          >
+          <Link href={routes.agency(outcome.slug)} className="link">
             /agencies/{outcome.slug}
           </Link>
           . Its meetings appear once a source adapter is registered for this
@@ -53,15 +50,15 @@ export default async function ReviewAgenciesPage({
   if (!(await isSignInEnabled())) {
     notFound();
   }
-  if (!(await cookies()).has(sessionCookieName())) {
-    redirect(REVIEW_SIGN_IN_PATH);
+  if (!(await hasSessionCookie())) {
+    redirect(routes.signIn(routes.agencySubmissions));
   }
   const result = await readApiAsUser(
     (api) => api.GET("/admin/agency-submissions"),
     accept(isPendingAgencySubmissionList),
   );
   if (result.status === "signed-out") {
-    redirect(REVIEW_SIGN_IN_PATH);
+    redirect(routes.signIn(routes.agencySubmissions));
   }
   if (result.status === "forbidden" || result.status === "not-found") {
     notFound();

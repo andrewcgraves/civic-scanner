@@ -51,7 +51,7 @@ func TestBackstopRefusesWhatARewritingMiddlewareSlipsPastTheGate(t *testing.T) {
 		{"admin", store.RoleAdmin, meAsAdmin, http.StatusForbidden},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			calls := &userCalls{user: store.User{ID: uuid.New(), Role: tt.role}}
+			calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: tt.role}}
 			h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 			logger := slog.New(slog.DiscardHandler)
 			router := spectest.Checked(t, newRouter(h, logger, meAsAdmin, func(r chi.Router) {
@@ -81,7 +81,7 @@ func TestBackstopRefusesWhatARewritingMiddlewareSlipsPastTheGate(t *testing.T) {
 func TestBackstopCoversARouteTheGateDoesNotKnow(t *testing.T) {
 	misrouted := map[string]adminRoute{"GetMe": {method: http.MethodGet, pattern: "/v1/mee"}}
 	for _, role := range []store.Role{store.RoleUser, store.RoleAdmin} {
-		calls := &userCalls{user: store.User{ID: uuid.New(), Role: role}}
+		calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: role}}
 		h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 		logger := slog.New(slog.DiscardHandler)
 		router := spectest.Checked(t, newRouter(h, logger, misrouted, apiRoutes(h, logger, misrouted)), "/v1/me")
@@ -94,7 +94,7 @@ func TestBackstopCoversARouteTheGateDoesNotKnow(t *testing.T) {
 }
 
 func TestBackstopLetsTheGatedAdminThrough(t *testing.T) {
-	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleAdmin}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleAdmin}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	logger := slog.New(slog.DiscardHandler)
 	router := spectest.Checked(t, newRouter(h, logger, meAsAdmin, apiRoutes(h, logger, meAsAdmin)))
@@ -105,7 +105,7 @@ func TestBackstopLetsTheGatedAdminThrough(t *testing.T) {
 }
 
 func TestMethodAndSlashVariantsNeverReachAGatedHandler(t *testing.T) {
-	calls := &userCalls{user: store.User{ID: uuid.New(), Role: store.RoleUser}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleUser}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	logger := slog.New(slog.DiscardHandler)
 	probe := &adminProbe{}

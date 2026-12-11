@@ -12,13 +12,13 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/summarize"
 )
 
 const (
-	FlagSummarizeAgendas   = "ingest-summarize-agendas"
 	defaultLLMTimeout      = 2 * time.Minute
 	summarizeTimeoutMargin = time.Minute
 )
@@ -78,7 +78,7 @@ type SummarizeAgendaWorker struct {
 	llm        llm.Client
 	tier       llm.Tier
 	llmTimeout time.Duration
-	enabled    func(context.Context, string) bool
+	enabled    featureflags.Func
 }
 
 func (w *SummarizeAgendaWorker) Timeout(*river.Job[SummarizeAgendaArgs]) time.Duration {
@@ -88,8 +88,8 @@ func (w *SummarizeAgendaWorker) Timeout(*river.Job[SummarizeAgendaArgs]) time.Du
 func (w *SummarizeAgendaWorker) Work(ctx context.Context, job *river.Job[SummarizeAgendaArgs]) error {
 	id := job.Args.AgendaVersionID
 	logger := w.logger.With("agenda_version_id", id, "job_id", job.ID)
-	if !w.enabled(ctx, FlagSummarizeAgendas) {
-		logger.InfoContext(ctx, "agenda summary skipped: flag off", "flag", FlagSummarizeAgendas)
+	if !w.enabled(ctx, featureflags.SummarizeAgendas) {
+		logger.InfoContext(ctx, "agenda summary skipped: flag off", "flag", featureflags.SummarizeAgendas)
 		return nil
 	}
 	if w.llm == nil {

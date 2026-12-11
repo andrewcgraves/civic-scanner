@@ -49,7 +49,7 @@ func (s *Store) Ping(ctx context.Context) error {
 }
 
 func (s *Store) ListAgencies(ctx context.Context) ([]Agency, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, slug, name, website, created_at FROM agencies WHERE status = 'live' ORDER BY name, slug`)
+	rows, err := s.pool.Query(ctx, `SELECT id, slug, name, website, created_at FROM agencies WHERE status = $1 ORDER BY name, slug`, AgencyStatusLive)
 	if err != nil {
 		return nil, fmt.Errorf("query agencies: %w", err)
 	}
@@ -66,7 +66,7 @@ func (s *Store) ListAgencies(ctx context.Context) ([]Agency, error) {
 
 func (s *Store) GetLiveAgency(ctx context.Context, slug string) (Agency, error) {
 	var a Agency
-	err := s.pool.QueryRow(ctx, `SELECT id, slug, name, website, created_at FROM agencies WHERE slug = $1 AND status = 'live'`, slug).
+	err := s.pool.QueryRow(ctx, `SELECT id, slug, name, website, created_at FROM agencies WHERE slug = $1 AND status = $2`, slug, AgencyStatusLive).
 		Scan(&a.ID, &a.Slug, &a.Name, &a.Website, &a.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Agency{}, ErrNotFound

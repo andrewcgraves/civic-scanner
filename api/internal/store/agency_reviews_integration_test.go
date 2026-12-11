@@ -140,7 +140,7 @@ SELECT w.site_key, s.submitted_by FROM agency_websites w JOIN agency_submissions
 WHERE w.agency_id = $1`, sub.AgencyID).Scan(&siteKey, &submittedBy); err != nil {
 		t.Fatal(err)
 	}
-	if siteKey != key || submittedBy != user.ID {
+	if siteKey != key || submittedBy != user.ID.UUID {
 		t.Errorf("site key %q, submitted by %s; want %q and %s", siteKey, submittedBy, key, user.ID)
 	}
 

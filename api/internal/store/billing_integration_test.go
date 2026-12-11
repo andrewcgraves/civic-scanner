@@ -67,10 +67,10 @@ func TestStripeCustomerIDIsSetOnce(t *testing.T) {
 
 func TestStripeCustomerIDUnknownUser(t *testing.T) {
 	s := store.New(testdb.Pool(t))
-	if _, err := s.StripeCustomerID(t.Context(), uuid.New()); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.StripeCustomerID(t.Context(), store.UserID{UUID: uuid.New()}); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("read: err = %v, want ErrNotFound", err)
 	}
-	if _, err := s.SetStripeCustomerID(t.Context(), uuid.New(), "cus_store_nobody"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.SetStripeCustomerID(t.Context(), store.UserID{UUID: uuid.New()}, "cus_store_nobody"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("set: err = %v, want ErrNotFound", err)
 	}
 }

@@ -14,8 +14,11 @@ and Railway waits for that run before it deploys, so a clash shows as a failing
 `main` and does not reach production.
 
 **Import:** Settings → Rules → Rulesets → New ruleset → Import a ruleset, then
-pick `main.json`. Or: `gh api repos/andrewcgraves/civic-scanner/rulesets --input .github/rulesets/main.json`.
-Editing this file does not change the live ruleset; re-import after changes.
+pick `main.json`. Editing this file does not change the live ruleset; after a
+change, update the live one by its id:
+
+    id="$(gh api --paginate 'repos/andrewcgraves/civic-scanner/rulesets?includes_parents=false' --jq '.[] | select(.name == "main") | .id')"
+    gh api --method PUT "repos/andrewcgraves/civic-scanner/rulesets/$id" --input .github/rulesets/main.json
 
 **Solo maintainer:** GitHub does not let you approve your own pull request, so
 the file sets `required_approving_review_count` to `0` while there is one

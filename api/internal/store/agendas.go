@@ -438,7 +438,7 @@ func (s *Store) ListUnsummarizedAgendaVersions(ctx context.Context, p Unsummariz
 	rows, err := s.pool.Query(ctx, `
 SELECT v.id
 FROM meetings m
-JOIN agencies a ON a.id = m.agency_id AND a.status = 'live'
+JOIN agencies a ON a.id = m.agency_id AND a.status = $6
 JOIN LATERAL (
     SELECT id, summary FROM agenda_versions WHERE meeting_id = m.id ORDER BY version DESC LIMIT 1
 ) v ON true
@@ -452,7 +452,7 @@ WHERE m.starts_at >= $1 AND m.starts_at <= $2
       AND j.finalized_at >= now() - $4::interval
   )
 ORDER BY m.starts_at DESC, m.id
-LIMIT $5`, p.From, p.To, p.FailedKind, p.FailedWithin, p.Limit)
+LIMIT $5`, p.From, p.To, p.FailedKind, p.FailedWithin, p.Limit, AgencyStatusLive)
 	if err != nil {
 		return nil, fmt.Errorf("list unsummarized agenda versions: %w", err)
 	}

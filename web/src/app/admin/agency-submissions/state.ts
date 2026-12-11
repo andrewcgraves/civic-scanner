@@ -1,14 +1,10 @@
-const REVIEW_PATH = "/admin/agency-submissions";
-
-export const REVIEW_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(REVIEW_PATH)}`;
+import { isSlug } from "@/lib/ids";
+import { routes } from "@/lib/routes";
 
 const SLUG_MIN_LENGTH = 2;
 export const SLUG_MAX_LENGTH = 60;
 
 const SUBMITTED_PREFIX = "submitted-";
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ECHO_LIMIT = 200;
 const MESSAGE_LIMIT = 300;
 
@@ -30,13 +26,9 @@ export function isLiveSlug(slug: string): boolean {
   return (
     slug.length >= SLUG_MIN_LENGTH &&
     slug.length <= SLUG_MAX_LENGTH &&
-    SLUG_PATTERN.test(slug) &&
+    isSlug(slug) &&
     !slug.startsWith(SUBMITTED_PREFIX)
   );
-}
-
-export function isSubmissionId(value: string): boolean {
-  return UUID_PATTERN.test(value);
 }
 
 export function suggestSlug(name: string): string {
@@ -82,10 +74,10 @@ export function errorMessage(body: unknown): string | null {
 }
 
 export function approvedPath(slug: string): string {
-  return `${REVIEW_PATH}?approved=${encodeURIComponent(slug)}`;
+  return `${routes.agencySubmissions}?approved=${encodeURIComponent(slug)}`;
 }
 
-export const REJECTED_PATH = `${REVIEW_PATH}?rejected=1`;
+export const REJECTED_PATH = `${routes.agencySubmissions}?rejected=1`;
 
 function single(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;

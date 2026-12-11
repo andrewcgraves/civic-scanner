@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -51,7 +52,7 @@ func checkAgencyWith(t *testing.T, cfg legistar.Config, fake *fetchtest.Fake, no
 	client, err := jobs.NewClient(pool, slog.New(slog.DiscardHandler), jobs.Config{
 		Registry:       registry,
 		Clock:          clock,
-		Enabled:        func(context.Context, string) bool { return true },
+		Enabled:        func(context.Context, featureflags.Key) bool { return true },
 		Queue:          queue,
 		NoPeriodicJobs: true,
 	})
@@ -88,7 +89,7 @@ func TestCheckAgencyStoresLAMetroBoardMeetingsFromRecordedResponse(t *testing.T)
 	}
 	want := map[string]struct {
 		startsAt time.Time
-		status   string
+		status   store.MeetingStatus
 	}{
 		"3549": {time.Date(2026, 10, 22, 17, 0, 0, 0, time.UTC), "held"},
 		"3666": {time.Date(2027, 1, 20, 17, 0, 0, 0, time.UTC), "cancelled"},
@@ -113,7 +114,7 @@ func TestCheckAgencyStoresOCTABoardMeetingsFromRecordedResponse(t *testing.T) {
 	}
 	want := map[int]struct {
 		startsAt time.Time
-		status   string
+		status   store.MeetingStatus
 	}{
 		2900: {time.Date(2026, 8, 10, 16, 30, 0, 0, time.UTC), "cancelled"},
 		2901: {time.Date(2026, 8, 24, 16, 30, 0, 0, time.UTC), "scheduled"},

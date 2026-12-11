@@ -85,7 +85,7 @@ func TestSetUserRoleRefusals(t *testing.T) {
 		role store.Role
 		want error
 	}{
-		"unknown id":         {store.UserRef{ID: uuid.New()}, store.RoleAdmin, store.ErrNotFound},
+		"unknown id":         {store.UserRef{ID: store.UserID{UUID: uuid.New()}}, store.RoleAdmin, store.ErrNotFound},
 		"unknown email":      {store.UserRef{Email: uniqueEmail()}, store.RoleAdmin, store.ErrNotFound},
 		"unknown role":       {store.UserRef{ID: a.ID}, "superuser", store.ErrInvalidRole},
 		"empty role":         {store.UserRef{ID: a.ID}, "", store.ErrInvalidRole},

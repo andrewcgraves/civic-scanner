@@ -38,13 +38,13 @@ VALUES ($1, jsonb_build_object('subscription_id', $2::text, 'event_id', $3::text
 
 func loggedEvents(t *testing.T, s *store.Store, userID, subID uuid.UUID) map[uuid.UUID]int {
 	t.Helper()
-	page, err := s.ListWebhookDeliveries(t.Context(), userID, subID, store.ListWebhookDeliveriesParams{Limit: store.MaxWebhookDeliveriesLimit})
+	page, err := s.ListWebhookDeliveries(t.Context(), store.UserID{UUID: userID}, store.WebhookSubscriptionID{UUID: subID}, store.ListWebhookDeliveriesParams{Limit: store.MaxWebhookDeliveriesLimit})
 	if err != nil {
 		t.Fatal(err)
 	}
 	events := map[uuid.UUID]int{}
 	for _, d := range page.Deliveries {
-		events[d.EventID] = len(d.Attempts)
+		events[d.EventID.UUID] = len(d.Attempts)
 	}
 	return events
 }
@@ -69,8 +69,8 @@ func TestOldWebhookAttemptsAreDeletedUnlessRecentOrStillRetried(t *testing.T) {
 	recordAttempt(t, s, sub.ID, spanning.ID, 2, before.Add(time.Hour), 204, true)
 	recordAttempt(t, s, sub.ID, retrying.ID, 1, before.Add(-72*time.Hour), 0, false)
 	recordAttempt(t, s, sub.ID, finished.ID, 1, before.Add(-72*time.Hour), 503, false)
-	deliveryJob(t, pool, sub.ID, retrying.ID, "retryable")
-	deliveryJob(t, pool, sub.ID, finished.ID, "discarded")
+	deliveryJob(t, pool, sub.ID.UUID, retrying.ID.UUID, "retryable")
+	deliveryJob(t, pool, sub.ID.UUID, finished.ID.UUID, "discarded")
 
 	deleted, err := s.DeleteOldWebhookAttempts(ctx, store.OldWebhookAttemptsParams{Before: before, RetryKind: retryKindForRetentionTest, Limit: 100})
 	if err != nil {
@@ -79,8 +79,8 @@ func TestOldWebhookAttemptsAreDeletedUnlessRecentOrStillRetried(t *testing.T) {
 	if deleted != 2 {
 		t.Errorf("deleted %d deliveries, want 2", deleted)
 	}
-	want := map[uuid.UUID]int{recent.ID: 1, spanning.ID: 2, retrying.ID: 1}
-	got := loggedEvents(t, s, user.ID, sub.ID)
+	want := map[uuid.UUID]int{recent.ID.UUID: 1, spanning.ID.UUID: 2, retrying.ID.UUID: 1}
+	got := loggedEvents(t, s, user.ID.UUID, sub.ID.UUID)
 	if len(got) != len(want) {
 		t.Errorf("logged deliveries = %v, want %v", got, want)
 	}
@@ -104,9 +104,9 @@ func TestOldWebhookAttemptsAreDeletedInBatches(t *testing.T) {
 	before := time.Date(1990, 6, 1, 0, 0, 0, 0, time.UTC)
 	second := recordEvent(t, pool, f.meeting.ID)
 	third := recordEvent(t, pool, f.meeting.ID)
-	for i, e := range []uuid.UUID{f.event.ID, second.ID, third.ID} {
-		recordAttempt(t, s, sub.ID, e, 1, before.Add(-time.Duration(i+1)*time.Hour), 500, false)
-		recordAttempt(t, s, sub.ID, e, 2, before.Add(-time.Duration(i+1)*time.Minute), 204, true)
+	for i, e := range []uuid.UUID{f.event.ID.UUID, second.ID.UUID, third.ID.UUID} {
+		recordAttempt(t, s, sub.ID, store.EventID{UUID: e}, 1, before.Add(-time.Duration(i+1)*time.Hour), 500, false)
+		recordAttempt(t, s, sub.ID, store.EventID{UUID: e}, 2, before.Add(-time.Duration(i+1)*time.Minute), 204, true)
 	}
 
 	params := store.OldWebhookAttemptsParams{Before: before, RetryKind: retryKindForRetentionTest, Limit: 2}
@@ -116,7 +116,7 @@ func TestOldWebhookAttemptsAreDeletedInBatches(t *testing.T) {
 			t.Fatalf("batch %d deleted %d, %v; want %d", i, deleted, err, want)
 		}
 	}
-	if got := loggedEvents(t, s, user.ID, sub.ID); len(got) != 0 {
+	if got := loggedEvents(t, s, user.ID.UUID, sub.ID.UUID); len(got) != 0 {
 		t.Errorf("deliveries left = %v", got)
 	}
 }

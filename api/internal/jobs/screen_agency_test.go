@@ -10,6 +10,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -26,7 +27,7 @@ func (r *recordingInserter) InsertTx(_ context.Context, _ pgx.Tx, args river.Job
 	return &rivertype.JobInsertResult{}, r.err
 }
 
-func on(context.Context, string) bool { return true }
+func on(context.Context, featureflags.Key) bool { return true }
 
 func TestEnqueueScreenAgency(t *testing.T) {
 	sub := store.AgencySubmission{AgencyID: uuid.New()}

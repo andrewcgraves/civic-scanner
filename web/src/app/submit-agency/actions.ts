@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { callApiAsUser } from "@/lib/auth/api";
 import { isSignInEnabled } from "@/lib/auth/server";
 import { isFlagEnabled } from "@/lib/flags/server";
+import { routes } from "@/lib/routes";
 
 import {
   BODY_ERROR,
-  SIGN_IN_PATH,
   checkValues,
   fieldErrorsFrom,
   readValues,
@@ -50,7 +50,7 @@ export async function submitAgency(
           }
         : { kind: "unavailable", values };
     case "signed-out":
-      return redirect(SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.submitAgency));
     case "not-found":
       return { kind: "closed", values };
     case "conflict":

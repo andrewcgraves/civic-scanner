@@ -18,16 +18,18 @@ import (
 	"github.com/open-feature/go-sdk/openfeature"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 func TestFeedFlagIsEvaluatedAnonymouslyWhateverTheToken(t *testing.T) {
 	var keys []string
 	var mu sync.Mutex
-	staffOnly := func(ctx context.Context, flag string) bool {
+	staffOnly := func(ctx context.Context, flag featureflags.Key) bool {
 		key := openfeature.TransactionContext(ctx).TargetingKey()
 		mu.Lock()
-		keys = append(keys, flag+"="+key)
+		keys = append(keys, flag.String()+"="+key)
 		mu.Unlock()
 		return key == "user_staff"
 	}
@@ -45,8 +47,8 @@ func TestFeedFlagIsEvaluatedAnonymouslyWhateverTheToken(t *testing.T) {
 		t.Fatalf("token verified %v, want the staff token once", authn.seen)
 	}
 	for _, k := range keys {
-		if k != FlagAgencyFeeds+"=" {
-			t.Errorf("flag evaluated as %q, want %s with no targeting key", k, FlagAgencyFeeds)
+		if k != featureflags.AgencyFeeds.String()+"=" {
+			t.Errorf("flag evaluated as %q, want %s with no targeting key", k, featureflags.AgencyFeeds)
 		}
 	}
 	if signedIn.Header().Get("Vary") != "" {
@@ -74,7 +76,7 @@ func TestTheFlagIsCheckedBeforeTheCache(t *testing.T) {
 	var on atomic.Bool
 	on.Store(true)
 	calls := 0
-	enabled := func(context.Context, string) bool { return on.Load() }
+	enabled := func(context.Context, featureflags.Key) bool { return on.Load() }
 	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}, enabled, testWebURL)
 	const path = "/v1/agencies/la-metro/feed.xml"
 	if rec := serveFeed(t, h, http.MethodGet, path, nil); rec.Code != http.StatusOK {
@@ -88,7 +90,7 @@ func TestTheFlagIsCheckedBeforeTheCache(t *testing.T) {
 
 func testCache(now *time.Time) *feedCache {
 	c := newFeedCache()
-	c.now = func() time.Time { return *now }
+	c.clock = clock.Func(func() time.Time { return *now })
 	return c
 }
 
@@ -257,7 +259,7 @@ func TestRendererReportsWriteErrors(t *testing.T) {
 
 func TestRendererSkipsUnknownEventTypes(t *testing.T) {
 	feed := goldenFeed()
-	feed.Items = append([]store.FeedItem{{EventID: uuid.New(), Type: "recording_found", OccurredAt: time.Now(), MeetingID: uuid.New()}}, feed.Items...)
+	feed.Items = append([]store.FeedItem{{EventID: store.EventID{UUID: uuid.New()}, Type: "recording_found", OccurredAt: time.Now(), MeetingID: uuid.New()}}, feed.Items...)
 	body, err := feedRenderer{webURL: testWebURL}.render(feed)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +277,7 @@ func TestRendererCanHoldAgendaItemsUntilTheirSummary(t *testing.T) {
 	now := time.Date(2027, 1, 22, 17, 0, 0, 0, time.UTC)
 	feed := goldenFeed()
 	feed.Items[2].AgendaSummary = nil
-	r := feedRenderer{webURL: testWebURL, now: func() time.Time { return now }, summaryGrace: 2 * time.Hour}
+	r := feedRenderer{webURL: testWebURL, clock: clock.Func(func() time.Time { return now }), summaryGrace: 2 * time.Hour}
 	body, err := r.render(feed)
 	if err != nil {
 		t.Fatal(err)
@@ -301,7 +303,7 @@ func TestRenderedFeedSizeIsCapped(t *testing.T) {
 	feed := store.AgencyFeed{Agency: store.Agency{Slug: "big", Name: worst}}
 	for i := range store.MaxFeedItems {
 		feed.Items = append(feed.Items, store.FeedItem{
-			EventID: uuid.New(), Type: store.EventAgendaChanged, OccurredAt: time.Unix(int64(1_800_000_000-i), 0),
+			EventID: store.EventID{UUID: uuid.New()}, Type: store.EventAgendaChanged, OccurredAt: time.Unix(int64(1_800_000_000-i), 0),
 			MeetingID: uuid.New(), MeetingTitle: worst, AgendaSummary: ptr(worst), AgendaChange: ptr(worst),
 		})
 	}

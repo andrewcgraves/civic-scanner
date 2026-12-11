@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -32,8 +33,8 @@ const (
 	golden     = "testdata/agency_feed.xml"
 )
 
-func flagOn(context.Context, string) bool  { return true }
-func flagOff(context.Context, string) bool { return false }
+func flagOn(context.Context, featureflags.Key) bool  { return true }
+func flagOff(context.Context, featureflags.Key) bool { return false }
 
 func ptr[T any](v T) *T { return &v }
 
@@ -43,7 +44,7 @@ func goldenFeed() store.AgencyFeed {
 		Agency: store.Agency{ID: uuid.MustParse("0b6f5f0e-4a0d-4f0c-8f43-5c6d7e8f9a0b"), Slug: "la-metro", Name: "LA Metro", Website: "https://www.metro.net"},
 		Items: []store.FeedItem{
 			{
-				EventID:         uuid.MustParse("c3d4e5f6-0000-4000-8000-000000000003"),
+				EventID:         store.EventID{UUID: uuid.MustParse("c3d4e5f6-0000-4000-8000-000000000003")},
 				Type:            store.EventTranscriptReady,
 				OccurredAt:      time.Date(2027, 1, 30, 4, 15, 0, 0, time.UTC),
 				MeetingID:       meeting,
@@ -51,7 +52,7 @@ func goldenFeed() store.AgencyFeed {
 				MeetingStartsAt: time.Date(2027, 1, 29, 2, 0, 0, 0, time.UTC),
 			},
 			{
-				EventID:         uuid.MustParse("b2c3d4e5-0000-4000-8000-000000000002"),
+				EventID:         store.EventID{UUID: uuid.MustParse("b2c3d4e5-0000-4000-8000-000000000002")},
 				Type:            store.EventAgendaChanged,
 				OccurredAt:      time.Date(2027, 1, 27, 16, 0, 0, 0, time.UTC),
 				MeetingID:       meeting,
@@ -61,7 +62,7 @@ func goldenFeed() store.AgencyFeed {
 				AgendaChange:    ptr("Item 7, the bus lane contract, was added."),
 			},
 			{
-				EventID:         uuid.MustParse("a1b2c3d4-0000-4000-8000-000000000001"),
+				EventID:         store.EventID{UUID: uuid.MustParse("a1b2c3d4-0000-4000-8000-000000000001")},
 				Type:            store.EventAgendaPublished,
 				OccurredAt:      time.Date(2027, 1, 22, 16, 0, 0, 0, time.UTC),
 				MeetingID:       meeting,
@@ -73,7 +74,7 @@ func goldenFeed() store.AgencyFeed {
 	}
 }
 
-func feedRouter(t testing.TB, s Store, enabled func(context.Context, string) bool, webURL string) http.Handler {
+func feedRouter(t testing.TB, s Store, enabled featureflags.Func, webURL string) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
 	return spectest.Checked(t, NewRouter(NewHandler(s, logger, "test", WithFlags(enabled), WithPublicWebURL(webURL)), logger))
 }
@@ -226,12 +227,12 @@ func TestAgencyFeedNeutralizesHostileText(t *testing.T) {
 		Agency: store.Agency{ID: uuid.New(), Slug: "hostile agency/../x", Name: hostile},
 		Items: []store.FeedItem{
 			{
-				EventID: uuid.New(), Type: store.EventAgendaChanged, OccurredAt: time.Now(), MeetingID: meeting,
+				EventID: store.EventID{UUID: uuid.New()}, Type: store.EventAgendaChanged, OccurredAt: time.Now(), MeetingID: meeting,
 				MeetingTitle: hostile + long, MeetingStartsAt: time.Now(),
 				AgendaSummary: ptr(hostile + "\n" + long), AgendaChange: ptr(hostile),
 			},
 			{
-				EventID: uuid.New(), Type: store.EventAgendaPublished, OccurredAt: time.Now(), MeetingID: meeting,
+				EventID: store.EventID{UUID: uuid.New()}, Type: store.EventAgendaPublished, OccurredAt: time.Now(), MeetingID: meeting,
 				MeetingTitle: "\x00\u202e\t \n", MeetingStartsAt: time.Now(),
 			},
 		},
@@ -418,7 +419,7 @@ func TestAgencyFeedStoreError(t *testing.T) {
 
 func TestAgendaPostedWithoutSummaryStillReads(t *testing.T) {
 	item, _ := feedRenderer{webURL: testWebURL}.item(store.FeedItem{
-		EventID: uuid.New(), Type: store.EventAgendaPublished, MeetingID: uuid.New(),
+		EventID: store.EventID{UUID: uuid.New()}, Type: store.EventAgendaPublished, MeetingID: uuid.New(),
 		MeetingTitle: "Finance Committee", MeetingStartsAt: time.Date(2027, 7, 1, 17, 30, 0, 0, time.UTC),
 	}, "OCTA")
 	if item.Title != "Agenda posted: Finance Committee (Jul 1, 2027)" {

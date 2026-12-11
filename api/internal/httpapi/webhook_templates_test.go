@@ -96,7 +96,7 @@ func TestCreateWebhookSubscriptionTakesATemplateNearTheCap(t *testing.T) {
 
 func TestUpdateWebhookSubscriptionTemplate(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	path := "/v1/webhook-subscriptions/" + sub.ID.String()
 
 	rec := env.do(t, http.MethodPatch, path, "Bearer good", `{"format":"custom"}`)
@@ -131,7 +131,7 @@ func TestUpdateWebhookSubscriptionTemplate(t *testing.T) {
 
 func TestUpdateWebhookSubscriptionTemplateRaceIsRefused(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	template := validTemplate
 	env.calls.subs[0].Template = &template
 	env.calls.updateErr = store.ErrWebhookTemplateRequired
@@ -159,7 +159,7 @@ func preview(t *testing.T, env webhookEnv, body string) (int, v1.WebhookTemplate
 
 func TestPreviewWebhookTemplate(t *testing.T) {
 	clock := &testClock{now: time.Date(2026, 11, 20, 12, 30, 0, 0, time.UTC)}
-	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, WithClock(clock.Now))
+	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, WithClock(clock))
 	template := `{"t":"{{event.label}} | {{meeting.title}} | {{agency.name}} ({{agency.slug}}) | {{agenda.version}} | {{agenda.changeNote}} | {{event.test}} | {{meeting.link}}","n":1.5}`
 	status, out, _ := preview(t, env, `{"type":"agenda_changed","template":`+jsonString(t, template)+`}`)
 	if status != http.StatusOK || out.Type != v1.WebhookAgendaChanged {

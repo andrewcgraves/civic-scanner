@@ -118,7 +118,7 @@ lint-web: ## eslint, prettier check, typecheck
 	cd web && pnpm lint && pnpm format:check && pnpm typecheck
 
 .PHONY: lint-comments
-lint-comments: ## Fail on any comment CLAUDE.md does not allow
+lint-comments: ## Fail on any comment outside the allowed directives
 	node --test .github/scripts/check-comments.test.mjs
 	node .github/scripts/check-comments.mjs
 
@@ -159,7 +159,7 @@ run-worker: ## Build the api binaries into api/bin and run the worker, with the 
 	cd api && go build -o bin/ ./cmd/... && bin/worker
 
 .PHONY: test
-test: test-api test-web ## Unit tests (api with -race, web)
+test: test-api test-web test-pr-body ## Unit tests (api with -race, web, the pull request body check)
 
 .PHONY: test-api
 test-api: ## api unit tests with -race
@@ -168,6 +168,10 @@ test-api: ## api unit tests with -race
 .PHONY: test-web
 test-web: ## web unit tests
 	cd web && pnpm test
+
+.PHONY: test-pr-body
+test-pr-body: ## Test the pull request body check in .github/scripts/check-pr-body.mjs
+	node --test .github/scripts/check-pr-body.test.mjs
 
 .PHONY: test-integration
 test-integration: migrate ## Migrate, then run api integration tests (needs Postgres and the object store: make dev-db)

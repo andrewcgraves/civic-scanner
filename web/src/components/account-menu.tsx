@@ -4,10 +4,12 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/auth/actions";
 import { loadSessionState } from "@/lib/auth/load-session";
 import type { SessionState } from "@/lib/auth/session-state";
 import { useFlag } from "@/lib/flags/client";
+import { routes } from "@/lib/routes";
 
 const MENU_ITEM =
   "block px-4 py-2.5 text-ink hover:bg-surface-muted focus-visible:bg-surface-muted";
@@ -65,7 +67,7 @@ function SignedInMenu({
         }
       }}
     >
-      <button
+      <Button
         ref={buttonRef}
         type="button"
         aria-expanded={open}
@@ -73,6 +75,7 @@ function SignedInMenu({
         onClick={() => {
           setOpen((wasOpen) => !wasOpen);
         }}
+        variant="unstyled"
         className="-my-3 inline-flex items-center gap-1 py-3 font-medium text-ink-muted hover:text-ink aria-expanded:text-ink"
       >
         <span className="max-w-48 truncate sm:max-w-xs">
@@ -86,7 +89,7 @@ function SignedInMenu({
         >
           <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
         </svg>
-      </button>
+      </Button>
       <div
         id={menuId}
         hidden={!open}
@@ -94,20 +97,20 @@ function SignedInMenu({
       >
         <Link
           ref={dashboardRef}
-          href="/dashboard"
+          href={routes.dashboard}
           onClick={close}
           className={MENU_ITEM}
         >
           Dashboard
         </Link>
         {billing ? (
-          <Link href="/billing" onClick={close} className={MENU_ITEM}>
+          <Link href={routes.billing} onClick={close} className={MENU_ITEM}>
             Billing
           </Link>
         ) : null}
         {admin ? (
           <Link
-            href="/admin/agency-submissions"
+            href={routes.agencySubmissions}
             onClick={close}
             className={MENU_ITEM}
           >
@@ -115,17 +118,17 @@ function SignedInMenu({
           </Link>
         ) : null}
         <form action={signOutAction} className="mt-1 border-t border-line pt-1">
-          <button type="submit" className={`${MENU_ITEM} w-full text-left`}>
+          <Button
+            type="submit"
+            variant="unstyled"
+            className={`${MENU_ITEM} w-full text-left`}
+          >
             Sign out
-          </button>
+          </Button>
         </form>
       </div>
     </div>
   );
-}
-
-function signInHref(returnTo: string): string {
-  return `/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 function SignInLinkWithQuery() {
@@ -133,7 +136,7 @@ function SignInLinkWithQuery() {
   const query = useSearchParams().toString();
   return (
     <a
-      href={signInHref(query === "" ? pathname : `${pathname}?${query}`)}
+      href={routes.signIn(query === "" ? pathname : `${pathname}?${query}`)}
       className="underline"
     >
       Sign in
@@ -146,7 +149,7 @@ function SignInLink() {
   return (
     <Suspense
       fallback={
-        <a href={signInHref(pathname)} className="underline">
+        <a href={routes.signIn(pathname)} className="underline">
           Sign in
         </a>
       }

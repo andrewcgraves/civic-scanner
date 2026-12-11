@@ -598,7 +598,7 @@ function main() {
   }
   if (problems.length > 0) {
     console.log(
-      `${problems.length} comment(s) found. CLAUDE.md allows only the functional directives it lists.`,
+      `${problems.length} comment(s) found. Only the functional directives in ALLOWED and the files in EXCEPTED_FILES of .github/scripts/check-comments.mjs are allowed.`,
     );
     process.exit(1);
   }

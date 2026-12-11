@@ -7,6 +7,7 @@ import type {
   Recording,
   Transcript,
 } from "./client";
+import { unionMembers } from "./union";
 import type { components } from "./v1";
 
 type Fields = Record<string, unknown>;
@@ -153,9 +154,9 @@ export type User = Omit<Schemas["User"], "role" | "plan"> & {
   plan: Tolerant<Schemas["User"]["plan"]>;
 };
 
-const USER_ROLES: readonly UserRole[] = ["user", "admin"];
+const USER_ROLES = unionMembers<UserRole>()(["user", "admin"]);
 
-const USER_PLANS: readonly Schemas["User"]["plan"][] = ["free", "paid"];
+const USER_PLANS = unionMembers<Schemas["User"]["plan"]>()(["free", "paid"]);
 
 function isUserWire(
   value: unknown,
@@ -200,14 +201,14 @@ export type WebhookSubscription = Omit<
   status: Tolerant<WebhookStatus>;
 };
 
-export const WEBHOOK_FORMATS: readonly WebhookFormat[] = [
+export const WEBHOOK_FORMATS = unionMembers<WebhookFormat>()([
   "standard",
   "discord",
   "slack",
   "custom",
-];
+]);
 
-const WEBHOOK_STATUSES: readonly WebhookStatus[] = ["active", "paused"];
+const WEBHOOK_STATUSES = unionMembers<WebhookStatus>()(["active", "paused"]);
 
 function isWebhookSubscriptionWire(
   value: unknown,

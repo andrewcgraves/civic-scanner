@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 )
@@ -47,7 +48,7 @@ type Adapter struct {
 	cfg     Config
 	loc     *time.Location
 	fetcher fetch.Fetcher
-	clock   sources.Clock
+	clock   clock.Clock
 	logger  *slog.Logger
 }
 

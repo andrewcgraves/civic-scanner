@@ -11,10 +11,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+type PayloadVersion string
+
+const WebhookPayloadV1 PayloadVersion = "v1"
+
 const (
 	MaxWebhookSubscriptionsPerUser  = 25
 	MaxWebhookPromptChars           = 500
-	WebhookPayloadV1                = "v1"
 	webhookUniqueConstraint         = "webhook_subscriptions_user_agency_url_unique"
 	webhookCustomTemplateConstraint = "webhook_subscriptions_custom_template_check"
 )
@@ -57,11 +60,11 @@ var (
 )
 
 type WebhookSubscriptionInput struct {
-	ID               uuid.UUID
-	UserID           uuid.UUID
+	ID               WebhookSubscriptionID
+	UserID           UserID
 	AgencySlug       string
 	URL              string
-	PayloadVersion   string
+	PayloadVersion   PayloadVersion
 	Format           WebhookFormat
 	Template         *string
 	SecretCiphertext []byte
@@ -70,7 +73,7 @@ type WebhookSubscriptionInput struct {
 
 type WebhookSubscriptionUpdate struct {
 	URL            *string
-	PayloadVersion *string
+	PayloadVersion *PayloadVersion
 	Format         *WebhookFormat
 	Template       *string
 	Status         *WebhookStatus
@@ -82,13 +85,13 @@ func (u WebhookSubscriptionUpdate) Empty() bool {
 }
 
 type WebhookSubscription struct {
-	ID                      uuid.UUID
-	UserID                  uuid.UUID
+	ID                      WebhookSubscriptionID
+	UserID                  UserID
 	AgencyID                uuid.UUID
 	AgencySlug              string
 	AgencyName              string
 	URL                     string
-	PayloadVersion          string
+	PayloadVersion          PayloadVersion
 	Format                  WebhookFormat
 	Template                *string
 	Status                  WebhookStatus
@@ -140,7 +143,7 @@ func (s *Store) CreateWebhookSubscription(ctx context.Context, in WebhookSubscri
 	if in.Format == "" {
 		in.Format = WebhookFormatStandard
 	}
-	if in.ID == uuid.Nil || in.UserID == uuid.Nil || in.AgencySlug == "" || in.URL == "" || in.PayloadVersion == "" || !in.Format.Valid() ||
+	if in.ID.UUID == uuid.Nil || in.UserID.UUID == uuid.Nil || in.AgencySlug == "" || in.URL == "" || in.PayloadVersion == "" || !in.Format.Valid() ||
 		(in.Format == WebhookFormatCustom && in.Template == nil) || len(in.SecretCiphertext) == 0 {
 		return WebhookSubscription{}, fmt.Errorf("create webhook subscription: %w", ErrInvalidWebhookSubscription)
 	}
@@ -160,11 +163,11 @@ func (s *Store) CreateWebhookSubscription(ctx context.Context, in WebhookSubscri
 		created, err = scanWebhookSubscription(tx.QueryRow(ctx, `
 WITH w AS (
     INSERT INTO webhook_subscriptions (id, user_id, agency_id, url, payload_version, format, secret_ciphertext, prompt, template)
-    SELECT $1, $2, a.id, $4, $5, $6, $7, NULLIF($8, ''), $9 FROM agencies a WHERE a.slug = $3 AND a.status = 'live'
+    SELECT $1, $2, a.id, $4, $5, $6, $7, NULLIF($8, ''), $9 FROM agencies a WHERE a.slug = $3 AND a.status = $10
     RETURNING *
 )
 SELECT `+webhookColumns+` FROM w JOIN agencies a ON a.id = w.agency_id`,
-			in.ID, in.UserID, in.AgencySlug, in.URL, in.PayloadVersion, in.Format, in.SecretCiphertext, in.Prompt, in.Template))
+			in.ID, in.UserID, in.AgencySlug, in.URL, in.PayloadVersion, in.Format, in.SecretCiphertext, in.Prompt, in.Template, AgencyStatusLive))
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			return ErrUnknownAgency
@@ -184,7 +187,7 @@ SELECT `+webhookColumns+` FROM w JOIN agencies a ON a.id = w.agency_id`,
 	return created, nil
 }
 
-func (s *Store) ListWebhookSubscriptions(ctx context.Context, userID uuid.UUID) ([]WebhookSubscription, error) {
+func (s *Store) ListWebhookSubscriptions(ctx context.Context, userID UserID) ([]WebhookSubscription, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+webhookColumns+` FROM webhook_subscriptions w JOIN agencies a ON a.id = w.agency_id
 WHERE w.user_id = $1 ORDER BY w.created_at, w.id`, userID)
 	if err != nil {
@@ -197,7 +200,7 @@ WHERE w.user_id = $1 ORDER BY w.created_at, w.id`, userID)
 	return subs, nil
 }
 
-func (s *Store) GetWebhookSubscription(ctx context.Context, userID, id uuid.UUID) (WebhookSubscription, error) {
+func (s *Store) GetWebhookSubscription(ctx context.Context, userID UserID, id WebhookSubscriptionID) (WebhookSubscription, error) {
 	sub, err := scanWebhookSubscription(s.pool.QueryRow(ctx, `SELECT `+webhookColumns+` FROM webhook_subscriptions w JOIN agencies a ON a.id = w.agency_id
 WHERE w.id = $1 AND w.user_id = $2`, id, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -209,7 +212,7 @@ WHERE w.id = $1 AND w.user_id = $2`, id, userID))
 	return sub, nil
 }
 
-func (s *Store) UpdateWebhookSubscription(ctx context.Context, userID, id uuid.UUID, update WebhookSubscriptionUpdate) (WebhookSubscription, error) {
+func (s *Store) UpdateWebhookSubscription(ctx context.Context, userID UserID, id WebhookSubscriptionID, update WebhookSubscriptionUpdate) (WebhookSubscription, error) {
 	if update.Empty() {
 		return WebhookSubscription{}, fmt.Errorf("update webhook subscription: nothing to change: %w", ErrInvalidWebhookSubscription)
 	}
@@ -251,7 +254,7 @@ SELECT `+webhookColumns+` FROM w JOIN agencies a ON a.id = w.agency_id`, id, use
 	return sub, nil
 }
 
-func (s *Store) RotateWebhookSubscriptionSecret(ctx context.Context, userID, id uuid.UUID, ciphertext []byte) (WebhookSubscription, error) {
+func (s *Store) RotateWebhookSubscriptionSecret(ctx context.Context, userID UserID, id WebhookSubscriptionID, ciphertext []byte) (WebhookSubscription, error) {
 	if len(ciphertext) == 0 {
 		return WebhookSubscription{}, fmt.Errorf("rotate webhook secret: %w", ErrInvalidWebhookSubscription)
 	}
@@ -272,7 +275,7 @@ SELECT `+webhookColumns+` FROM w JOIN agencies a ON a.id = w.agency_id`, id, use
 	return sub, nil
 }
 
-func (s *Store) DeleteWebhookSubscription(ctx context.Context, userID, id uuid.UUID) error {
+func (s *Store) DeleteWebhookSubscription(ctx context.Context, userID UserID, id WebhookSubscriptionID) error {
 	tag, err := s.pool.Exec(ctx, `DELETE FROM webhook_subscriptions WHERE id = $1 AND user_id = $2`, id, userID)
 	if err != nil {
 		return fmt.Errorf("delete webhook subscription: %w", err)
@@ -283,7 +286,7 @@ func (s *Store) DeleteWebhookSubscription(ctx context.Context, userID, id uuid.U
 	return nil
 }
 
-func (s *Store) WebhookSubscriptionSecret(ctx context.Context, id uuid.UUID) ([]byte, error) {
+func (s *Store) WebhookSubscriptionSecret(ctx context.Context, id WebhookSubscriptionID) ([]byte, error) {
 	var sealed []byte
 	err := s.pool.QueryRow(ctx, `SELECT secret_ciphertext FROM webhook_subscriptions WHERE id = $1`, id).Scan(&sealed)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -296,7 +299,7 @@ func (s *Store) WebhookSubscriptionSecret(ctx context.Context, id uuid.UUID) ([]
 }
 
 type SealedWebhookSecret struct {
-	SubscriptionID uuid.UUID
+	SubscriptionID WebhookSubscriptionID
 	Ciphertext     []byte
 }
 
@@ -312,7 +315,7 @@ func (s *Store) SealedWebhookSecrets(ctx context.Context) ([]SealedWebhookSecret
 	return secrets, nil
 }
 
-func (s *Store) ReplaceSealedWebhookSecret(ctx context.Context, id uuid.UUID, old, ciphertext []byte) (bool, error) {
+func (s *Store) ReplaceSealedWebhookSecret(ctx context.Context, id WebhookSubscriptionID, old, ciphertext []byte) (bool, error) {
 	if len(ciphertext) == 0 {
 		return false, fmt.Errorf("replace webhook secret: %w", ErrInvalidWebhookSubscription)
 	}

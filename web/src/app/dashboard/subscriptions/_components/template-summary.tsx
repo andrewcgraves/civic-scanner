@@ -1,8 +1,7 @@
 import Link from "next/link";
 
 import { Section } from "@/components/ui/section";
-
-import { editPath } from "../state";
+import { routes } from "@/lib/routes";
 
 export function TemplateSummary({
   id,
@@ -19,7 +18,7 @@ export function TemplateSummary({
       description="Each webhook's body is this JSON object, with its placeholders filled in from the event."
       actions={
         <Link
-          href={`${editPath(id)}#template`}
+          href={`${routes.editSubscription(id)}#template`}
           aria-label={`Edit the template for ${agencyName}`}
           className="link"
         >

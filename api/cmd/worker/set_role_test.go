@@ -19,8 +19,8 @@ func TestParseSetRoleArgs(t *testing.T) {
 		want roleTarget
 		err  bool
 	}{
-		{args: []string{id.String(), "admin"}, want: roleTarget{ref: store.UserRef{ID: id}, role: store.RoleAdmin}},
-		{args: []string{" " + id.String() + " ", "user"}, want: roleTarget{ref: store.UserRef{ID: id}, role: store.RoleUser}},
+		{args: []string{id.String(), "admin"}, want: roleTarget{ref: store.UserRef{ID: store.UserID{UUID: id}}, role: store.RoleAdmin}},
+		{args: []string{" " + id.String() + " ", "user"}, want: roleTarget{ref: store.UserRef{ID: store.UserID{UUID: id}}, role: store.RoleUser}},
 		{args: []string{"Ada@Example.com", "admin"}, want: roleTarget{ref: store.UserRef{Email: "Ada@Example.com"}, role: store.RoleAdmin}},
 		{args: []string{"--help"}, want: roleTarget{help: true}},
 		{args: nil, err: true},
@@ -52,7 +52,7 @@ func TestReportRoleChange(t *testing.T) {
 	email := "ada@example.com"
 	id := uuid.MustParse("3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f")
 	created := time.Date(2026, 11, 18, 4, 0, 0, 0, time.FixedZone("PST", -8*3600))
-	user := store.User{ID: id, WorkOSUserID: "user_01", Email: &email, Role: store.RoleAdmin, CreatedAt: created}
+	user := store.User{ID: store.UserID{UUID: id}, WorkOSUserID: "user_01", Email: &email, Role: store.RoleAdmin, CreatedAt: created}
 
 	cases := map[string]struct {
 		change store.RoleChange
@@ -63,7 +63,7 @@ func TestReportRoleChange(t *testing.T) {
 			"user " + id.String() + ": role is now admin (was user)\n  email ada@example.com, WorkOS user user_01, first seen 2026-11-18T12:00:00Z\n",
 		},
 		"unchanged without email": {
-			store.RoleChange{User: store.User{ID: id, WorkOSUserID: "user_01", Role: store.RoleUser, CreatedAt: created}, Previous: store.RoleUser},
+			store.RoleChange{User: store.User{ID: store.UserID{UUID: id}, WorkOSUserID: "user_01", Role: store.RoleUser, CreatedAt: created}, Previous: store.RoleUser},
 			"user " + id.String() + ": role was already user; nothing changed\n  email none, WorkOS user user_01, first seen 2026-11-18T12:00:00Z\n",
 		},
 	}

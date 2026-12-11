@@ -69,7 +69,7 @@ func (h *Handler) ListAgencyMeetings(ctx context.Context, req v1.ListAgencyMeeti
 
 	meetings := make([]v1.MeetingSummary, 0, len(page.Meetings))
 	for _, m := range page.Meetings {
-		item := v1.MeetingSummary{Id: m.ID, Title: m.Title, StartsAt: m.StartsAt.UTC(), Status: v1.MeetingStatus(m.Status)}
+		item := v1.MeetingSummary{Id: m.ID, Title: m.Title, StartsAt: m.StartsAt.UTC(), Status: apiMeetingStatus(m.Status)}
 		if sourceURL := m.SourceURL; sourceURL != "" {
 			item.SourceUrl = &sourceURL
 		}

@@ -1,6 +1,6 @@
+import { unionMembers } from "@/lib/api/union";
 import type { components } from "@/lib/api/v1";
-
-import { subscriptionPath } from "./state";
+import { routes } from "@/lib/routes";
 
 export type Delivery = components["schemas"]["WebhookDelivery"];
 export type DeliveryAttempt = components["schemas"]["WebhookDeliveryAttempt"];
@@ -18,11 +18,11 @@ const PROBLEM_LIMIT = 300;
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 const MAX_RETRY_AFTER_SECONDS = 3600;
 
-export const EVENT_TYPES: readonly EventType[] = [
+export const EVENT_TYPES = unionMembers<EventType>()([
   "agenda_published",
   "agenda_changed",
   "transcript_ready",
-];
+]);
 
 export const DEFAULT_EVENT_TYPE: EventType = "agenda_published";
 
@@ -87,7 +87,7 @@ export function readCursor(
 }
 
 export function deliveriesPath(id: string, cursor: string): string {
-  return `${subscriptionPath(id)}?cursor=${encodeURIComponent(cursor)}`;
+  return `${routes.subscription(id)}?cursor=${encodeURIComponent(cursor)}`;
 }
 
 export function formatDuration(ms: number): string {

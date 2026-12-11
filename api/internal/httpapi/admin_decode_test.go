@@ -14,8 +14,8 @@ import (
 )
 
 func TestAdminGateRunsBeforeDecoding(t *testing.T) {
-	admin := store.User{ID: uuid.New(), Role: store.RoleAdmin}
-	user := store.User{ID: uuid.New(), Role: store.RoleUser}
+	admin := store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleAdmin}
+	user := store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleUser}
 	good := "/v1/test-admin/" + uuid.NewString()
 	tests := []struct {
 		name          string
@@ -63,7 +63,7 @@ func TestAdminGateRunsBeforeDecoding(t *testing.T) {
 }
 
 func TestAdminGateServesAValidRequest(t *testing.T) {
-	admin := store.User{ID: uuid.New(), Role: store.RoleAdmin}
+	admin := store.User{ID: store.UserID{UUID: uuid.New()}, Role: store.RoleAdmin}
 	h := NewHandler(fakeStore{users: &userCalls{user: admin}}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 	probe := &adminProbe{}
 	id := uuid.NewString()
