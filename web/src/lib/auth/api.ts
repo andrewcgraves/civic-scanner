@@ -30,6 +30,8 @@ export type UserApiCall<T> = (
   client: UserApiClient,
 ) => Promise<{ data?: T; error?: unknown; response: Response }>;
 
+export type ResponseGuard<T> = (data: unknown) => data is T;
+
 const REJECTED_STATUSES = new Set([400, 413, 415, 422, 429]);
 
 const API_TIMEOUT_MS = 10_000;
@@ -75,6 +77,7 @@ type Attempt<T> = UserApiResult<T> | { status: "unauthorized" };
 async function attempt<T>(
   call: UserApiCall<T>,
   accessToken: string,
+  isValid: ResponseGuard<T> | undefined,
 ): Promise<Attempt<T>> {
   let result: { data?: T; error?: unknown; response: Response };
   try {
@@ -108,6 +111,12 @@ async function attempt<T>(
     return { status: "rejected", httpStatus: status, error: result.error };
   }
   if (status >= 200 && status < 300 && result.data !== undefined) {
+    if (isValid !== undefined && !isValid(result.data)) {
+      console.warn(
+        `API call as the user returned an unexpected response shape (status ${status})`,
+      );
+      return { status: "failed" };
+    }
     return { status: "ok", data: result.data };
   }
   console.warn(`API call as the user failed with status ${status}`);
@@ -143,13 +152,14 @@ async function refreshedAccessToken(): Promise<
 
 export async function callApiAsUser<T>(
   call: UserApiCall<T>,
+  isValid?: ResponseGuard<T>,
 ): Promise<UserApiResult<T>> {
   const { accessToken } = await withAuth();
   if (accessToken === undefined) {
     return { status: "signed-out" };
   }
 
-  const first = await attempt(call, accessToken);
+  const first = await attempt(call, accessToken, isValid);
   if (first.status !== "unauthorized") {
     return first;
   }
@@ -166,7 +176,7 @@ export async function callApiAsUser<T>(
     return refreshed;
   }
 
-  const second = await attempt(call, refreshed.accessToken);
+  const second = await attempt(call, refreshed.accessToken, isValid);
   if (second.status === "unauthorized") {
     await forgetSession();
     return { status: "signed-out" };
@@ -176,6 +186,7 @@ export async function callApiAsUser<T>(
 
 export async function readApiAsUser<T>(
   call: UserApiCall<T>,
+  isValid: ResponseGuard<T>,
 ): Promise<UserApiResult<T>> {
   const { accessToken } = await withAuth();
   if (accessToken === undefined) {
@@ -183,6 +194,6 @@ export async function readApiAsUser<T>(
       ? { status: "unavailable" }
       : { status: "signed-out" };
   }
-  const result = await attempt(call, accessToken);
+  const result = await attempt(call, accessToken, isValid);
   return result.status === "unauthorized" ? { status: "signed-out" } : result;
 }

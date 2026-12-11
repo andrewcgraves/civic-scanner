@@ -2,6 +2,7 @@ import { withAuth } from "@workos-inc/authkit-nextjs";
 import { cookies, headers } from "next/headers";
 
 import { callApiAsUser } from "@/lib/auth/api";
+import { isUser } from "@/lib/api/guards";
 import { SESSION_STATE_HEADER, sessionCookieName } from "@/lib/auth/cookie";
 import { isSignInEnabled, notFound } from "@/lib/auth/server";
 import type { components } from "@/lib/api/v1";
@@ -37,7 +38,7 @@ export async function GET(): Promise<Response> {
     );
   }
 
-  const me = await callApiAsUser((api) => api.GET("/me"));
+  const me = await callApiAsUser((api) => api.GET("/me"), isUser);
   if (me.status === "signed-out") {
     return sessionResponse({ signedIn: false });
   }

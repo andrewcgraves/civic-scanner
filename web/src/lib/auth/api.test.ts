@@ -28,6 +28,8 @@ vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(mocks.requestHeaders),
 }));
 
+import { isPendingAgencySubmissionList, isUser } from "@/lib/api/guards";
+
 const ME = {
   id: "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10",
   email: "person@example.com",
@@ -408,6 +410,51 @@ describe("isApiUrl", () => {
   });
 });
 
+describe("callApiAsUser with a guard", () => {
+  beforeEach(() => {
+    mocks.withAuth.mockReset();
+    mocks.refreshSession.mockReset();
+    mocks.requestHeaders = new Headers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.withAuth.mockResolvedValue({
+      user: { id: "user_1" },
+      accessToken: "token-1",
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("returns data that matches the guard", async () => {
+    const user = { ...ME, role: "user", plan: "free", planGranted: false };
+    const { callApiAsUser } = await load([apiResponse(200, user)]);
+
+    expect(await callApiAsUser((api) => api.GET("/me"), isUser)).toEqual({
+      status: "ok",
+      data: user,
+    });
+  });
+
+  it("fails data that does not, including after a refresh", async () => {
+    mocks.refreshSession.mockResolvedValue({ accessToken: "token-2" });
+    const { callApiAsUser } = await load([
+      apiResponse(401),
+      apiResponse(200, {
+        ...ME,
+        role: "owner",
+        plan: "free",
+        planGranted: false,
+      }),
+    ]);
+
+    expect(await callApiAsUser((api) => api.GET("/me"), isUser)).toEqual({
+      status: "failed",
+    });
+  });
+});
+
 describe("readApiAsUser", () => {
   beforeEach(() => {
     mocks.withAuth.mockReset();
@@ -432,7 +479,10 @@ describe("readApiAsUser", () => {
     ]);
 
     expect(
-      await readApiAsUser((api) => api.GET("/admin/agency-submissions")),
+      await readApiAsUser(
+        (api) => api.GET("/admin/agency-submissions"),
+        isPendingAgencySubmissionList,
+      ),
     ).toEqual({ status: "ok", data: { submissions: [] } });
     expect(sentAuthorization(fetchMock, 0).authorization).toBe(
       "Bearer token-1",
@@ -443,7 +493,10 @@ describe("readApiAsUser", () => {
     const { readApiAsUser, fetchMock } = await load([apiResponse(401)]);
 
     expect(
-      await readApiAsUser((api) => api.GET("/admin/agency-submissions")),
+      await readApiAsUser(
+        (api) => api.GET("/admin/agency-submissions"),
+        isPendingAgencySubmissionList,
+      ),
     ).toEqual({ status: "signed-out" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(mocks.refreshSession).not.toHaveBeenCalled();
@@ -454,7 +507,7 @@ describe("readApiAsUser", () => {
     mocks.withAuth.mockResolvedValue({ user: null });
     const { readApiAsUser, fetchMock } = await load([]);
 
-    expect(await readApiAsUser((api) => api.GET("/me"))).toEqual({
+    expect(await readApiAsUser((api) => api.GET("/me"), isUser)).toEqual({
       status: "signed-out",
     });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -467,16 +520,32 @@ describe("readApiAsUser", () => {
     });
     const { readApiAsUser, fetchMock } = await load([]);
 
-    expect(await readApiAsUser((api) => api.GET("/me"))).toEqual({
+    expect(await readApiAsUser((api) => api.GET("/me"), isUser)).toEqual({
       status: "unavailable",
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("fails a response that does not match its guard", async () => {
+    const { readApiAsUser } = await load([
+      apiResponse(200, { submissions: [{ id: "s1" }] }),
+    ]);
+
+    expect(
+      await readApiAsUser(
+        (api) => api.GET("/admin/agency-submissions"),
+        isPendingAgencySubmissionList,
+      ),
+    ).toEqual({ status: "failed" });
+    expect(console.warn).toHaveBeenCalledWith(
+      "API call as the user returned an unexpected response shape (status 200)",
+    );
+  });
+
   it("passes other answers through", async () => {
     const { readApiAsUser } = await load([apiResponse(403)]);
 
-    expect(await readApiAsUser((api) => api.GET("/me"))).toEqual({
+    expect(await readApiAsUser((api) => api.GET("/me"), isUser)).toEqual({
       status: "forbidden",
     });
   });

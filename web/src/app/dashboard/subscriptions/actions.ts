@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
+import { isWebhookDeliveryList } from "@/lib/api/guards";
 
 import {
   DEFAULT_EVENT_TYPE,
@@ -331,10 +332,12 @@ export async function readTest(id: string, testId: string): Promise<TestState> {
   ) {
     return { kind: "gone" };
   }
-  const result = await callApiAsUser((api) =>
-    api.GET("/webhook-subscriptions/{id}/deliveries", {
-      params: { path: { id }, query: { limit: DELIVERIES_PAGE_SIZE } },
-    }),
+  const result = await callApiAsUser(
+    (api) =>
+      api.GET("/webhook-subscriptions/{id}/deliveries", {
+        params: { path: { id }, query: { limit: DELIVERIES_PAGE_SIZE } },
+      }),
+    isWebhookDeliveryList,
   );
   switch (result.status) {
     case "ok":
