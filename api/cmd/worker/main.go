@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -27,7 +28,10 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
 )
 
-const shutdownTimeout = 25 * time.Second
+const (
+	jobDrainTimeout = 20 * time.Second
+	cleanupTimeout  = 6 * time.Second
+)
 
 var version = "dev"
 
@@ -65,18 +69,20 @@ func run(ctx context.Context) error {
 		return err
 	}
 	logger := config.NewLogger(cfg)
+	var cleanups []func()
+	defer func() { cleanUp(cleanupTimeout, cleanups) }()
 
 	stopTelemetry, err := telemetry.Start(ctx, cfg.Telemetry, "civic-scanner-worker", version, logger)
 	if err != nil {
 		return err
 	}
-	defer stopTelemetry()
+	cleanups = append(cleanups, stopTelemetry)
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
 	if err != nil {
 		return err
 	}
-	defer shutdownFlags()
+	cleanups = append(cleanups, shutdownFlags)
 
 	maxConns, err := config.DatabaseMaxConns(config.WorkerDatabaseMaxConns)
 	if err != nil {
@@ -86,7 +92,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
+	cleanups = append(cleanups, pool.Close)
 
 	bucket, err := storage.New(cfg.Storage)
 	if err != nil {
@@ -149,7 +155,11 @@ func run(ctx context.Context) error {
 		if err != nil {
 			return errors.Join(fmt.Errorf("worker health: %w", err), client.Stop(context.WithoutCancel(ctx)))
 		}
-		defer func() { _ = stopHealth(context.WithoutCancel(ctx)) }()
+		cleanups = append(cleanups, func() {
+			healthCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+			defer cancel()
+			_ = stopHealth(healthCtx)
+		})
 	}
 	logger.InfoContext(ctx, "worker started", "version", version, "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
 		"agenda_refresh_grace", cfg.Ingest.AgendaRefreshGrace.String(),
@@ -177,7 +187,23 @@ func run(ctx context.Context) error {
 
 	<-ctx.Done()
 	logger.InfoContext(ctx, "worker shutting down")
-	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), jobDrainTimeout)
 	defer cancel()
 	return client.Stop(stopCtx)
+}
+
+func cleanUp(timeout time.Duration, steps []func()) {
+	var wg sync.WaitGroup
+	for _, step := range steps {
+		wg.Go(step)
+	}
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
 }

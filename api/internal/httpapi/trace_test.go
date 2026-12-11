@@ -86,7 +86,7 @@ func TestExportedRequestSpansLeaveOutTheClientAndTheQuery(t *testing.T) {
 	})
 	collector := telemetrytest.NewCollector(t)
 	logger := slog.New(slog.DiscardHandler)
-	stop, err := telemetry.Start(context.Background(), config.Telemetry{Endpoint: collector.URL()}, "civic-scanner-test", "v1", logger)
+	stop, err := telemetry.Start(context.Background(), config.Telemetry{Endpoint: collector.URL(), Traces: true, Metrics: true}, "civic-scanner-test", "v1", logger)
 	if err != nil {
 		t.Fatal(err)
 	}
