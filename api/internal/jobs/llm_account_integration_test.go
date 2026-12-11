@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
@@ -183,7 +184,7 @@ func TestAnAccountFailureLeavesAnAgendaVersionPendingUntilItIsFixed(t *testing.T
 	model.broken.Store(true)
 	logs := &errorCounter{}
 	clock := sourcestest.NewClock(fixedNow)
-	h := startLogged(t, pool, jobs.Config{LLM: model.fake(), Clock: clock, Enabled: allFlagsBut(jobs.FlagAgendaChanges)}, slog.New(logs))
+	h := startLogged(t, pool, jobs.Config{LLM: model.fake(), Clock: clock, Enabled: allFlagsBut(featureflags.AgendaChanges)}, slog.New(logs))
 
 	testdb.WaitForJobState(t, pool, h.processAgenda(m.ID, "https://agency.test/account/agenda.txt", day(1)), "completed")
 	job := h.summarizeAndWait(1, "scheduled")[0]

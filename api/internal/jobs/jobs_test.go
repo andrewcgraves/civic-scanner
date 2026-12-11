@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
@@ -27,8 +28,8 @@ func TestWorkerPoolCoversQueueConcurrency(t *testing.T) {
 	}
 }
 
-func flag(on bool) func(context.Context, string) bool {
-	return func(_ context.Context, name string) bool { return on && name == FlagCheckAgencies }
+func flag(on bool) featureflags.Func {
+	return func(_ context.Context, name featureflags.Key) bool { return on && name == featureflags.CheckAgencies }
 }
 
 func checkJob(slug string) *river.Job[CheckAgencyArgs] {

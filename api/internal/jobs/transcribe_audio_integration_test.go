@@ -28,6 +28,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -216,7 +217,7 @@ func TestTranscriptionWithTheFlagOffIsNeitherEnqueuedNorRun(t *testing.T) {
 		Storage:       storagetest.New(),
 		Audio:         &fakeDownloader{},
 		Transcription: jobs.Transcription{Client: client},
-		Enabled:       func(_ context.Context, flag string) bool { return flag != jobs.FlagTranscribe },
+		Enabled:       func(_ context.Context, flag featureflags.Key) bool { return flag != featureflags.Transcribe },
 	})
 
 	h.checkAndWait(slug, day(1), "completed")

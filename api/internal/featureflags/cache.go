@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 )
 
 const (
@@ -23,7 +25,7 @@ type fetchFunc func(distinctID string) (flagValues, error)
 type flagCache struct {
 	ttl        time.Duration
 	maxEntries int
-	now        func() time.Time
+	clock      clock.Clock
 	fetch      fetchFunc
 	logger     *slog.Logger
 
@@ -48,7 +50,7 @@ func newFlagCache(ttl time.Duration, fetch fetchFunc, logger *slog.Logger) *flag
 	return &flagCache{
 		ttl:        ttl,
 		maxEntries: defaultMaxEntries,
-		now:        time.Now,
+		clock:      clock.System{},
 		fetch:      fetch,
 		logger:     logger,
 		entries:    make(map[string]*cacheEntry),
@@ -67,7 +69,7 @@ func (c *flagCache) values(ctx context.Context, distinctID string) (flagValues, 
 	}
 	c.mu.Lock()
 	entry := c.entries[distinctID]
-	if entry != nil && entry.inflight == nil && c.now().Sub(entry.checkedAt) < c.ttl {
+	if entry != nil && entry.inflight == nil && c.clock.Now().Sub(entry.checkedAt) < c.ttl {
 		values, err := c.servableLocked(entry)
 		c.mu.Unlock()
 		return values, err
@@ -113,7 +115,7 @@ func (c *flagCache) run(ctx context.Context, distinctID string, entry *cacheEntr
 	values, err := c.fetch(distinctID)
 
 	c.mu.Lock()
-	now := c.now()
+	now := c.clock.Now()
 	entry.checkedAt = now
 	entry.inflight = nil
 	if err == nil {
@@ -133,7 +135,7 @@ func (c *flagCache) run(ctx context.Context, distinctID string, entry *cacheEntr
 }
 
 func (c *flagCache) servableLocked(entry *cacheEntry) (flagValues, error) {
-	if entry.values != nil && c.now().Sub(entry.fetchedAt) <= staleGraceMultiple*c.ttl {
+	if entry.values != nil && c.clock.Now().Sub(entry.fetchedAt) <= staleGraceMultiple*c.ttl {
 		return entry.values, nil
 	}
 	return nil, errRefreshFailed

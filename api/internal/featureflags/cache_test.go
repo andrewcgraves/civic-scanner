@@ -94,7 +94,7 @@ func newCachedProvider(t *testing.T, host string, ttl time.Duration, clock *fake
 		t.Fatalf("newPostHogProvider: %v", err)
 	}
 	if clock != nil {
-		p.cache.now = clock.Now
+		p.cache.clock = clock
 	}
 	t.Cleanup(p.Shutdown)
 	return p

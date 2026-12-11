@@ -34,7 +34,7 @@ func resealSealer(t *testing.T, current, previous byte) *webhooks.Sealer {
 
 func storedWebhookSecret(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) []byte {
 	t.Helper()
-	sealed, err := store.New(pool).WebhookSubscriptionSecret(t.Context(), id)
+	sealed, err := store.New(pool).WebhookSubscriptionSecret(t.Context(), store.WebhookSubscriptionID{UUID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,15 +72,15 @@ func TestResealCommandMovesEverySecretToTheCurrentKey(t *testing.T) {
 
 	underPrevious, underCurrent, broken := uuid.New(), uuid.New(), uuid.New()
 	secrets := map[uuid.UUID]config.Secret{underPrevious: webhooks.NewSecret(), underCurrent: webhooks.NewSecret()}
-	oldSealed, err := resealSealer(t, previousKey, 0).Seal(underPrevious, secrets[underPrevious])
+	oldSealed, err := resealSealer(t, previousKey, 0).Seal(store.WebhookSubscriptionID{UUID: underPrevious}, secrets[underPrevious])
 	if err != nil {
 		t.Fatal(err)
 	}
-	currentSealed, err := resealSealer(t, currentKey, 0).Seal(underCurrent, secrets[underCurrent])
+	currentSealed, err := resealSealer(t, currentKey, 0).Seal(store.WebhookSubscriptionID{UUID: underCurrent}, secrets[underCurrent])
 	if err != nil {
 		t.Fatal(err)
 	}
-	brokenSealed, err := resealSealer(t, 0x53, 0).Seal(broken, webhooks.NewSecret())
+	brokenSealed, err := resealSealer(t, 0x53, 0).Seal(store.WebhookSubscriptionID{UUID: broken}, webhooks.NewSecret())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestResealCommandMovesEverySecretToTheCurrentKey(t *testing.T) {
 
 	onlyCurrent := resealSealer(t, currentKey, 0)
 	for id, secret := range secrets {
-		opened, err := onlyCurrent.Open(id, storedWebhookSecret(t, pool, id))
+		opened, err := onlyCurrent.Open(store.WebhookSubscriptionID{UUID: id}, storedWebhookSecret(t, pool, id))
 		if err != nil || opened.Reveal() != secret.Reveal() {
 			t.Errorf("subscription %s does not open under the current key alone: %v", id, err)
 		}
@@ -120,12 +120,12 @@ func TestResealLeavesASecretChangedMeanwhile(t *testing.T) {
 	const previousKey, currentKey = 0x61, 0x62
 	pool := testdb.Pool(t)
 	id := uuid.New()
-	oldSealed, err := resealSealer(t, previousKey, 0).Seal(id, webhooks.NewSecret())
+	oldSealed, err := resealSealer(t, previousKey, 0).Seal(store.WebhookSubscriptionID{UUID: id}, webhooks.NewSecret())
 	if err != nil {
 		t.Fatal(err)
 	}
 	webhookSubscriptionsWithSecrets(t, pool, map[uuid.UUID][]byte{id: oldSealed})
-	rotatedByOwner, err := resealSealer(t, currentKey, 0).Seal(id, webhooks.NewSecret())
+	rotatedByOwner, err := resealSealer(t, currentKey, 0).Seal(store.WebhookSubscriptionID{UUID: id}, webhooks.NewSecret())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,11 +133,11 @@ func TestResealLeavesASecretChangedMeanwhile(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `UPDATE webhook_subscriptions SET secret_ciphertext = $2 WHERE id = $1`, id, rotatedByOwner); err != nil {
 		t.Fatal(err)
 	}
-	resealed, changed, err := resealSealer(t, currentKey, previousKey).Reseal(id, oldSealed)
+	resealed, changed, err := resealSealer(t, currentKey, previousKey).Reseal(store.WebhookSubscriptionID{UUID: id}, oldSealed)
 	if err != nil || !changed {
 		t.Fatalf("Reseal = %v, %v", changed, err)
 	}
-	if replaced, err := st.ReplaceSealedWebhookSecret(t.Context(), id, oldSealed, resealed); err != nil || replaced {
+	if replaced, err := st.ReplaceSealedWebhookSecret(t.Context(), store.WebhookSubscriptionID{UUID: id}, oldSealed, resealed); err != nil || replaced {
 		t.Fatalf("ReplaceSealedWebhookSecret over a newer secret = %v, %v; want not replaced", replaced, err)
 	}
 	if !bytes.Equal(storedWebhookSecret(t, pool, id), rotatedByOwner) {

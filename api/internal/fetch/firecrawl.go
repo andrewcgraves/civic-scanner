@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 )
 
 const (
@@ -29,7 +30,7 @@ type firecrawl struct {
 }
 
 func NewFirecrawl(cfg config.Fetch, opts ...Option) Fetcher {
-	return &firecrawl{cfg: cfg, opts: buildOptions(opts), http: &http.Client{Timeout: cfg.FirecrawlTimeout}}
+	return &firecrawl{cfg: cfg, opts: buildOptions(opts), http: httpclient.New(cfg.FirecrawlTimeout)}
 }
 
 type scrapeRequest struct {

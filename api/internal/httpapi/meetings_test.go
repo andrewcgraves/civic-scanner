@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -157,4 +158,20 @@ func TestGetMeetingStoreError(t *testing.T) {
 func TestMeetingsWithoutIDNotFound(t *testing.T) {
 	rec := getRaw(t, liveStore(), "/v1/meetings")
 	assertError(t, rec, http.StatusNotFound, "not_found")
+}
+
+func TestEveryMeetingStatusHasAnAPIValue(t *testing.T) {
+	seen := map[v1.MeetingStatus]bool{}
+	for _, s := range store.MeetingStatuses {
+		got := apiMeetingStatus(s)
+		if !got.Valid() || string(got) != string(s) {
+			t.Errorf("apiMeetingStatus(%q) = %q", s, got)
+		}
+		seen[got] = true
+	}
+	for _, s := range []v1.MeetingStatus{v1.Scheduled, v1.Held, v1.Cancelled} {
+		if !seen[s] {
+			t.Errorf("API status %q has no store status", s)
+		}
+	}
 }

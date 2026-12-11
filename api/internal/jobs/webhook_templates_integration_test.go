@@ -32,8 +32,8 @@ func TestCustomTemplateIsDeliveredSigned(t *testing.T) {
 	})
 	note := "Added: “Item \"14\"”\nRemoved: 🚆 </script>"
 	event := recordAgendaChange(t, pool, meeting.ID, note)
-	h.fanOut(event.ID)
-	deliveries := h.deliveryJobs(event.ID)
+	h.fanOut(event.ID.UUID)
+	deliveries := h.deliveryJobs(event.ID.UUID)
 	if len(deliveries) != 1 {
 		t.Fatalf("delivery jobs = %v", deliveries)
 	}
@@ -57,7 +57,7 @@ func TestCustomTemplateIsDeliveredSigned(t *testing.T) {
 	if err := json.Unmarshal(d.Body, &decoded); err != nil || decoded.Note != note {
 		t.Errorf("note = %q, %v", decoded.Note, err)
 	}
-	if attempts := mustAttempts(t, pool, s.sub.ID); len(attempts) != 1 || !attempts[0].Succeeded {
+	if attempts := mustAttempts(t, pool, s.sub.ID.UUID); len(attempts) != 1 || !attempts[0].Succeeded {
 		t.Errorf("attempts = %+v", attempts)
 	}
 }

@@ -64,10 +64,10 @@ type meServer struct {
 
 func newMeServer(t *testing.T, flagOn bool) meServer {
 	t.Helper()
-	return newAuthServer(t, func(_ context.Context, flag string) bool { return flagOn && flag == featureflags.Accounts })
+	return newAuthServer(t, func(_ context.Context, flag featureflags.Key) bool { return flagOn && flag == featureflags.Accounts })
 }
 
-func newAuthServer(t *testing.T, flags func(context.Context, string) bool, opts ...httpapi.HandlerOption) meServer {
+func newAuthServer(t *testing.T, flags featureflags.Func, opts ...httpapi.HandlerOption) meServer {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {

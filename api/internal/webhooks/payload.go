@@ -31,7 +31,7 @@ type Event struct {
 	Test       bool
 }
 
-func Body(format store.WebhookFormat, version, template string, e Event) ([]byte, error) {
+func Body(format store.WebhookFormat, version store.PayloadVersion, template string, e Event) ([]byte, error) {
 	switch format {
 	case store.WebhookFormatStandard, "":
 		return Payload(version, e)
@@ -46,7 +46,7 @@ func Body(format store.WebhookFormat, version, template string, e Event) ([]byte
 	}
 }
 
-func Payload(version string, e Event) ([]byte, error) {
+func Payload(version store.PayloadVersion, e Event) ([]byte, error) {
 	if version != store.WebhookPayloadV1 {
 		return nil, fmt.Errorf("%w: %q", ErrUnsupportedVersion, version)
 	}

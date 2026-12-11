@@ -3,8 +3,8 @@ import {
   type WebhookFormat,
   type WebhookSubscription,
 } from "@/lib/api/guards";
-
-import { SUBSCRIPTIONS_PATH } from "../paths";
+import { isSlug } from "@/lib/ids";
+import { routes } from "@/lib/routes";
 
 import {
   TEMPLATE_MAX_BYTES,
@@ -16,13 +16,8 @@ import {
   type TemplateProblem,
 } from "./custom-template";
 
-export { SUBSCRIPTIONS_PATH };
-
 export type Subscription = WebhookSubscription;
 export type SubscriptionFormat = WebhookFormat;
-
-export const NEW_SUBSCRIPTION_PATH = `${SUBSCRIPTIONS_PATH}/new`;
-export const SUBSCRIPTIONS_SIGN_IN_PATH = `/auth/sign-in?returnTo=${encodeURIComponent(SUBSCRIPTIONS_PATH)}`;
 
 export const MAX_SUBSCRIPTIONS = 25;
 export const URL_MAX_LENGTH = 2048;
@@ -30,9 +25,6 @@ export const PROMPT_MAX_LENGTH = 500;
 
 const ECHO_LIMIT = 4096;
 const MESSAGE_LIMIT = 300;
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const FORM_CODES = new Set([
   "invalid_body",
@@ -42,14 +34,6 @@ const FORM_CODES = new Set([
 ]);
 
 export const FORM_ERROR = "Check the form and try again.";
-
-export function subscriptionPath(id: string): string {
-  return `${SUBSCRIPTIONS_PATH}/${encodeURIComponent(id)}`;
-}
-
-export function editPath(id: string): string {
-  return `${subscriptionPath(id)}/edit`;
-}
 
 export const RETURN_TO_SUBSCRIPTION = "subscription";
 
@@ -128,11 +112,15 @@ export const PROMPT_INVALID =
 export const PROMPTS_UNAVAILABLE =
   "Directed prompts are not available on your account right now. Clear the prompt to save without one.";
 
-const PROMPT_CODES = new Map([
-  ["prompt_too_long", PROMPT_TOO_LONG],
-  ["invalid_prompt", PROMPT_INVALID],
-  ["prompts_unavailable", PROMPTS_UNAVAILABLE],
-]);
+const PROMPT_CODES = {
+  prompt_too_long: PROMPT_TOO_LONG,
+  invalid_prompt: PROMPT_INVALID,
+  prompts_unavailable: PROMPTS_UNAVAILABLE,
+} as const;
+
+function isPromptCode(code: unknown): code is keyof typeof PROMPT_CODES {
+  return typeof code === "string" && Object.hasOwn(PROMPT_CODES, code);
+}
 
 const PROMPT_FORBIDDEN = /(?![\n\t])[\p{Cc}\ufffd]/u;
 
@@ -233,14 +221,6 @@ export function readId(formData: FormData): string {
 
 export function readReturnsToSubscription(formData: FormData): boolean {
   return formData.get("returnTo") === RETURN_TO_SUBSCRIPTION;
-}
-
-export function isSubscriptionId(value: string): boolean {
-  return UUID_PATTERN.test(value);
-}
-
-export function isSlug(value: string): boolean {
-  return value.length <= 100 && SLUG_PATTERN.test(value);
 }
 
 export function checkUrl(url: string): string | undefined {
@@ -355,9 +335,8 @@ export function rejection(
   if (code === "unknown_agency") {
     return { errors: { agency: "Choose an agency from the list." } };
   }
-  const prompt = typeof code === "string" ? PROMPT_CODES.get(code) : undefined;
-  if (prompt !== undefined) {
-    return { errors: { prompt } };
+  if (isPromptCode(code)) {
+    return { errors: { prompt: PROMPT_CODES[code] } };
   }
   if (code === "invalid_format") {
     return { errors: { format: "Choose a message format from the list." } };
@@ -373,7 +352,7 @@ function single(value: string | string[] | undefined): string | undefined {
 }
 
 export function outcomePath(kind: Outcome["kind"], agency: string): string {
-  return `${SUBSCRIPTIONS_PATH}?${kind}=${encodeURIComponent(agency)}`;
+  return `${routes.subscriptions}?${kind}=${encodeURIComponent(agency)}`;
 }
 
 export function subscriptionOutcomePath(
@@ -381,7 +360,7 @@ export function subscriptionOutcomePath(
   kind: Outcome["kind"],
   agency: string,
 ): string {
-  return `${subscriptionPath(id)}?${kind}=${encodeURIComponent(agency)}`;
+  return `${routes.subscription(id)}?${kind}=${encodeURIComponent(agency)}`;
 }
 
 export function readOutcome(

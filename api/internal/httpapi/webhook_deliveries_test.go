@@ -14,13 +14,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-func (f fakeStore) ListWebhookDeliveries(_ context.Context, userID, subscriptionID uuid.UUID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error) {
+func (f fakeStore) ListWebhookDeliveries(_ context.Context, userID store.UserID, subscriptionID store.WebhookSubscriptionID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error) {
 	if f.webhooks == nil {
 		return store.WebhookDeliveryPage{}, errors.New("unexpected ListWebhookDeliveries")
 	}
@@ -28,7 +27,7 @@ func (f fakeStore) ListWebhookDeliveries(_ context.Context, userID, subscription
 	if f.webhooks.deliveriesErr != nil {
 		return store.WebhookDeliveryPage{}, f.webhooks.deliveriesErr
 	}
-	if _, err := f.webhooks.find(userID, subscriptionID); err != nil {
+	if _, err := f.webhooks.find(userID.UUID, subscriptionID.UUID); err != nil {
 		return store.WebhookDeliveryPage{}, err
 	}
 	return f.webhooks.deliveries, nil
@@ -38,7 +37,7 @@ func (f fakeStore) QueueWebhookTest(_ context.Context, in store.WebhookTestReque
 	if f.webhooks == nil {
 		return uuid.Nil, errors.New("unexpected QueueWebhookTest")
 	}
-	if _, err := f.webhooks.find(in.UserID, in.SubscriptionID); err != nil {
+	if _, err := f.webhooks.find(in.UserID.UUID, in.SubscriptionID.UUID); err != nil {
 		return uuid.Nil, err
 	}
 	if f.webhooks.queueErr != nil {
@@ -54,7 +53,7 @@ func (fakeTestQueue) WebhookTestQueued(context.Context, pgx.Tx, uuid.UUID) error
 	return errors.New("the fake store never enqueues")
 }
 
-var bothWebhookFlags = webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions)
+var bothWebhookFlags = webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions)
 
 type testClock struct {
 	mu  sync.Mutex
@@ -78,7 +77,7 @@ func decodeQueued(t *testing.T, rec *httptest.ResponseRecorder) v1.WebhookTestQu
 
 func TestListWebhookDeliveriesMapsTheLog(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	pst := time.FixedZone("PST", -8*3600)
 	first := time.Date(2026, 11, 20, 1, 0, 0, 0, pst)
 	status500, status204 := 500, 204
@@ -86,7 +85,7 @@ func TestListWebhookDeliveriesMapsTheLog(t *testing.T) {
 	eventID, meetingID := uuid.New(), uuid.New()
 	env.calls.deliveries = store.WebhookDeliveryPage{
 		Deliveries: []store.WebhookDeliveryLogEntry{{
-			EventID: eventID, EventType: store.EventAgendaChanged,
+			EventID: store.EventID{UUID: eventID}, EventType: store.EventAgendaChanged,
 			Meeting:        store.Meeting{ID: meetingID, Title: "Board", StartsAt: time.Date(2026, 12, 1, 10, 0, 0, 0, pst), SourceURL: "https://agency.example/m"},
 			FirstAttemptAt: first, LastAttemptAt: first.Add(time.Minute), Succeeded: true,
 			Attempts: []store.WebhookAttempt{
@@ -95,7 +94,7 @@ func TestListWebhookDeliveriesMapsTheLog(t *testing.T) {
 				{Attempt: 3, StartedAt: first.Add(time.Minute), Duration: 40 * time.Millisecond, StatusCode: &status204, Succeeded: true},
 			},
 		}, {
-			EventID: uuid.New(), EventType: store.EventTranscriptReady, Meeting: store.Meeting{ID: uuid.New(), Title: "Committee", StartsAt: first}, Test: true,
+			EventID: store.EventID{UUID: uuid.New()}, EventType: store.EventTranscriptReady, Meeting: store.Meeting{ID: uuid.New(), Title: "Committee", StartsAt: first}, Test: true,
 			FirstAttemptAt: first, LastAttemptAt: first, Attempts: []store.WebhookAttempt{{Attempt: 1, StartedAt: first, StatusCode: &status500}},
 		}},
 		NextCursor: "next-page",
@@ -154,7 +153,7 @@ func TestListWebhookDeliveriesMapsTheLog(t *testing.T) {
 
 func TestListWebhookDeliveriesLastPageAndEmptyLog(t *testing.T) {
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	rec := env.do(t, http.MethodGet, "/v1/webhook-subscriptions/"+sub.ID.String()+"/deliveries", "Bearer good", "")
 	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"deliveries":[],"nextCursor":null}` {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body)
@@ -184,9 +183,9 @@ func TestListWebhookDeliveriesRefusals(t *testing.T) {
 		env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags)
 		owner := env.user.ID
 		if tc.other {
-			owner = uuid.New()
+			owner = store.UserID{UUID: uuid.New()}
 		}
-		sub := env.add(t, owner)
+		sub := env.add(t, owner.UUID)
 		env.calls.deliveriesErr = tc.err
 		rec := env.do(t, http.MethodGet, "/v1/webhook-subscriptions/"+sub.ID.String()+"/deliveries"+tc.query, "Bearer good", "")
 		if rec.Code != tc.status || decodeError(t, rec).Code != tc.code {
@@ -212,7 +211,7 @@ func newTestSendEnv(t *testing.T, opts ...HandlerOption) (webhookEnv, store.Webh
 	t.Helper()
 	queue := fakeTestQueue{name: "webhooks"}
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, append([]HandlerOption{WithWebhookTestQueue(queue)}, opts...)...)
-	sub := env.add(t, env.user.ID)
+	sub := env.add(t, env.user.ID.UUID)
 	return env, sub, queue
 }
 
@@ -220,7 +219,7 @@ func testPath(id uuid.UUID) string { return "/v1/webhook-subscriptions/" + id.St
 
 func TestSendWebhookTestQueuesItAndAnswersAtOnce(t *testing.T) {
 	env, sub, queue := newTestSendEnv(t)
-	rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", "")
+	rec := env.do(t, http.MethodPost, testPath(sub.ID.UUID), "Bearer good", "")
 	if rec.Code != http.StatusAccepted || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, Cache-Control %q, body %s", rec.Code, rec.Header().Get("Cache-Control"), rec.Body)
 	}
@@ -256,7 +255,7 @@ func TestSendWebhookTestOfEachType(t *testing.T) {
 		{`{"type":"transcript_ready","other":1}`, v1.WebhookTranscriptReady},
 	} {
 		env, sub, _ := newTestSendEnv(t)
-		rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", tc.body)
+		rec := env.do(t, http.MethodPost, testPath(sub.ID.UUID), "Bearer good", tc.body)
 		if rec.Code != http.StatusAccepted {
 			t.Fatalf("%q: status %d, body %s", tc.body, rec.Code, rec.Body)
 		}
@@ -270,7 +269,7 @@ func TestSendWebhookTestOfEachType(t *testing.T) {
 func TestSendWebhookTestToAPausedSubscription(t *testing.T) {
 	env, sub, _ := newTestSendEnv(t)
 	env.calls.subs[0].Status = store.WebhookPaused
-	if rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", ""); rec.Code != http.StatusAccepted || len(env.calls.queued) != 1 {
+	if rec := env.do(t, http.MethodPost, testPath(sub.ID.UUID), "Bearer good", ""); rec.Code != http.StatusAccepted || len(env.calls.queued) != 1 {
 		t.Errorf("status %d, body %s, %d queued", rec.Code, rec.Body, len(env.calls.queued))
 	}
 	if env.calls.subs[0].Status != store.WebhookPaused || len(env.calls.updates) != 0 {
@@ -293,9 +292,11 @@ func TestSendWebhookTestRefusals(t *testing.T) {
 		{"no queue", nil, []HandlerOption{WithWebhookTestQueue(nil)}, "", http.StatusServiceUnavailable, "webhooks_not_configured"},
 		{"no secret key", nil, []HandlerOption{WithWebhookSealer(nil)}, "", http.StatusServiceUnavailable, "webhooks_not_configured"},
 		{"another user's", func(env webhookEnv, _ *store.WebhookSubscription) {
-			env.calls.subs[0].UserID = uuid.New()
+			env.calls.subs[0].UserID = store.UserID{UUID: uuid.New()}
 		}, nil, "", http.StatusNotFound, "not_found"},
-		{"unknown id", func(_ webhookEnv, sub *store.WebhookSubscription) { sub.ID = uuid.New() }, nil, "", http.StatusNotFound, "not_found"},
+		{"unknown id", func(_ webhookEnv, sub *store.WebhookSubscription) {
+			sub.ID = store.WebhookSubscriptionID{UUID: uuid.New()}
+		}, nil, "", http.StatusNotFound, "not_found"},
 		{"store error", func(env webhookEnv, _ *store.WebhookSubscription) {
 			env.calls.queueErr = errors.New("boom")
 		}, nil, "", http.StatusInternalServerError, "internal_error"},
@@ -304,7 +305,7 @@ func TestSendWebhookTestRefusals(t *testing.T) {
 		if tc.setup != nil {
 			tc.setup(env, &sub)
 		}
-		rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", tc.body)
+		rec := env.do(t, http.MethodPost, testPath(sub.ID.UUID), "Bearer good", tc.body)
 		if rec.Code != tc.status || decodeError(t, rec).Code != tc.code || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s: status %d, body %s, Cache-Control %q; want %d %s", tc.name, rec.Code, rec.Body, rec.Header().Get("Cache-Control"), tc.status, tc.code)
 		}
@@ -326,7 +327,7 @@ func TestSendWebhookTestOverTheLimit(t *testing.T) {
 	} {
 		env, sub, _ := newTestSendEnv(t)
 		env.calls.queueErr = &store.WebhookTestLimitError{RetryAfter: tc.wait}
-		rec := env.do(t, http.MethodPost, testPath(sub.ID), "Bearer good", "")
+		rec := env.do(t, http.MethodPost, testPath(sub.ID.UUID), "Bearer good", "")
 		if rec.Code != http.StatusTooManyRequests || decodeError(t, rec).Code != "test_limit_reached" || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s: status %d, body %s", tc.wait, rec.Code, rec.Body)
 		}

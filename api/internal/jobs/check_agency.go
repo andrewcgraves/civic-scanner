@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -64,9 +66,9 @@ type CheckAgencyWorker struct {
 	pool     *pgxpool.Pool
 	store    *store.Store
 	registry *sources.Registry
-	clock    sources.Clock
+	clock    clock.Clock
 	grace    time.Duration
-	enabled  func(context.Context, string) bool
+	enabled  featureflags.Func
 	followUp FollowUp
 }
 
@@ -80,8 +82,8 @@ func (w *CheckAgencyWorker) Work(ctx context.Context, job *river.Job[CheckAgency
 	if job.Args.Manual {
 		logger.InfoContext(ctx, "agency check triggered manually", "attempt", job.Attempt)
 	}
-	if !w.enabled(ctx, FlagCheckAgencies) {
-		logger.InfoContext(ctx, "check agency skipped: flag off", "flag", FlagCheckAgencies)
+	if !w.enabled(ctx, featureflags.CheckAgencies) {
+		logger.InfoContext(ctx, "check agency skipped: flag off", "flag", featureflags.CheckAgencies)
 		return nil
 	}
 	adapter, ok := w.registry.Lookup(slug)
@@ -159,7 +161,7 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 				AgencyID:  agencyID,
 				Title:     m.Title,
 				StartsAt:  m.StartsAt.UTC(),
-				Status:    string(m.Status),
+				Status:    store.MeetingStatus(m.Status),
 				SourceURL: m.PageURL,
 				SourceID:  m.SourceID,
 			})

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { FIELD_CLASS } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { MeetingTime } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
@@ -20,8 +22,6 @@ import {
   type DeliveryAttempt,
   type TestState,
 } from "../deliveries";
-
-import { BUTTON, INPUT } from "./styles";
 
 function Sent({ attempt }: { attempt: DeliveryAttempt }) {
   const sentAt = (
@@ -187,7 +187,7 @@ export function SendTest({ id }: { id: string }) {
             name="type"
             defaultValue={DEFAULT_EVENT_TYPE}
             disabled={sending}
-            className={`${INPUT} sm:w-60`}
+            className={`${FIELD_CLASS} mt-1 sm:w-60`}
           >
             {EVENT_TYPES.map((type) => (
               <option key={type} value={type}>
@@ -196,14 +196,14 @@ export function SendTest({ id }: { id: string }) {
             ))}
           </select>
         </div>
-        <button
+        <Button
           type="submit"
           disabled={sending || waiting}
           aria-busy={sending}
-          className={`${BUTTON} w-full sm:w-auto`}
+          className="w-full sm:w-auto"
         >
           {sending ? "Sending…" : "Send a test"}
-        </button>
+        </Button>
       </form>
       <div role="status">
         <Outcome state={shown} waiting={waiting} />

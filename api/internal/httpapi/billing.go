@@ -12,8 +12,6 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-const FlagBilling = "billing"
-
 type Biller interface {
 	Configured() bool
 	StartCheckout(ctx context.Context, user store.User) (string, error)
@@ -57,7 +55,7 @@ func (h *Handler) billingCall(ctx context.Context, name string, call func(contex
 	case err != nil:
 		return billingResult{outcome: billingUnavailable, body: authUnavailable.Body}
 	}
-	if !h.enabled(ctx, featureflags.Accounts) || !h.enabled(ctx, FlagBilling) {
+	if !h.enabled(ctx, featureflags.Accounts) || !h.enabled(ctx, featureflags.Billing) {
 		return billingResult{outcome: billingNotFound}
 	}
 	if !h.billing.Configured() {

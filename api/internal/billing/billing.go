@@ -15,6 +15,7 @@ import (
 	"github.com/stripe/stripe-go/v87"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpclient"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -47,9 +48,9 @@ var liveStatuses = map[stripe.SubscriptionStatus]bool{
 }
 
 type CustomerStore interface {
-	StripeCustomerID(ctx context.Context, userID uuid.UUID) (string, error)
-	SetStripeCustomerID(ctx context.Context, userID uuid.UUID, customerID string) (string, error)
-	ClearStripeCustomerID(ctx context.Context, userID uuid.UUID, customerID string) error
+	StripeCustomerID(ctx context.Context, userID store.UserID) (string, error)
+	SetStripeCustomerID(ctx context.Context, userID store.UserID, customerID string) (string, error)
+	ClearStripeCustomerID(ctx context.Context, userID store.UserID, customerID string) error
 }
 
 type Service struct {
@@ -79,7 +80,7 @@ func WithHTTPClient(c *http.Client) Option { return func(s *settings) { s.httpCl
 func WithoutRetryDelay() Option { return func(s *settings) { s.noSleep = true } }
 
 func New(cfg config.Stripe, webURL string, customers CustomerStore, opts ...Option) *Service {
-	s := settings{httpClient: &http.Client{Timeout: attemptTimeout}, logger: slog.New(slog.DiscardHandler)}
+	s := settings{httpClient: httpclient.New(attemptTimeout), logger: slog.New(slog.DiscardHandler)}
 	for _, opt := range opts {
 		opt(&s)
 	}

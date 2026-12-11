@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-import { BUTTON, DANGER_BUTTON } from "./styles";
+import { Button, type ButtonVariant } from "@/components/ui/button";
 
 export function ConfirmDialog({
   triggerLabel,
   triggerAccessibleName,
-  triggerClassName,
+  triggerVariant,
   title,
   children,
   confirmLabel,
@@ -21,7 +21,7 @@ export function ConfirmDialog({
 }: {
   triggerLabel: string;
   triggerAccessibleName: string;
-  triggerClassName: string;
+  triggerVariant: ButtonVariant;
   title: string;
   children: ReactNode;
   confirmLabel: string;
@@ -42,14 +42,14 @@ export function ConfirmDialog({
 
   return (
     <>
-      <button
+      <Button
         type="button"
         aria-label={triggerAccessibleName}
         onClick={() => dialog.current?.showModal()}
-        className={triggerClassName}
+        variant={triggerVariant}
       >
         {triggerLabel}
-      </button>
+      </Button>
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
@@ -64,21 +64,17 @@ export function ConfirmDialog({
           </h2>
           <div className="space-y-3 text-ink-muted">{children}</div>
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={() => dialog.current?.close()}
-              className={BUTTON}
-            >
+            <Button type="button" onClick={() => dialog.current?.close()}>
               {cancelLabel}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={pending}
               aria-busy={pending}
-              className={danger ? DANGER_BUTTON : BUTTON}
+              variant={danger ? "danger" : "secondary"}
             >
               {pending ? pendingLabel : confirmLabel}
-            </button>
+            </Button>
           </div>
         </form>
       </dialog>

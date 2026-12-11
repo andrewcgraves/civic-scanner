@@ -7,12 +7,12 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 const (
-	FlagWebhookAttemptRetention       = "webhook-attempt-retention"
 	webhookAttemptRetention           = 30 * 24 * time.Hour
 	webhookAttemptRetentionHourUTC    = 11
 	webhookAttemptRetentionBatchSize  = 1000
@@ -42,8 +42,8 @@ type DeleteOldWebhookAttemptsWorker struct {
 
 	logger  *slog.Logger
 	store   webhookAttemptRetentionStore
-	clock   sources.Clock
-	enabled func(context.Context, string) bool
+	clock   clock.Clock
+	enabled featureflags.Func
 }
 
 func (w *DeleteOldWebhookAttemptsWorker) Timeout(*river.Job[DeleteOldWebhookAttemptsArgs]) time.Duration {
@@ -51,8 +51,8 @@ func (w *DeleteOldWebhookAttemptsWorker) Timeout(*river.Job[DeleteOldWebhookAtte
 }
 
 func (w *DeleteOldWebhookAttemptsWorker) Work(ctx context.Context, job *river.Job[DeleteOldWebhookAttemptsArgs]) error {
-	if !w.enabled(ctx, FlagWebhookAttemptRetention) {
-		w.logger.InfoContext(ctx, "old webhook attempts not deleted: flag off", "job_id", job.ID, "flag", FlagWebhookAttemptRetention)
+	if !w.enabled(ctx, featureflags.WebhookAttemptRetention) {
+		w.logger.InfoContext(ctx, "old webhook attempts not deleted: flag off", "job_id", job.ID, "flag", featureflags.WebhookAttemptRetention)
 		return nil
 	}
 	before := w.clock.Now().Add(-webhookAttemptRetention)
@@ -80,7 +80,7 @@ func (w *DeleteOldWebhookAttemptsWorker) Work(ctx context.Context, job *river.Jo
 	return nil
 }
 
-func periodicWebhookAttemptRetention(schedule dailySchedule, clock sources.Clock, queue string) river.PeriodicJobConstructor {
+func periodicWebhookAttemptRetention(schedule dailySchedule, clock clock.Clock, queue string) river.PeriodicJobConstructor {
 	return func() (river.JobArgs, *river.InsertOpts) {
 		return DeleteOldWebhookAttemptsArgs{Slot: schedule.last(clock.Now().Add(scheduleSlack))}, &river.InsertOpts{Queue: queue}
 	}

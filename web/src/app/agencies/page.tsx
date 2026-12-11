@@ -8,6 +8,7 @@ import { findComingSoon } from "@/lib/api/coming-soon";
 import { loadAgencies } from "@/lib/api/load";
 import { hasPublicRedirectUri } from "@/lib/auth/config";
 import { isFlagEnabled } from "@/lib/flags/server";
+import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Agencies",
@@ -35,7 +36,7 @@ export default async function AgenciesPage() {
         description="The transportation agencies whose board meetings Civic Scanner follows."
       >
         {canSuggest ? (
-          <Link href="/submit-agency" className="link">
+          <Link href={routes.submitAgency} className="link">
             Suggest an agency
           </Link>
         ) : undefined}

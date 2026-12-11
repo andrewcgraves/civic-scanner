@@ -15,6 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 )
 
 const (
@@ -40,6 +42,7 @@ type Gateway struct {
 	upstream http.RoundTripper
 	listener net.Listener
 	server   *http.Server
+	clock    clock.Clock
 
 	requests atomic.Int64
 	mu       sync.Mutex
@@ -72,7 +75,7 @@ func StartGateway(cfg GatewayConfig) (*Gateway, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: start media gateway: %w", ErrUnavailable, err)
 	}
-	g := &Gateway{cfg: cfg, upstream: cfg.Guard.Transport(), listener: ln}
+	g := &Gateway{cfg: cfg, upstream: cfg.Guard.Transport(), listener: ln, clock: clock.System{}}
 	g.server = &http.Server{Handler: g, ReadHeaderTimeout: gatewayReadHeaderTimeout}
 	go func() { _ = g.server.Serve(ln) }()
 	return g, nil
@@ -206,7 +209,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	rc := http.NewResponseController(w)
 	_ = g.copy(resp.Body, head, idle, func(p []byte) error {
-		_ = rc.SetWriteDeadline(time.Now().Add(g.cfg.IdleTimeout))
+		_ = rc.SetWriteDeadline(g.clock.Now().Add(g.cfg.IdleTimeout))
 		_, err := w.Write(p) //nolint:gosec
 		return err
 	})

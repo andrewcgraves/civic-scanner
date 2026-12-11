@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
 )
@@ -17,7 +17,7 @@ import (
 func TestCheckAgencyCommandRefusesASubmittedAgency(t *testing.T) {
 	t.Setenv("DATABASE_URL", testdb.URL(t))
 	t.Setenv("LOG_LEVEL", "error")
-	t.Setenv("FEATURE_FLAGS", jobs.FlagCheckAgencies)
+	t.Setenv("FEATURE_FLAGS", featureflags.CheckAgencies.String())
 	ctx := t.Context()
 	pool := testdb.Pool(t)
 	queue := checkQueue(t, pool)

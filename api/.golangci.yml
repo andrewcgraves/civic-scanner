@@ -78,7 +78,12 @@ linters:
         - pattern: ^syscall\.Getenv$
           msg: read the environment in internal/config
         - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
-          msg: use an http.Client with a timeout
+          msg: build clients with internal/httpclient
+        - pattern: ^time\.Now$
+          msg: read the time through a clock.Clock from internal/clock
+        - pattern: ^clock\.(System|UTC)\.Now$
+          pkg: ^github\.com/andrewcgraves/civic-scanner/api/internal/clock$
+          msg: inject a clock.Clock and call Now on it; use clock.System{} or clock.UTC{} only as a value
     sloglint:
       context: all
   exclusions:
@@ -93,7 +98,11 @@ linters:
       - linters:
           - forbidigo
         path: (_test\.go|internal/fetch/plain\.go)$
-        text: use an http.Client with a timeout
+        text: build clients with internal/httpclient
+      - linters:
+          - forbidigo
+        path: (_test\.go|internal/clock/.*\.go)$
+        text: clock\.Clock
       - linters:
           - revive
         text: "^(exported|package-comments):"

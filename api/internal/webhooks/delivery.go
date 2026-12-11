@@ -9,7 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -70,8 +72,8 @@ type Outcome struct {
 }
 
 type Attempt struct {
-	SubscriptionID uuid.UUID
-	EventID        uuid.UUID
+	SubscriptionID store.WebhookSubscriptionID
+	EventID        store.EventID
 	Number         int
 	Final          bool
 }
@@ -88,8 +90,8 @@ type Delivery struct {
 	Sender    WebhookSender
 	Addresses AddressCheck
 	WebURL    string
-	Enabled   entitlement.Flags
-	Now       func() time.Time
+	Enabled   featureflags.Func
+	Clock     clock.Clock
 	Logger    *slog.Logger
 }
 
@@ -103,10 +105,10 @@ func (r Result) final() bool {
 }
 
 type endpoint struct {
-	subscriptionID uuid.UUID
+	subscriptionID store.WebhookSubscriptionID
 	url            string
 	format         store.WebhookFormat
-	version        string
+	version        store.PayloadVersion
 	template       *string
 	sealed         []byte
 }
@@ -130,7 +132,7 @@ func (d *Delivery) Deliver(ctx context.Context, a Attempt) Outcome {
 		logger.WarnContext(ctx, "webhook not delivered yet: WEBHOOK_SECRET_KEY is not configured on the worker")
 		return Outcome{Kind: Postponed, Wait: unconfiguredWait}
 	}
-	started := d.Now()
+	started := d.Clock.Now()
 	result, err := d.send(ctx, endpoint{
 		subscriptionID: row.SubscriptionID, url: row.URL, format: row.Format, version: row.PayloadVersion, template: row.Template, sealed: row.SecretCiphertext,
 	}, d.event(row), started)
@@ -175,7 +177,7 @@ func (d *Delivery) Test(ctx context.Context, id uuid.UUID) (TestSend, error) {
 	}
 	sub := queued.Subscription
 	logger = logger.With("subscription_id", sub.ID, "user_id", sub.UserID, "event_type", string(queued.EventType))
-	at := d.Now()
+	at := d.Clock.Now()
 	event, err := SampleEvent(queued.EventType, sub.AgencySlug, sub.AgencyName, at)
 	if err != nil {
 		return TestSend{}, err
@@ -240,7 +242,7 @@ func (d *Delivery) event(row store.WebhookDelivery) Event {
 		message = *row.DirectedMessage
 	}
 	return Event{
-		ID:         row.Event.ID,
+		ID:         row.Event.ID.UUID,
 		Type:       row.Event.Type,
 		Payload:    row.Event.Payload,
 		OccurredAt: row.Event.OccurredAt,

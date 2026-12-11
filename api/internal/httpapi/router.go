@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -14,6 +13,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 )
 
@@ -36,7 +36,7 @@ func apiRoutes(h *Handler, logger *slog.Logger, admin map[string]adminRoute) fun
 
 func newRouter(h *Handler, logger *slog.Logger, admin map[string]adminRoute, routes func(chi.Router)) *chi.Mux {
 	r := chi.NewRouter()
-	r.Use(traceRequests, middleware.RequestID, requestLogger(logger), recoverer(logger), joinHeaderLines("If-None-Match"), captureBody(maxRequestBodyBytes, map[string]int64{
+	r.Use(traceRequests, middleware.RequestID, requestLogger(logger, h.clock), recoverer(logger), joinHeaderLines("If-None-Match"), captureBody(maxRequestBodyBytes, map[string]int64{
 		stripeWebhookPath:           maxStripeEventBytes,
 		webhookSubscriptionsPattern: maxWebhookBodyBytes,
 		webhookTemplatesPath:        maxWebhookBodyBytes,
@@ -111,10 +111,10 @@ func traceRequests(next http.Handler) http.Handler {
 	return otelhttp.NewHandler(named, "http.server", otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }))
 }
 
-func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+func requestLogger(logger *slog.Logger, c clock.Clock) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			start := time.Now()
+			start := c.Now()
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
 			attrs := []any{
@@ -122,7 +122,7 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 				"path", r.URL.Path,
 				"status", ww.Status(),
 				"bytes", ww.BytesWritten(),
-				"duration_ms", time.Since(start).Milliseconds(),
+				"duration_ms", c.Now().Sub(start).Milliseconds(),
 				"request_id", middleware.GetReqID(r.Context()),
 			}
 			if span := trace.SpanContextFromContext(r.Context()); span.IsValid() {

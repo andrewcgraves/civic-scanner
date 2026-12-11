@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
@@ -109,7 +110,7 @@ func TestSubmissionIsScreenedAndTheReportStored(t *testing.T) {
 
 	sub, err := s.CreateAgencySubmission(ctx, store.AgencySubmissionInput{
 		UserID: user.ID, Name: "Screened Transit", Website: website, WebsiteKey: key,
-		FollowUp: jobs.EnqueueScreenAgency{Client: h.client, Queue: h.queue, Enabled: func(context.Context, string) bool { return true }},
+		FollowUp: jobs.EnqueueScreenAgency{Client: h.client, Queue: h.queue, Enabled: func(context.Context, featureflags.Key) bool { return true }},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -147,10 +148,10 @@ func TestSubmissionIsNotScreenedWithTheFlagOff(t *testing.T) {
 		_, _ = pool.Exec(bg, `DELETE FROM users WHERE id = $1`, user.ID)
 	})
 	key := "civ47-" + uuid.NewString() + ".example.org"
-	var asked string
+	var asked featureflags.Key
 	sub, err := s.CreateAgencySubmission(ctx, store.AgencySubmissionInput{
 		UserID: user.ID, Name: "Unscreened", Website: "https://" + key, WebsiteKey: key,
-		FollowUp: jobs.EnqueueScreenAgency{Client: h.client, Queue: h.queue, Enabled: func(_ context.Context, flag string) bool {
+		FollowUp: jobs.EnqueueScreenAgency{Client: h.client, Queue: h.queue, Enabled: func(_ context.Context, flag featureflags.Key) bool {
 			asked = flag
 			return false
 		}},
@@ -158,7 +159,7 @@ func TestSubmissionIsNotScreenedWithTheFlagOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asked != jobs.FlagScreenAgencies {
+	if asked != featureflags.ScreenAgencies {
 		t.Errorf("flag asked = %q", asked)
 	}
 	if ids := h.screenJobs(sub.AgencyID); len(ids) != 0 {
@@ -266,7 +267,7 @@ func TestScreeningSkipsAgenciesThatAreNotPendingOrWhenOff(t *testing.T) {
 	}
 	testdb.WaitForJobState(t, pool, h.screen(uuid.New(), nil), "cancelled")
 
-	off := start(t, pool, jobs.Config{Screener: fake, Enabled: func(context.Context, string) bool { return false }})
+	off := start(t, pool, jobs.Config{Screener: fake, Enabled: func(context.Context, featureflags.Key) bool { return false }})
 	pending := seedAgency(t, pool, "screen-off-"+randomSuffix(t), "pending")
 	testdb.WaitForJobState(t, pool, off.screen(pending, nil), "completed")
 	if _, ok := screening(t, s, pending); ok {

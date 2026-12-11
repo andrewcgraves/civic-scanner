@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 )
@@ -52,7 +53,7 @@ type Adapter struct {
 	startHour int
 	startMin  int
 	fetcher   fetch.Fetcher
-	clock     sources.Clock
+	clock     clock.Clock
 	logger    *slog.Logger
 }
 

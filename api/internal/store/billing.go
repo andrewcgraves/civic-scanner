@@ -5,13 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 var ErrInvalidStripeCustomer = errors.New("invalid stripe customer id")
 
-func (s *Store) StripeCustomerID(ctx context.Context, userID uuid.UUID) (string, error) {
+func (s *Store) StripeCustomerID(ctx context.Context, userID UserID) (string, error) {
 	var id *string
 	err := s.pool.QueryRow(ctx, `SELECT stripe_customer_id FROM users WHERE id = $1`, userID).Scan(&id)
 	switch {
@@ -25,7 +24,7 @@ func (s *Store) StripeCustomerID(ctx context.Context, userID uuid.UUID) (string,
 	return *id, nil
 }
 
-func (s *Store) ClearStripeCustomerID(ctx context.Context, userID uuid.UUID, customerID string) error {
+func (s *Store) ClearStripeCustomerID(ctx context.Context, userID UserID, customerID string) error {
 	if _, err := s.pool.Exec(ctx, `
 UPDATE users SET stripe_customer_id = NULL, plan = 'free', updated_at = now()
 WHERE id = $1 AND stripe_customer_id = $2`, userID, customerID); err != nil {
@@ -34,7 +33,7 @@ WHERE id = $1 AND stripe_customer_id = $2`, userID, customerID); err != nil {
 	return nil
 }
 
-func (s *Store) SetStripeCustomerID(ctx context.Context, userID uuid.UUID, customerID string) (string, error) {
+func (s *Store) SetStripeCustomerID(ctx context.Context, userID UserID, customerID string) (string, error) {
 	if customerID == "" {
 		return "", fmt.Errorf("set stripe customer id: %w", ErrInvalidStripeCustomer)
 	}

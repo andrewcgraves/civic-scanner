@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
-import { sessionCookieName } from "@/lib/auth/cookie";
+import { hasSessionCookie } from "@/lib/auth/session";
 import {
   openBillingPortalAction,
   startCheckoutAction,
 } from "@/lib/billing/actions";
 import {
   BILLING_ERRORS,
-  BILLING_SIGN_IN_PATH,
   readBillingError,
   requireBilling,
 } from "@/lib/billing/server";
+import { routes } from "@/lib/routes";
 
 import { ActionButton } from "./_components/action-button";
 
@@ -29,8 +28,8 @@ export default async function BillingPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireBilling();
-  if (!(await cookies()).has(sessionCookieName())) {
-    redirect(BILLING_SIGN_IN_PATH);
+  if (!(await hasSessionCookie())) {
+    redirect(routes.signIn(routes.billing));
   }
   const error = readBillingError((await searchParams).error);
 

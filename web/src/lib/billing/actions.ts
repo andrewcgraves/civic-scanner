@@ -5,9 +5,9 @@ import { notFound, redirect } from "next/navigation";
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
 import { accept, isBillingRedirect } from "@/lib/api/guards";
 import type { components } from "@/lib/api/v1";
+import { routes } from "@/lib/routes";
 
 import {
-  BILLING_SIGN_IN_PATH,
   billingErrorPath,
   isBillingEnabled,
   stripeRedirectUrl,
@@ -26,7 +26,7 @@ function destination(
         stripeRedirectUrl(result.data.url) ?? billingErrorPath("unavailable")
       );
     case "signed-out":
-      return BILLING_SIGN_IN_PATH;
+      return routes.signIn(routes.billing);
     case "conflict":
       return billingErrorPath(conflict);
     case "failed":

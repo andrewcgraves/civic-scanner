@@ -18,7 +18,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -63,12 +63,12 @@ func subscribe(t *testing.T, pool *pgxpool.Pool, sealer *webhooks.Sealer, slug s
 	secret := webhooks.NewSecret()
 	receiver := webhookstest.NewReceiver(t, secret.Reveal(), respond)
 	id := uuid.New()
-	sealed, err := sealer.Seal(id, secret)
+	sealed, err := sealer.Seal(store.WebhookSubscriptionID{UUID: id}, secret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sub, err := s.CreateWebhookSubscription(ctx, store.WebhookSubscriptionInput{
-		ID: id, UserID: user.ID, AgencySlug: slug, URL: receiver.URL(), PayloadVersion: store.WebhookPayloadV1, SecretCiphertext: sealed,
+		ID: store.WebhookSubscriptionID{UUID: id}, UserID: user.ID, AgencySlug: slug, URL: receiver.URL(), PayloadVersion: store.WebhookPayloadV1, SecretCiphertext: sealed,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func recordAgendaChange(t *testing.T, pool *pgxpool.Pool, meetingID uuid.UUID, n
 
 func (h *harness) fanOut(eventID uuid.UUID) {
 	h.t.Helper()
-	res, err := h.client.Insert(h.t.Context(), jobs.FanOutWebhooksArgs{EventID: eventID}, &river.InsertOpts{Queue: h.queue})
+	res, err := h.client.Insert(h.t.Context(), jobs.FanOutWebhooksArgs{EventID: store.EventID{UUID: eventID}}, &river.InsertOpts{Queue: h.queue})
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -155,12 +155,12 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 	elsewhere := subscribe(t, pool, sealer, otherSlug, true, nil)
 
 	h := start(t, pool, jobs.Config{
-		Enabled: func(ctx context.Context, flag string) bool {
+		Enabled: func(ctx context.Context, flag featureflags.Key) bool {
 			key := openfeature.TransactionContext(ctx).TargetingKey()
 			switch flag {
-			case entitlement.FlagWebhookSubscriptions:
+			case featureflags.WebhookSubscriptions:
 				return key != flagOff.user.WorkOSUserID
-			case entitlement.FlagPlanGranted:
+			case featureflags.PlanGranted:
 				return key == granted.user.WorkOSUserID
 			}
 			return true
@@ -169,10 +169,10 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 	})
 
 	event := recordAgendaChange(t, pool, meeting.ID, "Added: “14. Adopt the 2027 calendar”")
-	h.fanOut(event.ID)
+	h.fanOut(event.ID.UUID)
 
-	deliveries := h.deliveryJobs(event.ID)
-	if len(deliveries) != 3 || deliveries[first.sub.ID] == 0 || deliveries[second.sub.ID] == 0 || deliveries[granted.sub.ID] == 0 {
+	deliveries := h.deliveryJobs(event.ID.UUID)
+	if len(deliveries) != 3 || deliveries[first.sub.ID.UUID] == 0 || deliveries[second.sub.ID.UUID] == 0 || deliveries[granted.sub.ID.UUID] == 0 {
 		t.Fatalf("delivery jobs = %v, want one each for %s, %s and %s", deliveries, first.sub.ID, second.sub.ID, granted.sub.ID)
 	}
 	for _, id := range deliveries {
@@ -208,7 +208,7 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 		if err := json.Unmarshal(d.Body, &body); err != nil {
 			t.Fatal(err)
 		}
-		if body.ID != event.ID || body.Type != "agenda_changed" || body.PayloadVersion != "v1" || !body.OccurredAt.Equal(event.OccurredAt) ||
+		if body.ID != event.ID.UUID || body.Type != "agenda_changed" || body.PayloadVersion != "v1" || !body.OccurredAt.Equal(event.OccurredAt) ||
 			body.Agency.Slug != slug || body.Meeting.ID != meeting.ID || body.Meeting.SourceURL != meeting.SourceURL ||
 			body.Agenda.Version != 2 || body.Agenda.ChangeNote != "Added: “14. Adopt the 2027 calendar”" || body.Agenda.ChangeNoteSource != "diff" {
 			t.Errorf("body = %s", d.Body)
@@ -219,7 +219,7 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 			t.Errorf("attempts = %+v, %v", attempts, err)
 		}
 	}
-	if got := *mustAttempts(t, pool, first.sub.ID)[0].StatusCode; got != http.StatusNoContent {
+	if got := *mustAttempts(t, pool, first.sub.ID.UUID)[0].StatusCode; got != http.StatusNoContent {
 		t.Errorf("first status = %d", got)
 	}
 	for name, s := range map[string]subscriber{"paused": paused, "free": free, "flag off": flagOff, "other agency": elsewhere} {
@@ -239,14 +239,14 @@ func TestMeetingEventIsDeliveredSignedToEachEnabledSubscriber(t *testing.T) {
 	if !res.UniqueSkippedAsDuplicate {
 		testdb.WaitForJobState(t, pool, res.Job.ID, "completed")
 	}
-	if got := h.deliveryJobs(event.ID); len(got) != 3 {
+	if got := h.deliveryJobs(event.ID.UUID); len(got) != 3 {
 		t.Errorf("a second fan-out added deliveries: %v", got)
 	}
 }
 
 func mustAttempts(t *testing.T, pool *pgxpool.Pool, subID uuid.UUID) []store.WebhookAttempt {
 	t.Helper()
-	attempts, err := store.New(pool).ListWebhookAttempts(t.Context(), subID)
+	attempts, err := store.New(pool).ListWebhookAttempts(t.Context(), store.WebhookSubscriptionID{UUID: subID})
 	if err != nil || len(attempts) == 0 {
 		t.Fatalf("attempts = %d, %v", len(attempts), err)
 	}
@@ -268,15 +268,15 @@ func TestFailedWebhookDeliveryIsRetriedAndEveryAttemptStored(t *testing.T) {
 		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	event := recordAgendaChange(t, pool, meeting.ID, "Changed the time")
-	h.fanOut(event.ID)
-	deliveries := h.deliveryJobs(event.ID)
-	testdb.WaitForJobState(t, pool, deliveries[s.sub.ID], "completed")
+	h.fanOut(event.ID.UUID)
+	deliveries := h.deliveryJobs(event.ID.UUID)
+	testdb.WaitForJobState(t, pool, deliveries[s.sub.ID.UUID], "completed")
 
 	got := s.receiver.Deliveries()
 	if len(got) != 2 || got[0].Header.Get("webhook-id") != got[1].Header.Get("webhook-id") || got[0].VerifyErr != nil || got[1].VerifyErr != nil {
 		t.Fatalf("deliveries = %+v", got)
 	}
-	attempts := mustAttempts(t, pool, s.sub.ID)
+	attempts := mustAttempts(t, pool, s.sub.ID.UUID)
 	if len(attempts) != 2 {
 		t.Fatalf("attempts = %+v", attempts)
 	}
@@ -299,13 +299,13 @@ func TestWebhookToANonPublicAddressIsCancelledAndStored(t *testing.T) {
 		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test")},
 	})
 	event := recordAgendaChange(t, pool, meeting.ID, "Changed the room")
-	h.fanOut(event.ID)
-	testdb.WaitForJobState(t, pool, h.deliveryJobs(event.ID)[s.sub.ID], "cancelled")
+	h.fanOut(event.ID.UUID)
+	testdb.WaitForJobState(t, pool, h.deliveryJobs(event.ID.UUID)[s.sub.ID.UUID], "cancelled")
 
 	if n := len(s.receiver.Deliveries()); n != 0 {
 		t.Errorf("deliveries = %d", n)
 	}
-	attempts := mustAttempts(t, pool, s.sub.ID)
+	attempts := mustAttempts(t, pool, s.sub.ID.UUID)
 	if len(attempts) != 1 || attempts[0].Succeeded || attempts[0].StatusCode != nil || attempts[0].Error == nil {
 		t.Fatalf("attempts = %+v", attempts)
 	}
@@ -326,8 +326,8 @@ func TestWebhookRetryIsScheduledOnTheBackoff(t *testing.T) {
 		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	event := recordAgendaChange(t, pool, meeting.ID, "Changed the agenda")
-	h.fanOut(event.ID)
-	job := h.waitForError(h.deliveryJobs(event.ID)[s.sub.ID])
+	h.fanOut(event.ID.UUID)
+	job := h.waitForError(h.deliveryJobs(event.ID.UUID)[s.sub.ID.UUID])
 	if job.State != rivertype.JobStateRetryable || job.MaxAttempts != 8 {
 		t.Fatalf("job = %s, max attempts %d", job.State, job.MaxAttempts)
 	}
@@ -383,7 +383,7 @@ func loggedTest(t *testing.T, pool *pgxpool.Pool, s subscriber, id uuid.UUID) st
 		t.Fatal(err)
 	}
 	for _, d := range page.Deliveries {
-		if d.EventID == id && d.Test {
+		if d.EventID.UUID == id && d.Test {
 			return d
 		}
 	}
@@ -459,10 +459,10 @@ func TestAnExhaustedWebhookJobCountsItsEventOnce(t *testing.T) {
 		Webhooks: jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender("CivicScanner/test", s.receiver.SenderOptions()...), Addresses: s.receiver.AddressCheck()},
 	})
 	event := recordAgendaChange(t, pool, meeting.ID, "Changed the agenda")
-	h.fanOut(event.ID)
-	h.exhaust(h.deliveryJobs(event.ID)[s.sub.ID])
+	h.fanOut(event.ID.UUID)
+	h.exhaust(h.deliveryJobs(event.ID.UUID)[s.sub.ID.UUID])
 
-	if n := len(mustAttempts(t, pool, s.sub.ID)); n != webhooks.MaxAttempts {
+	if n := len(mustAttempts(t, pool, s.sub.ID.UUID)); n != webhooks.MaxAttempts {
 		t.Errorf("attempts = %d, want %d", n, webhooks.MaxAttempts)
 	}
 	read, err := store.New(pool).GetWebhookSubscription(t.Context(), s.user.ID, s.sub.ID)

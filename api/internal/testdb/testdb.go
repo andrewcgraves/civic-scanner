@@ -185,16 +185,20 @@ func ident(name string) string {
 
 func WaitForJobState(t testing.TB, pool *pgxpool.Pool, jobID int64, want string) {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	var state string
-	for time.Now().Before(deadline) {
+	deadline := time.NewTimer(15 * time.Second)
+	defer deadline.Stop()
+	for {
+		var state string
 		if err := pool.QueryRow(t.Context(), `SELECT state FROM river_job WHERE id = $1`, jobID).Scan(&state); err != nil {
 			t.Fatalf("query job %d: %v", jobID, err)
 		}
 		if state == want {
 			return
 		}
-		time.Sleep(50 * time.Millisecond)
+		select {
+		case <-deadline.C:
+			t.Fatalf("job %d state = %q after 15s, want %q", jobID, state, want)
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
-	t.Fatalf("job %d state = %q after 15s, want %q", jobID, state, want)
 }

@@ -104,10 +104,10 @@ func TestPostHogDecidesWhenKeySet(t *testing.T) {
 	cfg.On = []string{"digest-emails"}
 	initFlags(t, cfg)
 
-	if !Enabled(t.Context(), "new-search") {
+	if !Enabled(t.Context(), Key{"new-search"}) {
 		t.Error("new-search is on in PostHog but evaluated to off")
 	}
-	if Enabled(t.Context(), "digest-emails") {
+	if Enabled(t.Context(), Key{"digest-emails"}) {
 		t.Error("digest-emails is off in PostHog but evaluated to on")
 	}
 }
@@ -116,7 +116,7 @@ func TestPostHogUnknownFlagIsOff(t *testing.T) {
 	srv := fakePostHog(t, map[string]bool{"new-search": true})
 	initFlags(t, postHogConfig(srv.URL))
 
-	if Enabled(t.Context(), "never-defined") {
+	if Enabled(t.Context(), Key{"never-defined"}) {
 		t.Error("a flag PostHog does not know evaluated to on")
 	}
 }
@@ -128,7 +128,7 @@ func TestPostHogErrorIsOff(t *testing.T) {
 	t.Cleanup(srv.Close)
 	initFlags(t, postHogConfig(srv.URL))
 
-	if Enabled(t.Context(), "new-search") {
+	if Enabled(t.Context(), Key{"new-search"}) {
 		t.Error("a flag evaluated to on while PostHog returned an error")
 	}
 }
@@ -145,7 +145,7 @@ func TestPostHogQuotaLimitedIsOffAndLogged(t *testing.T) {
 	}
 	t.Cleanup(shutdown)
 
-	if Enabled(t.Context(), "new-search") {
+	if Enabled(t.Context(), Key{"new-search"}) {
 		t.Error("a flag evaluated to on while PostHog was quota limited")
 	}
 	if out := logs.String(); !strings.Contains(out, "level=WARN") || !strings.Contains(out, "quota limited") {
@@ -160,7 +160,7 @@ func TestPostHogFailedFlagIsOff(t *testing.T) {
 	})
 	initFlags(t, postHogConfig(srv.URL))
 
-	if Enabled(t.Context(), "new-search") {
+	if Enabled(t.Context(), Key{"new-search"}) {
 		t.Error("a flag PostHog failed to evaluate evaluated to on")
 	}
 }
@@ -173,7 +173,7 @@ func TestPostHogMultivariateFlagIsOff(t *testing.T) {
 	}})
 	initFlags(t, postHogConfig(srv.URL))
 
-	for _, flag := range []string{"experiment-a", "experiment-b"} {
+	for _, flag := range []Key{{"experiment-a"}, {"experiment-b"}} {
 		if Enabled(t.Context(), flag) {
 			t.Errorf("multivariate flag %s evaluated to on", flag)
 		}
@@ -189,7 +189,7 @@ func TestPostHogCheckHonoursContextDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if Enabled(ctx, "new-search") {
+	if Enabled(ctx, Key{"new-search"}) {
 		t.Error("a flag evaluated to on while PostHog hung")
 	}
 	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
@@ -204,7 +204,7 @@ func TestPostHogTimeoutIsOffAfterOneAttempt(t *testing.T) {
 	initFlags(t, cfg)
 
 	start := time.Now()
-	if Enabled(t.Context(), "new-search") {
+	if Enabled(t.Context(), Key{"new-search"}) {
 		t.Error("a flag evaluated to on while PostHog hung")
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {
@@ -236,7 +236,7 @@ func TestPostHogUnreachableIsOff(t *testing.T) {
 	srv.Close()
 	initFlags(t, postHogConfig(srv.URL))
 
-	if Enabled(t.Context(), "new-search") {
+	if Enabled(t.Context(), Key{"new-search"}) {
 		t.Error("a flag evaluated to on while PostHog was unreachable")
 	}
 }

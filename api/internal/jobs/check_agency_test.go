@@ -1,12 +1,14 @@
 package jobs
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -103,5 +105,13 @@ func TestConfigDefaultsTheAgendaRefreshGrace(t *testing.T) {
 	}
 	if got := (Config{AgendaGrace: -time.Hour}).withDefaults(discard, st).AgendaGrace; got != 48*time.Hour {
 		t.Errorf("negative AgendaGrace = %s, want the 48h default", got)
+	}
+}
+
+func TestEverySourceMeetingStatusIsAStoreStatus(t *testing.T) {
+	for _, s := range []sources.Status{sources.StatusScheduled, sources.StatusHeld, sources.StatusCancelled} {
+		if !slices.Contains(store.MeetingStatuses, store.MeetingStatus(s)) {
+			t.Errorf("source status %q is not a store meeting status", s)
+		}
 	}
 }

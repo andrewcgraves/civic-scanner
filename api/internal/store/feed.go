@@ -16,7 +16,7 @@ type AgencyFeed struct {
 }
 
 type FeedItem struct {
-	EventID         uuid.UUID
+	EventID         EventID
 	Type            EventType
 	OccurredAt      time.Time
 	MeetingID       uuid.UUID
@@ -52,11 +52,11 @@ LEFT JOIN agenda_versions av
        WHEN e.payload->>'agenda_version_id' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
        THEN (e.payload->>'agenda_version_id')::uuid
    END
-WHERE a.slug = $1 AND a.status = 'live'
+WHERE a.slug = $1 AND a.status = $3
 ORDER BY e.sequence DESC`
 
 func (s *Store) GetLiveAgencyFeed(ctx context.Context, slug string) (AgencyFeed, error) {
-	rows, err := s.pool.Query(ctx, agencyFeedSQL, slug, MaxFeedItems)
+	rows, err := s.pool.Query(ctx, agencyFeedSQL, slug, MaxFeedItems, AgencyStatusLive)
 	if err != nil {
 		return AgencyFeed{}, fmt.Errorf("query agency feed: %w", err)
 	}
@@ -69,7 +69,7 @@ func (s *Store) GetLiveAgencyFeed(ctx context.Context, slug string) (AgencyFeed,
 	for rows.Next() {
 		var (
 			a          = &feed.Agency
-			eventID    *uuid.UUID
+			eventID    *EventID
 			eventType  *string
 			occurredAt *time.Time
 			meetingID  *uuid.UUID

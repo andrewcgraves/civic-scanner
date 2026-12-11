@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testbin"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
@@ -99,7 +100,7 @@ func runCheck(t *testing.T, queue string, args ...string) (string, error) {
 func TestCheckAgencyCommandEnqueuesManualChecks(t *testing.T) {
 	t.Setenv("DATABASE_URL", testdb.URL(t))
 	t.Setenv("LOG_LEVEL", "error")
-	t.Setenv("FEATURE_FLAGS", jobs.FlagCheckAgencies)
+	t.Setenv("FEATURE_FLAGS", featureflags.CheckAgencies.String())
 	pool := testdb.Pool(t)
 	queue := checkQueue(t, pool)
 	noAdapter := liveAgencyWithoutAdapter(t, pool)
@@ -160,7 +161,7 @@ func TestCheckAgencyCommandEnqueuesManualChecks(t *testing.T) {
 func TestCheckAgencyCommandRefusesAndEnqueuesNothing(t *testing.T) {
 	t.Setenv("DATABASE_URL", testdb.URL(t))
 	t.Setenv("LOG_LEVEL", "error")
-	t.Setenv("FEATURE_FLAGS", jobs.FlagCheckAgencies)
+	t.Setenv("FEATURE_FLAGS", featureflags.CheckAgencies.String())
 	pool := testdb.Pool(t)
 	queue := checkQueue(t, pool)
 	noAdapter := liveAgencyWithoutAdapter(t, pool)
@@ -207,7 +208,7 @@ func TestCheckAgencyCommandRefusesAndEnqueuesNothing(t *testing.T) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 		}))
 		t.Cleanup(srv.Close)
-		t.Setenv("FEATURE_FLAGS", jobs.FlagCheckAgencies)
+		t.Setenv("FEATURE_FLAGS", featureflags.CheckAgencies.String())
 		t.Setenv("POSTHOG_API_KEY", "phc_test")
 		t.Setenv("POSTHOG_HOST", srv.URL)
 		var stdout, stderr strings.Builder
@@ -236,7 +237,7 @@ func TestCheckAgencyCommandRefusesAnUnmigratedDatabase(t *testing.T) {
 	})
 	t.Setenv("DATABASE_URL", testdb.URL(t)+"&search_path="+schema)
 	t.Setenv("LOG_LEVEL", "error")
-	t.Setenv("FEATURE_FLAGS", jobs.FlagCheckAgencies)
+	t.Setenv("FEATURE_FLAGS", featureflags.CheckAgencies.String())
 
 	if _, err := runCheck(t, checkQueue(t, pool), "--all"); !errors.Is(err, errNotMigrated) {
 		t.Errorf("error = %v, want %v", err, errNotMigrated)
@@ -245,7 +246,7 @@ func TestCheckAgencyCommandRefusesAnUnmigratedDatabase(t *testing.T) {
 
 func TestBinaryCheckAgencyRejectsAnUnknownSlug(t *testing.T) {
 	testdb.Pool(t)
-	cmd := testbin.Command(t, testbin.Build(t), []string{"DATABASE_URL=" + testdb.URL(t), "LOG_LEVEL=error", "FEATURE_FLAGS=" + jobs.FlagCheckAgencies},
+	cmd := testbin.Command(t, testbin.Build(t), []string{"DATABASE_URL=" + testdb.URL(t), "LOG_LEVEL=error", "FEATURE_FLAGS=" + featureflags.CheckAgencies.String()},
 		"check-agency", "no-such-agency")
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

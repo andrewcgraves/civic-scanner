@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 )
 
@@ -19,7 +20,7 @@ type object struct {
 }
 
 type Fake struct {
-	Now func() time.Time
+	Clock clock.Clock
 
 	mu      sync.Mutex
 	objects map[string]object
@@ -27,7 +28,7 @@ type Fake struct {
 }
 
 func New() *Fake {
-	return &Fake{Now: time.Now, objects: map[string]object{}}
+	return &Fake{Clock: clock.System{}, objects: map[string]object{}}
 }
 
 func Failing(err error) *Fake {
@@ -46,7 +47,7 @@ func (f *Fake) Put(_ context.Context, key string, body io.Reader) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.objects[key] = object{data: data, modified: f.Now()}
+	f.objects[key] = object{data: data, modified: f.Clock.Now()}
 	return nil
 }
 

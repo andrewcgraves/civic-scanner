@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testbin"
 )
 
@@ -330,22 +331,22 @@ func TestCheckMP3(t *testing.T) {
 }
 
 func TestFailureKind(t *testing.T) {
-	cases := map[error]string{
-		ErrUnsupported:      KindUnsupported,
-		ErrForbiddenHost:    KindUnsupported,
-		ErrForbiddenAddress: KindUnsupported,
-		ErrNoMedia:          KindNoMedia,
-		ErrNoAudio:          KindNoAudio,
-		ErrMalformed:        KindMalformed,
-		ErrRefused:          KindRefused,
-		ErrLimitExceeded:    KindLimit,
-		ErrUnavailable:      KindUnavailable,
-		ErrIncomplete:       KindIncomplete,
-		ErrNetwork:          KindTransient,
-		ErrBlocked:          KindTransient,
-		ErrUnrecognized:     KindTransient,
-		ErrInvalidURL:       KindInvalidURL,
-		errors.New("other"): KindTransient,
+	cases := map[error]store.DownloadFailureKind{
+		ErrUnsupported:      store.FailureUnsupported,
+		ErrForbiddenHost:    store.FailureUnsupported,
+		ErrForbiddenAddress: store.FailureUnsupported,
+		ErrNoMedia:          store.FailureNoMedia,
+		ErrNoAudio:          store.FailureNoAudio,
+		ErrMalformed:        store.FailureMalformed,
+		ErrRefused:          store.FailureRefused,
+		ErrLimitExceeded:    store.FailureLimit,
+		ErrUnavailable:      store.FailureUnavailable,
+		ErrIncomplete:       store.FailureIncomplete,
+		ErrNetwork:          store.FailureTransient,
+		ErrBlocked:          store.FailureTransient,
+		ErrUnrecognized:     store.FailureTransient,
+		ErrInvalidURL:       store.FailureInvalidURL,
+		errors.New("other"): store.FailureTransient,
 	}
 	for err, want := range cases {
 		if got := FailureKind(err); got != want {

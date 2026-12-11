@@ -5,6 +5,7 @@ import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { loadAgency } from "@/lib/api/load";
 import { isFlagEnabled, requireFlag } from "@/lib/flags/server";
+import { routes } from "@/lib/routes";
 
 import { AgencyMeetings } from "./_components/agency-meetings";
 import { loadMeetingPage, parseCursor } from "./_components/meeting-pages";
@@ -16,10 +17,6 @@ interface AgencyPageProps {
 
 const SITE_NAME = "Civic Scanner";
 const RSS_TYPE = "application/rss+xml";
-
-function feedHref(slug: string): string {
-  return `/agencies/${encodeURIComponent(slug)}/feed.xml`;
-}
 
 export async function generateMetadata({
   params,
@@ -36,7 +33,7 @@ export async function generateMetadata({
         types: {
           [RSS_TYPE]: [
             {
-              url: feedHref(slug),
+              url: routes.agencyFeed(slug),
               title: `${name ?? "Agency"} meetings`,
             },
           ],
@@ -79,7 +76,10 @@ export default async function AgencyPage({
     <>
       <PageHeader
         title={name}
-        breadcrumb={[{ label: "Agencies", href: "/agencies" }, { label: name }]}
+        breadcrumb={[
+          { label: "Agencies", href: routes.agencies },
+          { label: name },
+        ]}
       >
         {website !== undefined || feedOn ? (
           <>
@@ -87,7 +87,11 @@ export default async function AgencyPage({
               <ExternalLink href={website}>Agency website</ExternalLink>
             )}
             {feedOn ? (
-              <a href={feedHref(slug)} type={RSS_TYPE} className="link">
+              <a
+                href={routes.agencyFeed(slug)}
+                type={RSS_TYPE}
+                className="link"
+              >
                 RSS feed
               </a>
             ) : null}

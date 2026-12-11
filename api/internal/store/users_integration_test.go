@@ -43,7 +43,7 @@ func TestEnsureUserCreatesOnFirstSight(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("first EnsureUser = (created %v, err %v), want created", created, err)
 	}
-	if u.ID == uuid.Nil || u.WorkOSUserID != workosID || u.Email == nil || *u.Email != "ada@example.com" || u.CreatedAt.IsZero() || !u.UpdatedAt.Equal(u.CreatedAt) {
+	if u.ID.UUID == uuid.Nil || u.WorkOSUserID != workosID || u.Email == nil || *u.Email != "ada@example.com" || u.CreatedAt.IsZero() || !u.UpdatedAt.Equal(u.CreatedAt) {
 		t.Errorf("user = %+v", u)
 	}
 
@@ -126,7 +126,7 @@ func TestEnsureUserConcurrentFirstSight(t *testing.T) {
 				t.Errorf("EnsureUser: %v", err)
 				return
 			}
-			ids[u.ID] = true
+			ids[u.ID.UUID] = true
 			if created {
 				creates++
 			}

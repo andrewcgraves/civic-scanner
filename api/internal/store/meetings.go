@@ -24,12 +24,22 @@ var (
 	ErrInvalidCursor = errors.New("invalid cursor")
 )
 
+type MeetingStatus string
+
+const (
+	MeetingScheduled MeetingStatus = "scheduled"
+	MeetingHeld      MeetingStatus = "held"
+	MeetingCancelled MeetingStatus = "cancelled"
+)
+
+var MeetingStatuses = []MeetingStatus{MeetingScheduled, MeetingHeld, MeetingCancelled}
+
 type Meeting struct {
 	ID        uuid.UUID
 	AgencyID  uuid.UUID
 	Title     string
 	StartsAt  time.Time
-	Status    string
+	Status    MeetingStatus
 	SourceURL string
 	SourceID  string
 	CreatedAt time.Time
@@ -40,7 +50,7 @@ type MeetingInput struct {
 	AgencyID  uuid.UUID
 	Title     string
 	StartsAt  time.Time
-	Status    string
+	Status    MeetingStatus
 	SourceURL string
 	SourceID  string
 }

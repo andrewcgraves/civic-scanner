@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 )
 
 var (
 	_ sources.Adapter = (*sourcestest.Adapter)(nil)
-	_ sources.Clock   = (*sourcestest.Clock)(nil)
+	_ clock.Clock     = (*sourcestest.Clock)(nil)
 )
 
 var window = sources.Window{

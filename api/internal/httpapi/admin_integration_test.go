@@ -50,10 +50,10 @@ func TestAdminGateAgainstPostgres(t *testing.T) {
 		t.Fatalf("GET /v1/me = %d %s, want 200 with role user", rec.Code, rec.Body)
 	}
 
-	if _, err := s.SetUserRole(ctx, store.UserRef{ID: me.Id}, store.RoleAdmin, time.Second); err != nil {
+	if _, err := s.SetUserRole(ctx, store.UserRef{ID: store.UserID{UUID: me.Id}}, store.RoleAdmin, time.Second); err != nil {
 		t.Fatal(err)
 	}
-	if rec := adminRequest(t, gate, "Bearer good"); rec.Code != http.StatusOK || !probe.ok || probe.admin.ID != me.Id {
+	if rec := adminRequest(t, gate, "Bearer good"); rec.Code != http.StatusOK || !probe.ok || probe.admin.ID.UUID != me.Id {
 		t.Fatalf("after promotion: status = %d, admin %+v, want 200 as %s", rec.Code, probe.admin, me.Id)
 	}
 	rec = request(t, h, "/v1/me", "Bearer good")
@@ -67,7 +67,7 @@ func TestAdminGateAgainstPostgres(t *testing.T) {
 		t.Fatalf("after an email change: status = %d, admin %+v, want 200 as the same admin with the new email", rec.Code, probe.admin)
 	}
 
-	if _, err := s.SetUserRole(ctx, store.UserRef{ID: me.Id}, store.RoleUser, time.Second); err != nil {
+	if _, err := s.SetUserRole(ctx, store.UserRef{ID: store.UserID{UUID: me.Id}}, store.RoleUser, time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if rec := adminRequest(t, gate, "Bearer good"); rec.Code != http.StatusForbidden {

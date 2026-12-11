@@ -2,14 +2,15 @@
 
 import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { FIELD_CLASS } from "@/components/ui/input";
+
 import {
   FIELD_LABELS,
   PROMPT_EXAMPLES,
   PROMPT_MAX_LENGTH,
   promptLength,
 } from "../state";
-
-import { INPUT } from "./styles";
 
 const CHIP =
   "inline-flex min-h-11 items-center rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink hover:bg-surface-muted";
@@ -68,7 +69,7 @@ export function PromptField({
         placeholder="For example: fare changes, or anything about the Blue Line"
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={describedBy}
-        className={`${INPUT} resize-y leading-relaxed`}
+        className={`${FIELD_CLASS} mt-1 resize-y leading-relaxed`}
       />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {error === undefined ? null : (
@@ -82,16 +83,17 @@ export function PromptField({
               Start from an example:
             </span>
             {PROMPT_EXAMPLES.map((example) => (
-              <button
+              <Button
                 key={example.label}
                 type="button"
                 onClick={() => {
                   fillWith(example.text);
                 }}
+                variant="unstyled"
                 className={CHIP}
               >
                 {example.label}
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}

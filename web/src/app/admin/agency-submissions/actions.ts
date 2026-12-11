@@ -4,16 +4,16 @@ import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
 import { isSignInEnabled } from "@/lib/auth/server";
+import { isUuid } from "@/lib/ids";
+import { routes } from "@/lib/routes";
 
 import {
   REJECTED_PATH,
-  REVIEW_SIGN_IN_PATH,
   SLUG_RULE,
   approvedPath,
   errorCode,
   errorMessage,
   isLiveSlug,
-  isSubmissionId,
   readReview,
   type ReviewState,
 } from "./state";
@@ -21,7 +21,7 @@ import {
 function failure(result: UserApiResult<unknown>, slug: string): ReviewState {
   switch (result.status) {
     case "signed-out":
-      return redirect(REVIEW_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.agencySubmissions));
     case "not-found":
       return { kind: "gone", slug };
     case "forbidden":
@@ -54,7 +54,7 @@ export async function approveSubmission(
   if (!(await isSignInEnabled())) {
     return { kind: "not-allowed", slug };
   }
-  if (!isSubmissionId(id)) {
+  if (!isUuid(id)) {
     return { kind: "gone", slug };
   }
   if (!isLiveSlug(slug)) {
@@ -80,7 +80,7 @@ export async function rejectSubmission(
   if (!(await isSignInEnabled())) {
     return { kind: "not-allowed", slug: "" };
   }
-  if (!isSubmissionId(id)) {
+  if (!isUuid(id)) {
     return { kind: "gone", slug: "" };
   }
   const result = await callApiAsUser((api) =>

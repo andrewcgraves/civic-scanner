@@ -10,7 +10,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
-const Accounts = "accounts"
+type Func func(ctx context.Context, flag Key) bool
 
 func Init(ctx context.Context, cfg config.FeatureFlags, logger *slog.Logger) (func(), error) {
 	provider, err := newProvider(cfg, logger)
@@ -24,8 +24,8 @@ func Init(ctx context.Context, cfg config.FeatureFlags, logger *slog.Logger) (fu
 	return openfeature.Shutdown, nil
 }
 
-func Enabled(ctx context.Context, flag string) bool {
-	return openfeature.NewDefaultClient().Boolean(ctx, flag, false, openfeature.EvaluationContext{})
+func Enabled(ctx context.Context, flag Key) bool {
+	return openfeature.NewDefaultClient().Boolean(ctx, flag.name, false, openfeature.EvaluationContext{})
 }
 
 func WithIdentity(ctx context.Context, id string) context.Context {

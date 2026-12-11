@@ -29,7 +29,7 @@ const (
 	paidExtension           = "x-paid"
 )
 
-var webhookFlagNames = []string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}
+var webhookFlagNames = []featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions}
 
 type entitledProbe struct {
 	calls    int
@@ -58,7 +58,7 @@ func runEntitlementGate(t *testing.T, h *Handler, probe *entitledProbe, operatio
 }
 
 func TestEntitlementGateLetsAPaidUserThrough(t *testing.T) {
-	user := store.User{ID: uuid.New(), Plan: store.PlanPaid}
+	user := store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanPaid}
 	calls := &userCalls{user: user}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithFlags(bothWebhookFlags))
 	probe := &entitledProbe{}
@@ -76,9 +76,9 @@ func TestEntitlementGateLetsAPaidUserThrough(t *testing.T) {
 }
 
 func TestEntitlementGateLetsAGrantedFreeUserThrough(t *testing.T) {
-	user := store.User{ID: uuid.New(), Plan: store.PlanFree}
+	user := store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanFree}
 	h := NewHandler(fakeStore{users: &userCalls{user: user}}, slog.New(slog.DiscardHandler), "test",
-		WithFlags(webhookFlags(featureflags.Accounts, entitlement.FlagWebhookSubscriptions, entitlement.FlagPlanGranted)))
+		WithFlags(webhookFlags(featureflags.Accounts, featureflags.WebhookSubscriptions, featureflags.PlanGranted)))
 	probe := &entitledProbe{}
 	rec := runEntitlementGate(t, h, probe, testEntitledOperation, nil)
 	if rec.Code != http.StatusNoContent || probe.calls != 1 || probe.err != nil || probe.user.ID != user.ID || probe.decision.Webhooks.Reason != entitlement.Granted {
@@ -89,13 +89,13 @@ func TestEntitlementGateLetsAGrantedFreeUserThrough(t *testing.T) {
 func TestEntitlementGateHandsOnTheDirectedVerdict(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		flags []string
+		flags []featureflags.Key
 		want  entitlement.Reason
 	}{
-		{"directed on", []string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions, entitlement.FlagDirectedPrompts}, entitlement.Paid},
-		{"directed off", []string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, entitlement.TurnedOff},
+		{"directed on", []featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions, featureflags.DirectedPrompts}, entitlement.Paid},
+		{"directed off", []featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions}, entitlement.TurnedOff},
 	} {
-		h := NewHandler(fakeStore{users: &userCalls{user: store.User{ID: uuid.New(), Plan: store.PlanPaid}}}, slog.New(slog.DiscardHandler), "test",
+		h := NewHandler(fakeStore{users: &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanPaid}}}, slog.New(slog.DiscardHandler), "test",
 			WithFlags(webhookFlags(tc.flags...)))
 		probe := &entitledProbe{}
 		if rec := runEntitlementGate(t, h, probe, testEntitledOperation, nil); rec.Code != http.StatusNoContent || probe.decision.Directed.Reason != tc.want {
@@ -108,7 +108,7 @@ func TestEntitlementGateRefuses(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		authErr error
-		flags   []string
+		flags   []featureflags.Key
 		user    store.User
 		userErr error
 		status  int
@@ -118,12 +118,12 @@ func TestEntitlementGateRefuses(t *testing.T) {
 		{"bad token", auth.ErrInvalidToken, webhookFlagNames, store.User{}, nil, http.StatusUnauthorized, "unauthorized"},
 		{"auth not configured", auth.ErrNotConfigured, webhookFlagNames, store.User{}, nil, http.StatusServiceUnavailable, "auth_not_configured"},
 		{"auth unavailable", auth.ErrUnavailable, webhookFlagNames, store.User{}, nil, http.StatusServiceUnavailable, "auth_unavailable"},
-		{"accounts off", nil, []string{entitlement.FlagWebhookSubscriptions}, store.User{Plan: store.PlanPaid}, nil, http.StatusNotFound, "not_found"},
-		{"webhooks off", nil, []string{featureflags.Accounts}, store.User{Plan: store.PlanPaid}, nil, http.StatusNotFound, "not_found"},
-		{"webhooks off with the grant", nil, []string{featureflags.Accounts, entitlement.FlagPlanGranted}, store.User{Plan: store.PlanFree}, nil, http.StatusNotFound, "not_found"},
-		{"free", nil, webhookFlagNames, store.User{ID: uuid.New(), Plan: store.PlanFree}, nil, http.StatusPaymentRequired, "payment_required"},
-		{"empty plan", nil, webhookFlagNames, store.User{ID: uuid.New()}, nil, http.StatusPaymentRequired, "payment_required"},
-		{"unknown plan", nil, webhookFlagNames, store.User{ID: uuid.New(), Plan: "Paid"}, nil, http.StatusPaymentRequired, "payment_required"},
+		{"accounts off", nil, []featureflags.Key{featureflags.WebhookSubscriptions}, store.User{Plan: store.PlanPaid}, nil, http.StatusNotFound, "not_found"},
+		{"webhooks off", nil, []featureflags.Key{featureflags.Accounts}, store.User{Plan: store.PlanPaid}, nil, http.StatusNotFound, "not_found"},
+		{"webhooks off with the grant", nil, []featureflags.Key{featureflags.Accounts, featureflags.PlanGranted}, store.User{Plan: store.PlanFree}, nil, http.StatusNotFound, "not_found"},
+		{"free", nil, webhookFlagNames, store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanFree}, nil, http.StatusPaymentRequired, "payment_required"},
+		{"empty plan", nil, webhookFlagNames, store.User{ID: store.UserID{UUID: uuid.New()}}, nil, http.StatusPaymentRequired, "payment_required"},
+		{"unknown plan", nil, webhookFlagNames, store.User{ID: store.UserID{UUID: uuid.New()}, Plan: "Paid"}, nil, http.StatusPaymentRequired, "payment_required"},
 		{"database error", nil, webhookFlagNames, store.User{}, errors.New("database down"), http.StatusInternalServerError, "internal_error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -186,7 +186,7 @@ func TestRouterRunsTheEntitlementGate(t *testing.T) {
 	entitledOperations["GetMe"] = true
 	t.Cleanup(func() { delete(entitledOperations, "GetMe") })
 
-	calls := &userCalls{user: store.User{ID: uuid.New(), Plan: store.PlanFree}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanFree}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(bothWebhookFlags))
 
 	if rec := request(t, h, "/v1/me", ""); rec.Code != http.StatusUnauthorized {
@@ -211,7 +211,7 @@ func TestGetMePlan(t *testing.T) {
 		"":             v1.Free,
 		"enterprise":   v1.Free,
 	} {
-		calls := &userCalls{user: store.User{ID: uuid.New(), Plan: stored}}
+		calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Plan: stored}}
 		h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(flagsOn(true)))
 		rec := request(t, h, "/v1/me", "Bearer good")
 		var me v1.User
@@ -233,9 +233,9 @@ func TestGetMePlanWithTheGrant(t *testing.T) {
 		{"", true},
 		{store.PlanPaid, false},
 	} {
-		calls := &userCalls{user: store.User{ID: uuid.New(), Plan: tc.stored}}
+		calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Plan: tc.stored}}
 		h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()),
-			WithFlags(webhookFlags(featureflags.Accounts, entitlement.FlagPlanGranted)))
+			WithFlags(webhookFlags(featureflags.Accounts, featureflags.PlanGranted)))
 		rec := request(t, h, "/v1/me", "Bearer good")
 		var me v1.User
 		if err := json.Unmarshal(rec.Body.Bytes(), &me); err != nil || rec.Code != http.StatusOK {
@@ -248,11 +248,11 @@ func TestGetMePlanWithTheGrant(t *testing.T) {
 }
 
 func TestGetMeChecksTheGrantForTheSignedInUser(t *testing.T) {
-	calls := &userCalls{user: store.User{ID: uuid.New(), Plan: store.PlanFree}}
+	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanFree}}
 	var asked []string
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()),
-		WithFlags(func(ctx context.Context, flag string) bool {
-			if flag == entitlement.FlagPlanGranted {
+		WithFlags(func(ctx context.Context, flag featureflags.Key) bool {
+			if flag == featureflags.PlanGranted {
 				asked = append(asked, openfeature.TransactionContext(ctx).TargetingKey())
 				return false
 			}

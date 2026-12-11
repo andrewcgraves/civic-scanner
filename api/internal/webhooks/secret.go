@@ -8,9 +8,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
-
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
 const (
@@ -67,7 +66,7 @@ func newAEAD(key config.Secret) (cipher.AEAD, error) {
 
 func (s *Sealer) Configured() bool { return s != nil && s.current != nil }
 
-func (s *Sealer) Seal(subscriptionID uuid.UUID, secret config.Secret) ([]byte, error) {
+func (s *Sealer) Seal(subscriptionID store.WebhookSubscriptionID, secret config.Secret) ([]byte, error) {
 	if !s.Configured() {
 		return nil, ErrNotConfigured
 	}
@@ -79,7 +78,7 @@ func (s *Sealer) Seal(subscriptionID uuid.UUID, secret config.Secret) ([]byte, e
 	return s.current.Seal(header, nonce, []byte(secret.Reveal()), additionalData(subscriptionID)), nil
 }
 
-func (s *Sealer) Open(subscriptionID uuid.UUID, sealed []byte) (config.Secret, error) {
+func (s *Sealer) Open(subscriptionID store.WebhookSubscriptionID, sealed []byte) (config.Secret, error) {
 	if !s.Configured() {
 		return config.Secret{}, ErrNotConfigured
 	}
@@ -90,7 +89,7 @@ func (s *Sealer) Open(subscriptionID uuid.UUID, sealed []byte) (config.Secret, e
 	return secret, err
 }
 
-func (s *Sealer) Reseal(subscriptionID uuid.UUID, sealed []byte) ([]byte, bool, error) {
+func (s *Sealer) Reseal(subscriptionID store.WebhookSubscriptionID, sealed []byte) ([]byte, bool, error) {
 	if !s.Configured() {
 		return nil, false, ErrNotConfigured
 	}
@@ -111,7 +110,7 @@ func (s *Sealer) Reseal(subscriptionID uuid.UUID, sealed []byte) ([]byte, bool, 
 	return resealed, true, nil
 }
 
-func open(aead cipher.AEAD, subscriptionID uuid.UUID, sealed []byte) (config.Secret, error) {
+func open(aead cipher.AEAD, subscriptionID store.WebhookSubscriptionID, sealed []byte) (config.Secret, error) {
 	size := aead.NonceSize()
 	if len(sealed) < 1+size+aead.Overhead() || sealed[0] != sealVersion {
 		return config.Secret{}, ErrUnreadable
@@ -123,6 +122,6 @@ func open(aead cipher.AEAD, subscriptionID uuid.UUID, sealed []byte) (config.Sec
 	return config.NewSecret(string(plain)), nil
 }
 
-func additionalData(subscriptionID uuid.UUID) []byte {
-	return append([]byte(sealContext), subscriptionID[:]...)
+func additionalData(subscriptionID store.WebhookSubscriptionID) []byte {
+	return append([]byte(sealContext), subscriptionID.UUID[:]...)
 }

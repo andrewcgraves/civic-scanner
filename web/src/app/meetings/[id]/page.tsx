@@ -14,11 +14,15 @@ import type { MeetingDetail } from "@/lib/api/client";
 import { loadMeeting } from "@/lib/api/load";
 import { formatMeetingDate } from "@/lib/datetime";
 import { isFlagEnabled, requireFlag } from "@/lib/flags/server";
+import { routes } from "@/lib/routes";
 
 import { AgendaSection } from "./_components/agenda-section";
 import { TranscriptSection } from "./_components/transcript-section";
 
-const AGENCIES_CRUMB: BreadcrumbItem = { label: "Agencies", href: "/agencies" };
+const AGENCIES_CRUMB: BreadcrumbItem = {
+  label: "Agencies",
+  href: routes.agencies,
+};
 
 interface MeetingPageProps {
   params: Promise<{ id: string }>;
@@ -70,7 +74,7 @@ function breadcrumbFor(
     agencyPagesOn
       ? {
           label: meeting.agency.name,
-          href: `/agencies/${encodeURIComponent(meeting.agency.slug)}`,
+          href: routes.agency(meeting.agency.slug),
         }
       : { label: meeting.agency.name },
     { label: meeting.title },

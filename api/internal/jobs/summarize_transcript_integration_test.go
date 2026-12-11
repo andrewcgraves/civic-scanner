@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm/llmtest"
@@ -320,10 +321,10 @@ func TestTheTranscriptSummarySweepSummarizesTranscriptsLeftWithoutOne(t *testing
 		Storage: bucket,
 		LLM:     fake,
 		Clock:   sourcestest.NewClock(now),
-		Enabled: func(_ context.Context, name string) bool {
+		Enabled: func(_ context.Context, name featureflags.Key) bool {
 			mu.Lock()
 			defer mu.Unlock()
-			return enabled || name != jobs.FlagSummarizeTranscripts
+			return enabled || name != featureflags.SummarizeTranscripts
 		},
 	})
 	st := store.New(pool)

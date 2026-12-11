@@ -40,7 +40,7 @@ func webhookAgency(t *testing.T, pool *pgxpool.Pool, status string) string {
 
 func webhookInput(user store.User, slug, url string) store.WebhookSubscriptionInput {
 	return store.WebhookSubscriptionInput{
-		ID: uuid.New(), UserID: user.ID, AgencySlug: slug, URL: url,
+		ID: store.WebhookSubscriptionID{UUID: uuid.New()}, UserID: user.ID, AgencySlug: slug, URL: url,
 		PayloadVersion: store.WebhookPayloadV1, SecretCiphertext: []byte("sealed-" + uuid.NewString()),
 	}
 }
@@ -195,8 +195,8 @@ func TestCreateWebhookSubscriptionRefuses(t *testing.T) {
 		t.Errorf("another user, same agency and URL: %v", err)
 	}
 	for name, mutate := range map[string]func(*store.WebhookSubscriptionInput){
-		"no id":      func(in *store.WebhookSubscriptionInput) { in.ID = uuid.Nil },
-		"no user":    func(in *store.WebhookSubscriptionInput) { in.UserID = uuid.Nil },
+		"no id":      func(in *store.WebhookSubscriptionInput) { in.ID = store.WebhookSubscriptionID{UUID: uuid.Nil} },
+		"no user":    func(in *store.WebhookSubscriptionInput) { in.UserID = store.UserID{UUID: uuid.Nil} },
 		"no agency":  func(in *store.WebhookSubscriptionInput) { in.AgencySlug = "" },
 		"no url":     func(in *store.WebhookSubscriptionInput) { in.URL = "" },
 		"no version": func(in *store.WebhookSubscriptionInput) { in.PayloadVersion = "" },
@@ -226,7 +226,7 @@ func TestCreateWebhookSubscriptionRefuses(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT id FROM webhook_subscriptions WHERE user_id = $1 LIMIT 1`, user.ID).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.UpdateWebhookSubscription(ctx, user.ID, id, store.WebhookSubscriptionUpdate{Status: &bogus}); err == nil {
+	if _, err := s.UpdateWebhookSubscription(ctx, user.ID, store.WebhookSubscriptionID{UUID: id}, store.WebhookSubscriptionUpdate{Status: &bogus}); err == nil {
 		t.Error("an unknown status was stored")
 	}
 	if _, err := pool.Exec(ctx, `UPDATE webhook_subscriptions SET format = 'teams' WHERE id = $1`, id); err == nil {

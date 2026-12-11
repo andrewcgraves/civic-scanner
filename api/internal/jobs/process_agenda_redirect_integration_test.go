@@ -21,6 +21,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract/extracttest"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
@@ -76,7 +77,7 @@ func TestProcessAgendaStoresTheStableURLNotTheRedirectTarget(t *testing.T) {
 	ctx := context.WithoutCancel(t.Context())
 	queue := "jobs_test_" + randomSuffix(t)
 	client, err := jobs.NewClient(pool, logger, jobs.Config{
-		Enabled:        func(context.Context, string) bool { return true },
+		Enabled:        func(context.Context, featureflags.Key) bool { return true },
 		Clock:          sourcestest.NewClock(fixedNow),
 		Fetcher:        fetch.NewPlain(config.Fetch{UserAgent: "CivicScanner/test", Timeout: 10 * time.Second, MaxBytes: 1 << 20, MaxRedirects: 5}, fetch.AllowAddress(netip.Addr.IsLoopback)),
 		Extractor:      &extract.Extractor{PDF: extract.InProcess{}},
@@ -107,7 +108,7 @@ func TestProcessAgendaStoresTheStableURLNotTheRedirectTarget(t *testing.T) {
 	}
 
 	api := httptest.NewServer(httpapi.NewRouter(httpapi.NewHandler(store.New(pool), slog.New(slog.DiscardHandler), "test",
-		httpapi.WithFlags(func(context.Context, string) bool { return true })), slog.New(slog.DiscardHandler)))
+		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true })), slog.New(slog.DiscardHandler)))
 	t.Cleanup(api.Close)
 	resp, err := http.Get(api.URL + "/v1/meetings/" + meeting.ID.String())
 	if err != nil {

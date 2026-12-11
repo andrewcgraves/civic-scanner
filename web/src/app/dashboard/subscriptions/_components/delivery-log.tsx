@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { buttonClass } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -11,8 +12,6 @@ import {
   formatDuration,
   type Delivery,
 } from "../deliveries";
-
-import { BUTTON } from "./styles";
 
 function Summary({ delivery }: { delivery: Delivery }) {
   const { attempts } = delivery;
@@ -150,7 +149,10 @@ export function DeliveryLog({
         ))}
       </ul>
       {olderHref === null ? null : (
-        <Link href={olderHref} className={`${BUTTON} w-full sm:w-auto`}>
+        <Link
+          href={olderHref}
+          className={buttonClass("secondary", "w-full sm:w-auto")}
+        >
           Older deliveries
         </Link>
       )}

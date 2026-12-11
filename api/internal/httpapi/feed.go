@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -16,7 +15,6 @@ import (
 )
 
 const (
-	FlagAgencyFeeds   = "agency-rss-feeds"
 	feedCacheControl  = "public, max-age=300"
 	feedETagHashBytes = 16
 )
@@ -34,7 +32,7 @@ type feedResult struct {
 
 func (h *Handler) agencyFeed(ctx context.Context, slug string, ifNoneMatch *string) feedResult {
 	ctx = featureflags.Anonymous(ctx)
-	if h.webURL == "" || !h.enabled(ctx, FlagAgencyFeeds) {
+	if h.webURL == "" || !h.enabled(ctx, featureflags.AgencyFeeds) {
 		return feedResult{notFound: true}
 	}
 	feed, err := h.feeds.get(ctx, slug, h.loadFeed)
@@ -53,7 +51,7 @@ func (h *Handler) loadFeed(ctx context.Context, slug string) (renderedFeed, erro
 	if err != nil {
 		return renderedFeed{}, err
 	}
-	body, err := feedRenderer{webURL: h.webURL, now: time.Now, summaryGrace: agendaSummaryGrace}.render(feed)
+	body, err := feedRenderer{webURL: h.webURL, clock: h.clock, summaryGrace: agendaSummaryGrace}.render(feed)
 	if err != nil {
 		return renderedFeed{}, err
 	}

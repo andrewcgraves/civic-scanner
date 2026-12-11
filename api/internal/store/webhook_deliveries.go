@@ -18,7 +18,7 @@ type FanOutParams struct {
 	Lookback int64
 }
 
-func (s *Store) ListEventsAwaitingFanOut(ctx context.Context, p FanOutParams) ([]uuid.UUID, error) {
+func (s *Store) ListEventsAwaitingFanOut(ctx context.Context, p FanOutParams) ([]EventID, error) {
 	rows, err := s.pool.Query(ctx, `
 SELECT e.id FROM meeting_events e
 WHERE e.sequence > (SELECT COALESCE(max(event_sequence), 0) FROM webhook_event_fan_outs) - $2
@@ -28,7 +28,7 @@ LIMIT $1`, p.Limit, p.Lookback)
 	if err != nil {
 		return nil, fmt.Errorf("query events awaiting fan-out: %w", err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[EventID])
 	if err != nil {
 		return nil, fmt.Errorf("scan events awaiting fan-out: %w", err)
 	}
@@ -36,20 +36,20 @@ LIMIT $1`, p.Limit, p.Lookback)
 }
 
 type WebhookTarget struct {
-	SubscriptionID uuid.UUID
-	UserID         uuid.UUID
+	SubscriptionID WebhookSubscriptionID
+	UserID         UserID
 	WorkOSUserID   string
 	Plan           Plan
 	Directed       bool
 }
 
 type WebhookFanOut struct {
-	EventID  uuid.UUID
+	EventID  EventID
 	Sequence int64
 	Targets  []WebhookTarget
 }
 
-func (s *Store) WebhookFanOutTargets(ctx context.Context, eventID uuid.UUID) (WebhookFanOut, error) {
+func (s *Store) WebhookFanOutTargets(ctx context.Context, eventID EventID) (WebhookFanOut, error) {
 	fo := WebhookFanOut{EventID: eventID}
 	var agencyID uuid.UUID
 	err := s.pool.QueryRow(ctx, `SELECT e.sequence, m.agency_id FROM meeting_events e JOIN meetings m ON m.id = e.meeting_id WHERE e.id = $1`,
@@ -79,7 +79,7 @@ ORDER BY w.created_at, w.id`, agencyID)
 	return fo, nil
 }
 
-func (s *Store) ClaimWebhookFanOutTx(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, sequence int64, deliveries int) (bool, error) {
+func (s *Store) ClaimWebhookFanOutTx(ctx context.Context, tx pgx.Tx, eventID EventID, sequence int64, deliveries int) (bool, error) {
 	tag, err := tx.Exec(ctx, `
 INSERT INTO webhook_event_fan_outs (event_id, event_sequence, deliveries) VALUES ($1, $2, $3)
 ON CONFLICT (event_id) DO NOTHING`, eventID, sequence, deliveries)
@@ -90,12 +90,12 @@ ON CONFLICT (event_id) DO NOTHING`, eventID, sequence, deliveries)
 }
 
 type WebhookDelivery struct {
-	SubscriptionID   uuid.UUID
-	UserID           uuid.UUID
+	SubscriptionID   WebhookSubscriptionID
+	UserID           UserID
 	WorkOSUserID     string
 	Plan             Plan
 	URL              string
-	PayloadVersion   string
+	PayloadVersion   PayloadVersion
 	Format           WebhookFormat
 	Template         *string
 	Status           WebhookStatus
@@ -109,7 +109,7 @@ type WebhookDelivery struct {
 	Meeting          Meeting
 }
 
-func (s *Store) WebhookDelivery(ctx context.Context, subscriptionID, eventID uuid.UUID) (WebhookDelivery, error) {
+func (s *Store) WebhookDelivery(ctx context.Context, subscriptionID WebhookSubscriptionID, eventID EventID) (WebhookDelivery, error) {
 	var (
 		d       WebhookDelivery
 		payload []byte
@@ -141,8 +141,8 @@ WHERE w.id = $1`, subscriptionID, eventID).Scan(
 }
 
 type WebhookAttemptInput struct {
-	SubscriptionID uuid.UUID
-	EventID        uuid.UUID
+	SubscriptionID WebhookSubscriptionID
+	EventID        EventID
 	Attempt        int
 	StartedAt      time.Time
 	Duration       time.Duration
@@ -153,8 +153,8 @@ type WebhookAttemptInput struct {
 
 type WebhookAttempt struct {
 	ID             uuid.UUID
-	SubscriptionID uuid.UUID
-	EventID        uuid.UUID
+	SubscriptionID WebhookSubscriptionID
+	EventID        EventID
 	Attempt        int
 	StartedAt      time.Time
 	Duration       time.Duration
@@ -194,7 +194,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 	return nil
 }
 
-func (s *Store) ListWebhookAttempts(ctx context.Context, subscriptionID uuid.UUID) ([]WebhookAttempt, error) {
+func (s *Store) ListWebhookAttempts(ctx context.Context, subscriptionID WebhookSubscriptionID) ([]WebhookAttempt, error) {
 	rows, err := s.pool.Query(ctx, `
 SELECT id, subscription_id, event_id, attempt, started_at, duration_ms, status_code, error, succeeded
 FROM webhook_delivery_attempts WHERE subscription_id = $1 ORDER BY started_at DESC, attempt DESC, id`, subscriptionID)
@@ -232,7 +232,7 @@ type WebhookEventFailure struct {
 	Paused                  bool
 }
 
-func (s *Store) RecordWebhookEventFailed(ctx context.Context, subscriptionID uuid.UUID, pauseAfter int) (WebhookEventFailure, error) {
+func (s *Store) RecordWebhookEventFailed(ctx context.Context, subscriptionID WebhookSubscriptionID, pauseAfter int) (WebhookEventFailure, error) {
 	var f WebhookEventFailure
 	err := s.pool.QueryRow(ctx, `
 WITH prior AS (
@@ -256,7 +256,7 @@ RETURNING w.consecutive_failed_events, p.pause`, subscriptionID, pauseAfter).Sca
 	return f, nil
 }
 
-func (s *Store) RecordWebhookEventDelivered(ctx context.Context, subscriptionID uuid.UUID) error {
+func (s *Store) RecordWebhookEventDelivered(ctx context.Context, subscriptionID WebhookSubscriptionID) error {
 	if _, err := s.pool.Exec(ctx, `UPDATE webhook_subscriptions SET consecutive_failed_events = 0 WHERE id = $1 AND consecutive_failed_events <> 0`,
 		subscriptionID); err != nil {
 		return fmt.Errorf("reset failed webhook events: %w", err)

@@ -1,10 +1,11 @@
 import { withAuth } from "@workos-inc/authkit-nextjs";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 
 import { callApiAsUser } from "@/lib/auth/api";
 import { parseUser, type User } from "@/lib/api/guards";
-import { SESSION_STATE_HEADER, sessionCookieName } from "@/lib/auth/cookie";
+import { SESSION_STATE_HEADER } from "@/lib/auth/cookie";
 import { isSignInEnabled, notFound } from "@/lib/auth/server";
+import { hasSessionCookie } from "@/lib/auth/session";
 import type {
   SessionState,
   UserPlan,
@@ -34,7 +35,7 @@ export async function GET(): Promise<Response> {
   if (!(await isSignInEnabled())) {
     return notFound();
   }
-  if (!(await cookies()).has(sessionCookieName())) {
+  if (!(await hasSessionCookie())) {
     return sessionResponse({ signedIn: false });
   }
   const { user } = await withAuth();

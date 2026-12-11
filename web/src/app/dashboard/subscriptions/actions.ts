@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 
 import { callApiAsUser, type UserApiResult } from "@/lib/auth/api";
 import { accept, isWebhookDeliveryList } from "@/lib/api/guards";
+import { isSlug, isUuid } from "@/lib/ids";
+import { routes } from "@/lib/routes";
 
 import {
   DEFAULT_EVENT_TYPE,
@@ -15,8 +17,6 @@ import {
 } from "./deliveries";
 import { isSubscriptionsEnabled } from "./server";
 import {
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
   checkFormat,
   checkPrompt,
   checkTemplate,
@@ -24,8 +24,6 @@ import {
   checkValues,
   isCustom,
   isFormat,
-  isSlug,
-  isSubscriptionId,
   normalPrompt,
   outcomePath,
   readId,
@@ -50,7 +48,7 @@ function formFailure(
 ): FormState {
   switch (result.status) {
     case "signed-out":
-      return redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.subscriptions));
     case "not-found":
       return { kind: "gone", values };
     case "conflict":
@@ -77,7 +75,7 @@ function formFailure(
 function actionFailure(result: UserApiResult<unknown>): ActionState {
   switch (result.status) {
     case "signed-out":
-      return redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.subscriptions));
     case "not-found":
       return { kind: "gone" };
     case "payment-required":
@@ -118,7 +116,7 @@ function doneAt(
   agency: string,
 ): never {
   return redirect(
-    isSlug(agency) ? outcomePath(kind, agency) : SUBSCRIPTIONS_PATH,
+    isSlug(agency) ? outcomePath(kind, agency) : routes.subscriptions,
   );
 }
 
@@ -164,7 +162,7 @@ export async function updateSubscription(
 ): Promise<FormState> {
   const values = readValues(formData);
   const id = readId(formData);
-  if (!(await isSubscriptionsEnabled()) || !isSubscriptionId(id)) {
+  if (!(await isSubscriptionsEnabled()) || !isUuid(id)) {
     return { kind: "gone", values };
   }
   const urlError = checkUrl(values.url);
@@ -210,7 +208,7 @@ async function setStatus(
   status: "active" | "paused",
 ): Promise<ActionState> {
   const id = readId(formData);
-  if (!(await isSubscriptionsEnabled()) || !isSubscriptionId(id)) {
+  if (!(await isSubscriptionsEnabled()) || !isUuid(id)) {
     return { kind: "gone" };
   }
   const result = await callApiAsUser((api) =>
@@ -250,7 +248,7 @@ export async function deleteSubscription(
 ): Promise<ActionState> {
   const id = readId(formData);
   const { agency } = readValues(formData);
-  if (!(await isSubscriptionsEnabled()) || !isSubscriptionId(id)) {
+  if (!(await isSubscriptionsEnabled()) || !isUuid(id)) {
     return { kind: "gone" };
   }
   const result = await callApiAsUser(async (api) => {
@@ -270,7 +268,7 @@ export async function rotateSecret(
   formData: FormData,
 ): Promise<ActionState> {
   const id = readId(formData);
-  if (!(await isSubscriptionsEnabled()) || !isSubscriptionId(id)) {
+  if (!(await isSubscriptionsEnabled()) || !isUuid(id)) {
     return { kind: "gone" };
   }
   const result = await callApiAsUser((api) =>
@@ -292,7 +290,7 @@ function testFailure(
 ): TestState {
   switch (result.status) {
     case "signed-out":
-      return redirect(SUBSCRIPTIONS_SIGN_IN_PATH);
+      return redirect(routes.signIn(routes.subscriptions));
     case "not-found":
       return { kind: "gone" };
     case "payment-required":
@@ -316,7 +314,7 @@ export async function sendTest(
   formData: FormData,
 ): Promise<TestState> {
   const id = readId(formData);
-  if (!(await isSubscriptionsEnabled()) || !isSubscriptionId(id)) {
+  if (!(await isSubscriptionsEnabled()) || !isUuid(id)) {
     return { kind: "gone" };
   }
   const chosen = formData.get("type");
@@ -337,11 +335,7 @@ export async function sendTest(
 }
 
 export async function readTest(id: string, testId: string): Promise<TestState> {
-  if (
-    !(await isSubscriptionsEnabled()) ||
-    !isSubscriptionId(id) ||
-    !isSubscriptionId(testId)
-  ) {
+  if (!(await isSubscriptionsEnabled()) || !isUuid(id) || !isUuid(testId)) {
     return { kind: "gone" };
   }
   const result = await callApiAsUser(

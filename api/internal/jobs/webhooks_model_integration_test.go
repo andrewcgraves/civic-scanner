@@ -29,6 +29,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/sourcestest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
@@ -104,8 +105,8 @@ func (a modelAttempt) matches(got store.WebhookAttempt) bool {
 }
 
 type modelSubscription struct {
-	id       uuid.UUID
-	userID   uuid.UUID
+	id       store.WebhookSubscriptionID
+	userID   store.UserID
 	url      string
 	status   store.WebhookStatus
 	reason   store.WebhookPausedReason
@@ -117,11 +118,14 @@ type modelSubscription struct {
 
 func (s *modelSubscription) receives() bool { return !s.deleted && s.status == store.WebhookActive }
 
-type deliveryKey struct{ subscription, event uuid.UUID }
+type deliveryKey struct {
+	subscription store.WebhookSubscriptionID
+	event        store.EventID
+}
 
 type modelDelivery struct {
 	sub        *modelSubscription
-	event      uuid.UUID
+	event      store.EventID
 	state      rivertype.JobState
 	works      int
 	attempts   []modelAttempt
@@ -179,8 +183,8 @@ type webhookMachine struct {
 	meetingID     uuid.UUID
 	workOSIDs     []string
 	subs          []*modelSubscription
-	events        []uuid.UUID
-	fanned        map[uuid.UUID]bool
+	events        []store.EventID
+	fanned        map[store.EventID]bool
 	deliveries    []*modelDelivery
 	failurePauses *int
 }
@@ -191,7 +195,7 @@ func newWebhookMachine(rt *rapid.T, outer *testing.T, pool *pgxpool.Pool, sealer
 	suffix := uuid.NewString()
 	m := &webhookMachine{
 		tb: tb, ctx: ctx, pool: pool, st: store.New(pool), clock: sourcestest.NewClock(time.Now().UTC().Truncate(time.Microsecond)), sealer: sealer,
-		sender: &modelSender{}, queue: "webhook_model_" + suffix[:8], agencySlug: "webhook-model-" + suffix, fanned: map[uuid.UUID]bool{},
+		sender: &modelSender{}, queue: "webhook_model_" + suffix[:8], agencySlug: "webhook-model-" + suffix, fanned: map[store.EventID]bool{},
 		failurePauses: failurePauses,
 	}
 	var agencyID uuid.UUID
@@ -209,10 +213,10 @@ func newWebhookMachine(rt *rapid.T, outer *testing.T, pool *pgxpool.Pool, sealer
 	m.meetingID = meeting.ID
 
 	logger := slog.New(slog.DiscardHandler)
-	allOn := func(context.Context, string) bool { return true }
+	allOn := func(context.Context, featureflags.Key) bool { return true }
 	delivery := &webhooks.Delivery{
 		Store: m.st, Sealer: sealer, Sender: m.sender, Addresses: webhooks.AddressCheck{Allow: webhookModelNet.Contains},
-		Enabled: allOn, Now: m.clock.Now, Logger: logger,
+		Enabled: allOn, Clock: m.clock, Logger: logger,
 	}
 	driver := riverpgxv5.New(pool)
 	m.fanOut = rivertest.NewWorker(tb, driver, &river.Config{Logger: logger}, &FanOutWebhooksWorker{
@@ -320,7 +324,7 @@ func (m *webhookMachine) CreateSubscription(t *rapid.T) {
 	if _, err := m.pool.Exec(m.ctx, `UPDATE users SET plan = 'paid' WHERE id = $1`, user.ID); err != nil {
 		t.Fatal(err)
 	}
-	id, secret := uuid.New(), webhooks.NewSecret()
+	id, secret := store.WebhookSubscriptionID{UUID: uuid.New()}, webhooks.NewSecret()
 	sealed, err := m.sealer.Seal(id, secret)
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +339,7 @@ func (m *webhookMachine) CreateSubscription(t *rapid.T) {
 }
 
 func (m *webhookMachine) RecordEventAndFanOut(t *rapid.T) {
-	var event uuid.UUID
+	var event store.EventID
 	m.inTx(t, func(tx pgx.Tx) error {
 		e, err := m.st.RecordMeetingEventTx(m.ctx, tx, store.MeetingEventInput{
 			Type: store.EventAgendaPublished, MeetingID: m.meetingID,
@@ -358,7 +362,7 @@ func (m *webhookMachine) FanOutAgain(t *rapid.T) {
 	m.fanOutEvent(t, m.events[rapid.IntRange(0, len(m.events)-1).Draw(t, "event")])
 }
 
-func (m *webhookMachine) fanOutEvent(t *rapid.T, event uuid.UUID) {
+func (m *webhookMachine) fanOutEvent(t *rapid.T, event store.EventID) {
 	m.inTx(t, func(tx pgx.Tx) error {
 		res, err := m.fanOut.Work(m.ctx, m.tb, tx, FanOutWebhooksArgs{EventID: event}, &river.InsertOpts{Queue: m.queue})
 		if err == nil && res.Job.State != rivertype.JobStateCompleted {
@@ -507,7 +511,7 @@ func (m *webhookMachine) checkRequest(t *rapid.T, req webhooks.Request, d *model
 	var body struct {
 		ID uuid.UUID `json:"id"`
 	}
-	if err := json.Unmarshal(req.Body, &body); err != nil || body.ID != d.event {
+	if err := json.Unmarshal(req.Body, &body); err != nil || body.ID != d.event.UUID {
 		t.Fatalf("subscription %s: body %s does not carry event %s: %v", s.id, req.Body, d.event, err)
 	}
 }

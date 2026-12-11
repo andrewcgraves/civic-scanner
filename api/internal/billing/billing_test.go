@@ -27,7 +27,7 @@ const (
 
 type memoryStore struct {
 	mu        sync.Mutex
-	customers map[uuid.UUID]string
+	customers map[store.UserID]string
 	getErr    error
 	setErr    error
 	clearErr  error
@@ -35,15 +35,15 @@ type memoryStore struct {
 	clears    int
 }
 
-func newMemoryStore() *memoryStore { return &memoryStore{customers: map[uuid.UUID]string{}} }
+func newMemoryStore() *memoryStore { return &memoryStore{customers: map[store.UserID]string{}} }
 
-func (m *memoryStore) StripeCustomerID(_ context.Context, userID uuid.UUID) (string, error) {
+func (m *memoryStore) StripeCustomerID(_ context.Context, userID store.UserID) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.customers[userID], m.getErr
 }
 
-func (m *memoryStore) ClearStripeCustomerID(_ context.Context, userID uuid.UUID, customerID string) error {
+func (m *memoryStore) ClearStripeCustomerID(_ context.Context, userID store.UserID, customerID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.clears++
@@ -56,7 +56,7 @@ func (m *memoryStore) ClearStripeCustomerID(_ context.Context, userID uuid.UUID,
 	return nil
 }
 
-func (m *memoryStore) SetStripeCustomerID(_ context.Context, userID uuid.UUID, customerID string) (string, error) {
+func (m *memoryStore) SetStripeCustomerID(_ context.Context, userID store.UserID, customerID string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sets++
@@ -100,7 +100,7 @@ func newHarness(t *testing.T, opts ...billing.Option) harness {
 }
 
 func testUser(email string) store.User {
-	u := store.User{ID: uuid.New(), WorkOSUserID: "user_" + uuid.NewString()}
+	u := store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_" + uuid.NewString()}
 	if email != "" {
 		u.Email = &email
 	}

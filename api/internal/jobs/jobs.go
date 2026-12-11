@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"context"
 	"log/slog"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 	"github.com/riverqueue/rivercontrib/otelriver"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
@@ -25,7 +25,6 @@ import (
 )
 
 const (
-	FlagCheckAgencies   = "ingest-check-agencies"
 	defaultQueueWorkers = 10
 )
 
@@ -35,10 +34,10 @@ type Config struct {
 	Fallback       fetch.Fetcher
 	Screener       fetch.Fetcher
 	Extractor      TextExtractor
-	Clock          sources.Clock
+	Clock          clock.Clock
 	CheckHourUTC   int
 	AgendaGrace    time.Duration
-	Enabled        func(ctx context.Context, flag string) bool
+	Enabled        featureflags.Func
 	FollowUp       FollowUp
 	AgendaFollowUp AgendaFollowUp
 	Storage        storage.Store
@@ -60,7 +59,7 @@ type Config struct {
 
 func (c Config) withDefaults(logger *slog.Logger, st *store.Store) Config {
 	if c.Clock == nil {
-		c.Clock = sources.SystemClock{}
+		c.Clock = clock.UTC{}
 	}
 	if c.Enabled == nil {
 		c.Enabled = featureflags.Enabled
@@ -191,6 +190,7 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		storage:  cfg.Storage,
 		settings: cfg.Transcription,
 		enabled:  cfg.Enabled,
+		clock:    cfg.Clock,
 		tempDir:  cfg.AudioTempDir,
 	})
 	river.AddWorker(workers, &EnqueueTranscriptionsWorker{
@@ -230,7 +230,7 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		Addresses: cfg.Webhooks.Addresses,
 		WebURL:    cfg.Webhooks.PublicWebURL,
 		Enabled:   cfg.Enabled,
-		Now:       cfg.Clock.Now,
+		Clock:     cfg.Clock,
 		Logger:    logger,
 	}
 	river.AddWorker(workers, &EnqueueWebhookFanOutsWorker{

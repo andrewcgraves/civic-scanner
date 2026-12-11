@@ -30,6 +30,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 	"github.com/andrewcgraves/civic-scanner/api/internal/extract/extracttest"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -415,7 +416,7 @@ func publicAPI(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	logger := slog.New(slog.DiscardHandler)
 	h := httpapi.NewHandler(store.New(pool), logger, "test",
 		httpapi.WithPublicWebURL(pipelinePublicWebURL),
-		httpapi.WithFlags(func(context.Context, string) bool { return true }))
+		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true }))
 	srv := httptest.NewServer(httpapi.NewRouter(h, logger))
 	t.Cleanup(srv.Close)
 	return srv
@@ -849,7 +850,7 @@ func TestPipelineWithOnlyTheCheckFlagOnStoresAgendasAndCallsNothingElse(t *testi
 		Audio:         edge.downloader(t),
 		LLM:           model,
 		Transcription: jobs.Transcription{Client: transcriber, Model: "fake/transcriber"},
-		Enabled:       func(_ context.Context, name string) bool { return name == jobs.FlagCheckAgencies },
+		Enabled:       func(_ context.Context, name featureflags.Key) bool { return name == featureflags.CheckAgencies },
 	})
 
 	h.check(slug, day(0))

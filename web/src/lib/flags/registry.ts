@@ -6,7 +6,6 @@ export const FLAG_KEYS = [
   "billing",
   "meeting-pages",
   "meeting-transcripts",
-  "test-only-flag",
   "webhook-directed-prompts",
   "webhook-subscriptions",
 ] as const;

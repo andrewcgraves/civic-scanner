@@ -29,7 +29,7 @@ function renderDialog({
     <ConfirmDialog
       triggerLabel="Delete"
       triggerAccessibleName="Delete LA Metro"
-      triggerClassName="trigger"
+      triggerVariant="row"
       title="Delete the LA Metro subscription?"
       confirmLabel="Delete subscription"
       pendingLabel="Deleting…"
@@ -114,7 +114,7 @@ describe("ConfirmDialog", () => {
       <ConfirmDialog
         triggerLabel="Delete"
         triggerAccessibleName="Delete LA Metro"
-        triggerClassName="trigger"
+        triggerVariant="row"
         title="Delete the LA Metro subscription?"
         confirmLabel="Delete subscription"
         pendingLabel="Deleting…"

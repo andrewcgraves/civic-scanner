@@ -18,7 +18,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
-	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -77,8 +76,8 @@ func TestWebhookSubscriptionsAgainstPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
+	flags := func(_ context.Context, flag featureflags.Key) bool {
+		return slices.Contains([]featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithWebhookSealer(sealer), webhookAddresses)
 	strangerID := "user_integration_" + uuid.NewString()
@@ -131,7 +130,7 @@ func TestWebhookSubscriptionsAgainstPostgres(t *testing.T) {
 	if bytes.Contains(stored, []byte(created.Secret)) || bytes.Contains(stored, []byte(strings.TrimPrefix(created.Secret, webhooks.SecretPrefix))) {
 		t.Error("the secret is stored in plain text")
 	}
-	if opened, err := sealer.Open(created.Id, stored); err != nil || opened.Reveal() != created.Secret {
+	if opened, err := sealer.Open(store.WebhookSubscriptionID{UUID: created.Id}, stored); err != nil || opened.Reveal() != created.Secret {
 		t.Errorf("stored secret does not open to the returned one: %v", err)
 	}
 
@@ -171,11 +170,11 @@ func TestWebhookSubscriptionsAgainstPostgres(t *testing.T) {
 	if err := json.Unmarshal(raw, &rotated); status != http.StatusOK || err != nil || rotated.Secret == created.Secret || !rotated.SecretRotatedAt.After(created.SecretRotatedAt) {
 		t.Errorf("rotate: %d %s", status, raw)
 	}
-	sealed, err := store.New(pool).WebhookSubscriptionSecret(ctx, created.Id)
+	sealed, err := store.New(pool).WebhookSubscriptionSecret(ctx, store.WebhookSubscriptionID{UUID: created.Id})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opened, err := sealer.Open(created.Id, sealed); err != nil || opened.Reveal() != rotated.Secret {
+	if opened, err := sealer.Open(store.WebhookSubscriptionID{UUID: created.Id}, sealed); err != nil || opened.Reveal() != rotated.Secret {
 		t.Errorf("rotated secret does not open to the returned one: %v", err)
 	}
 
@@ -221,8 +220,8 @@ func TestWebhookEndpointsMustBePublicAgainstPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flags := func(_ context.Context, flag string) bool {
-		return slices.Contains([]string{featureflags.Accounts, entitlement.FlagWebhookSubscriptions}, flag)
+	flags := func(_ context.Context, flag featureflags.Key) bool {
+		return slices.Contains([]featureflags.Key{featureflags.Accounts, featureflags.WebhookSubscriptions}, flag)
 	}
 	s := newAuthServer(t, flags, httpapi.WithWebhookSealer(sealer), webhookAddresses)
 	owner := signedToken(t, s.key, "k1", s.claims(s.users, 5*time.Minute))

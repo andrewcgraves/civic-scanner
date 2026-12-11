@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing"
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -30,13 +31,13 @@ type Store interface {
 	ListPendingAgencySubmissions(ctx context.Context) ([]store.PendingAgencySubmission, error)
 	ApproveAgencySubmission(ctx context.Context, id uuid.UUID, slug string) (store.ReviewedAgency, error)
 	RejectAgencySubmission(ctx context.Context, id uuid.UUID) (store.ReviewedAgency, error)
-	ListWebhookSubscriptions(ctx context.Context, userID uuid.UUID) ([]store.WebhookSubscription, error)
+	ListWebhookSubscriptions(ctx context.Context, userID store.UserID) ([]store.WebhookSubscription, error)
 	CreateWebhookSubscription(ctx context.Context, in store.WebhookSubscriptionInput) (store.WebhookSubscription, error)
-	GetWebhookSubscription(ctx context.Context, userID, id uuid.UUID) (store.WebhookSubscription, error)
-	UpdateWebhookSubscription(ctx context.Context, userID, id uuid.UUID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error)
-	RotateWebhookSubscriptionSecret(ctx context.Context, userID, id uuid.UUID, ciphertext []byte) (store.WebhookSubscription, error)
-	DeleteWebhookSubscription(ctx context.Context, userID, id uuid.UUID) error
-	ListWebhookDeliveries(ctx context.Context, userID, subscriptionID uuid.UUID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error)
+	GetWebhookSubscription(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID) (store.WebhookSubscription, error)
+	UpdateWebhookSubscription(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID, update store.WebhookSubscriptionUpdate) (store.WebhookSubscription, error)
+	RotateWebhookSubscriptionSecret(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID, ciphertext []byte) (store.WebhookSubscription, error)
+	DeleteWebhookSubscription(ctx context.Context, userID store.UserID, id store.WebhookSubscriptionID) error
+	ListWebhookDeliveries(ctx context.Context, userID store.UserID, subscriptionID store.WebhookSubscriptionID, params store.ListWebhookDeliveriesParams) (store.WebhookDeliveryPage, error)
 	QueueWebhookTest(ctx context.Context, in store.WebhookTestRequest) (uuid.UUID, error)
 }
 
@@ -45,7 +46,7 @@ type Handler struct {
 	logger  *slog.Logger
 	version string
 	auth    Authenticator
-	enabled func(ctx context.Context, flag string) bool
+	enabled featureflags.Func
 	webURL  string
 	feeds   *feedCache
 	billing Biller
@@ -53,7 +54,7 @@ type Handler struct {
 	webhookSealer    *webhooks.Sealer
 	webhookAddresses webhooks.AddressCheck
 	webhookTestQueue store.WebhookTestQueue
-	now              func() time.Time
+	clock            clock.Clock
 
 	stripeEvents       StripeEventReceiver
 	submissionFollowUp store.SubmissionFollowUp
@@ -65,7 +66,7 @@ type HandlerOption func(*Handler)
 
 func WithAuthenticator(a Authenticator) HandlerOption { return func(h *Handler) { h.auth = a } }
 
-func WithFlags(enabled func(ctx context.Context, flag string) bool) HandlerOption {
+func WithFlags(enabled featureflags.Func) HandlerOption {
 	return func(h *Handler) { h.enabled = enabled }
 }
 
@@ -76,7 +77,7 @@ func WithSubmissionFollowUp(f store.SubmissionFollowUp) HandlerOption {
 func NewHandler(s Store, logger *slog.Logger, version string, opts ...HandlerOption) *Handler {
 	h := &Handler{
 		store: s, logger: logger, version: version, auth: &auth.Verifier{}, enabled: featureflags.Enabled, feeds: newFeedCache(), billing: &billing.Service{}, stripeEvents: &billing.Webhook{},
-		now: time.Now,
+		clock: clock.System{},
 	}
 	for _, opt := range opts {
 		opt(h)

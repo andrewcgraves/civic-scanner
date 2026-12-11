@@ -21,11 +21,11 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-func flagsSet(on ...string) func(context.Context, string) bool {
-	return func(_ context.Context, flag string) bool { return slices.Contains(on, flag) }
+func flagsSet(on ...featureflags.Key) featureflags.Func {
+	return func(_ context.Context, flag featureflags.Key) bool { return slices.Contains(on, flag) }
 }
 
-var submissionFlags = flagsSet(featureflags.Accounts, FlagAgencySubmissions)
+var submissionFlags = flagsSet(featureflags.Accounts, featureflags.AgencySubmissions)
 
 type submissionFixture struct {
 	users       *userCalls
@@ -33,9 +33,9 @@ type submissionFixture struct {
 	handler     *Handler
 }
 
-func newSubmissionFixture(a *fakeAuth, flags func(context.Context, string) bool) submissionFixture {
+func newSubmissionFixture(a *fakeAuth, flags featureflags.Func) submissionFixture {
 	f := submissionFixture{
-		users:       &userCalls{user: store.User{ID: uuid.New(), WorkOSUserID: "user_01"}},
+		users:       &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01"}},
 		submissions: &submissionCalls{},
 	}
 	if a == nil {
@@ -132,7 +132,7 @@ func TestCreateAgencySubmissionChecksTheTokenFirst(t *testing.T) {
 	}
 	for _, tt := range tests {
 		for bodyName, body := range bodies {
-			for flagName, flags := range map[string]func(context.Context, string) bool{"flags on": submissionFlags, "flags off": flagsSet()} {
+			for flagName, flags := range map[string]featureflags.Func{"flags on": submissionFlags, "flags off": flagsSet()} {
 				t.Run(tt.name+"/"+bodyName+"/"+flagName, func(t *testing.T) {
 					f := newSubmissionFixture(tt.auth, flags)
 					rec := postJSON(t, f.handler, "/v1/agency-submissions", tt.authorization, body)
@@ -158,10 +158,10 @@ func TestCreateAgencySubmissionChecksTheTokenFirst(t *testing.T) {
 }
 
 func TestCreateAgencySubmissionBehindFlags(t *testing.T) {
-	for name, flags := range map[string]func(context.Context, string) bool{
+	for name, flags := range map[string]featureflags.Func{
 		"both off":                flagsSet(),
 		"only accounts":           flagsSet(featureflags.Accounts),
-		"only agency-submissions": flagsSet(FlagAgencySubmissions),
+		"only agency-submissions": flagsSet(featureflags.AgencySubmissions),
 	} {
 		for _, body := range []string{goodSubmission, `not json`, `{"name":"x"}`} {
 			t.Run(name+"/"+body, func(t *testing.T) {

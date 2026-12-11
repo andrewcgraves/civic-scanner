@@ -11,20 +11,14 @@ import {
   PROMPT_INVALID,
   PROMPT_MAX_LENGTH,
   PROMPT_TOO_LONG,
-  NEW_SUBSCRIPTION_PATH,
-  SUBSCRIPTIONS_PATH,
-  SUBSCRIPTIONS_SIGN_IN_PATH,
   agencyName,
   checkPrompt,
   checkUrl,
   checkValues,
-  editPath,
   FORMAT_HINTS,
   checkTemplate,
   formatLabel,
   initialForm,
-  isSlug,
-  isSubscriptionId,
   normalPrompt,
   outcomePath,
   promptLength,
@@ -36,7 +30,6 @@ import {
   rejection,
   sentence,
   subscriptionOutcomePath,
-  subscriptionPath,
 } from "./state";
 import { STARTER_TEMPLATE, TEMPLATE_REQUIRED } from "./custom-template";
 
@@ -51,16 +44,6 @@ function form(values: Record<string, string | Blob>): FormData {
 }
 
 describe("paths", () => {
-  it("lives under the dashboard and signs in back to the list", () => {
-    expect(SUBSCRIPTIONS_PATH).toBe("/dashboard/subscriptions");
-    expect(NEW_SUBSCRIPTION_PATH).toBe("/dashboard/subscriptions/new");
-    expect(SUBSCRIPTIONS_SIGN_IN_PATH).toBe(
-      "/auth/sign-in?returnTo=%2Fdashboard%2Fsubscriptions",
-    );
-    expect(editPath(ID)).toBe(`/dashboard/subscriptions/${ID}/edit`);
-    expect(subscriptionPath(ID)).toBe(`/dashboard/subscriptions/${ID}`);
-  });
-
   it("names the outcome on the subscription's own page", () => {
     expect(subscriptionOutcomePath(ID, "resumed", "la-metro")).toBe(
       `/dashboard/subscriptions/${ID}?resumed=la-metro`,
@@ -152,21 +135,6 @@ describe("readValues and readId", () => {
     });
     expect(readsPrompt(data)).toBe(false);
     expect(readId(new FormData())).toBe("");
-  });
-});
-
-describe("isSubscriptionId and isSlug", () => {
-  it("accepts lower-case UUIDs only", () => {
-    expect(isSubscriptionId(ID)).toBe(true);
-    expect(isSubscriptionId(ID.toUpperCase())).toBe(false);
-    expect(isSubscriptionId("../admin")).toBe(false);
-  });
-
-  it("accepts slugs only", () => {
-    expect(isSlug("la-metro")).toBe(true);
-    expect(isSlug("La Metro")).toBe(false);
-    expect(isSlug("a".repeat(101))).toBe(false);
-    expect(isSlug("")).toBe(false);
   });
 });
 

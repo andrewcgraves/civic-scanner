@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { Button, buttonClass } from "@/components/ui/button";
+import { FIELD_CLASS, Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
+import { routes } from "@/lib/routes";
 
 import { createSubscription, updateSubscription } from "../actions";
 import {
   FIELD_LABELS,
-  SUBSCRIPTIONS_PATH,
   URL_MAX_LENGTH,
   initialForm,
   type FieldErrors,
@@ -19,7 +21,6 @@ import {
 import { FormatField } from "./format-field";
 import { PromptField } from "./prompt-field";
 import { SecretPanel } from "./secret-panel";
-import { BUTTON, INPUT } from "./styles";
 
 interface AgencyOption {
   slug: string;
@@ -78,7 +79,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
       return (
         <Notice tone="error" title="Subscriptions need the paid plan">
           Your plan has changed. Start the paid plan again from your{" "}
-          <Link href="/dashboard" className="underline">
+          <Link href={routes.dashboard} className="underline">
             dashboard
           </Link>{" "}
           to use subscriptions.
@@ -90,7 +91,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           {mode.kind === "create"
             ? "Subscriptions are not available to your account right now."
             : "This subscription no longer exists."}{" "}
-          <Link href={SUBSCRIPTIONS_PATH} className="underline">
+          <Link href={routes.subscriptions} className="underline">
             Back to subscriptions
           </Link>
         </Notice>
@@ -139,7 +140,10 @@ function CreatedPanel({
       secret={state.secret}
       footer={
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <Link href={SUBSCRIPTIONS_PATH} className={BUTTON}>
+          <Link
+            href={routes.subscriptions}
+            className={buttonClass("secondary")}
+          >
             Back to subscriptions
           </Link>
           <p className="text-sm text-ink-muted">
@@ -218,7 +222,7 @@ export function SubscriptionForm({
                 errors.agency,
                 "agency",
               )}
-              className={INPUT}
+              className={`${FIELD_CLASS} mt-1`}
             >
               {mode.agencies.map((agency) => (
                 <option key={agency.slug} value={agency.slug}>
@@ -247,10 +251,9 @@ export function SubscriptionForm({
           <p id="url-hint" className="text-sm text-ink-muted">
             {URL_HINT}
           </p>
-          <input
+          <Input
             id="url"
             name="url"
-            type="text"
             inputMode="url"
             required
             maxLength={URL_MAX_LENGTH}
@@ -260,7 +263,7 @@ export function SubscriptionForm({
             defaultValue={values.url}
             aria-invalid={errors.url === undefined ? undefined : true}
             aria-describedby={describedBy("url-hint", errors.url, "url")}
-            className={`${INPUT} font-mono`}
+            className="mt-1 font-mono"
           />
           <FieldError field="url" errors={errors} />
         </div>
@@ -287,16 +290,11 @@ export function SubscriptionForm({
           />
         ) : null}
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <button
-            type="submit"
-            disabled={pending}
-            aria-busy={pending}
-            className={BUTTON}
-          >
+          <Button type="submit" disabled={pending} aria-busy={pending}>
             {pending ? "Saving…" : submitLabel}
-          </button>
+          </Button>
           <Link
-            href={SUBSCRIPTIONS_PATH}
+            href={routes.subscriptions}
             className="inline-flex min-h-11 items-center justify-center text-sm text-accent underline underline-offset-4"
           >
             Cancel

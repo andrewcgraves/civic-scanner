@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	FlagAgencySubmissions    = "agency-submissions"
 	agencySubmissionsPattern = "/v1/agency-submissions"
 	maxRequestBodyBytes      = 16 << 10
 )
@@ -49,7 +48,7 @@ func (h *Handler) submissionGate(ctx context.Context) v1.CreateAgencySubmissionR
 		return v1.CreateAgencySubmission503JSONResponse{AuthUnavailableJSONResponse: authNotConfigured}
 	case err != nil:
 		return v1.CreateAgencySubmission503JSONResponse{AuthUnavailableJSONResponse: authUnavailable}
-	case !h.enabled(ctx, featureflags.Accounts) || !h.enabled(ctx, FlagAgencySubmissions):
+	case !h.enabled(ctx, featureflags.Accounts) || !h.enabled(ctx, featureflags.AgencySubmissions):
 		return v1.CreateAgencySubmission404JSONResponse{NotFoundJSONResponse: submissionsOff}
 	}
 	return nil

@@ -137,7 +137,7 @@ func (h *Handler) GetMe(ctx context.Context, _ v1.GetMeRequestObject) (v1.GetMeR
 		return v1.GetMedefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
 	plan := entitlement.Decide(ctx, h.enabled, entitlement.Subject{WorkOSUserID: identity.UserID, Plan: user.Plan})
-	return v1.GetMe200JSONResponse{Body: v1.User{Id: user.ID, Email: user.Email, Role: apiRole(user.Role), Plan: apiPlan(plan.Plan.IsPaid()), PlanGranted: plan.Granted, CreatedAt: user.CreatedAt.UTC()}}, nil
+	return v1.GetMe200JSONResponse{Body: v1.User{Id: user.ID.UUID, Email: user.Email, Role: apiRole(user.Role), Plan: apiPlan(plan.Plan.IsPaid()), PlanGranted: plan.Granted, CreatedAt: user.CreatedAt.UTC()}}, nil
 }
 
 func apiRole(r store.Role) v1.UserRole {

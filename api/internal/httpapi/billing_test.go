@@ -43,9 +43,9 @@ func (f *fakeBiller) OpenPortal(_ context.Context, user store.User) (string, err
 	return f.url, f.err
 }
 
-func billingFlags(accounts, billingOn bool) func(context.Context, string) bool {
-	return func(_ context.Context, flag string) bool {
-		return (flag == featureflags.Accounts && accounts) || (flag == FlagBilling && billingOn)
+func billingFlags(accounts, billingOn bool) featureflags.Func {
+	return func(_ context.Context, flag featureflags.Key) bool {
+		return (flag == featureflags.Accounts && accounts) || (flag == featureflags.Billing && billingOn)
 	}
 }
 
@@ -63,7 +63,7 @@ func post(t *testing.T, h *Handler, path, authorization string) *httptest.Respon
 
 func TestBillingRedirects(t *testing.T) {
 	for _, path := range []string{checkoutPath, portalPath} {
-		user := store.User{ID: uuid.New(), WorkOSUserID: "user_01"}
+		user := store.User{ID: store.UserID{UUID: uuid.New()}, WorkOSUserID: "user_01"}
 		calls := &userCalls{user: user}
 		b := &fakeBiller{url: "https://checkout.stripe.test/c/pay/cs_1"}
 		h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(billingFlags(true, true)), WithBilling(b))
@@ -163,7 +163,7 @@ func TestBillingMapsErrors(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(path+" "+tt.name, func(t *testing.T) {
 				b := &fakeBiller{url: "https://ignored.example", err: tt.err}
-				h := NewHandler(fakeStore{users: &userCalls{user: store.User{ID: uuid.New()}, err: tt.storeErr}}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(billingFlags(true, true)), WithBilling(b))
+				h := NewHandler(fakeStore{users: &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}}, err: tt.storeErr}}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(billingFlags(true, true)), WithBilling(b))
 				rec := post(t, h, path, "Bearer good")
 				body := decodeError(t, rec)
 				if rec.Code != tt.wantStatus || body.Code != tt.wantCode || body.Message == "" {

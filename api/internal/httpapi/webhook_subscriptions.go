@@ -52,7 +52,7 @@ func webhookEndpoint(raw string) (string, *v1.InvalidWebhookSubscriptionJSONResp
 	return url, nil
 }
 
-func (h *Handler) webhookEndpointAddress(ctx context.Context, userID uuid.UUID, url string) *v1.InvalidWebhookSubscriptionJSONResponse {
+func (h *Handler) webhookEndpointAddress(ctx context.Context, userID store.UserID, url string) *v1.InvalidWebhookSubscriptionJSONResponse {
 	problem := h.webhookAddresses.Check(ctx, url)
 	if problem == nil {
 		return nil
@@ -62,7 +62,7 @@ func (h *Handler) webhookEndpointAddress(ctx context.Context, userID uuid.UUID, 
 	return &bad
 }
 
-func webhookPayloadVersion(version *v1.WebhookPayloadVersion) (string, *v1.InvalidWebhookSubscriptionJSONResponse) {
+func webhookPayloadVersion(version *v1.WebhookPayloadVersion) (store.PayloadVersion, *v1.InvalidWebhookSubscriptionJSONResponse) {
 	if version == nil || *version == v1.WebhookPayloadV1 {
 		return store.WebhookPayloadV1, nil
 	}
@@ -120,7 +120,7 @@ func webhookTemplate(template *string) *v1.InvalidWebhookSubscriptionJSONRespons
 
 func apiWebhookSubscription(s store.WebhookSubscription) v1.WebhookSubscription {
 	sub := v1.WebhookSubscription{
-		Id:                      s.ID,
+		Id:                      s.ID.UUID,
 		Agency:                  s.AgencySlug,
 		Url:                     s.URL,
 		PayloadVersion:          v1.WebhookPayloadVersion(s.PayloadVersion),
@@ -235,7 +235,7 @@ func (h *Handler) CreateWebhookSubscription(ctx context.Context, req v1.CreateWe
 	if !h.webhookSealer.Configured() {
 		return v1.CreateWebhookSubscription503JSONResponse{WebhooksUnavailableJSONResponse: webhooksNotConfigured}, nil
 	}
-	id := uuid.New()
+	id := store.WebhookSubscriptionID{UUID: uuid.New()}
 	secret := webhooks.NewSecret()
 	sealed, err := h.webhookSealer.Seal(id, secret)
 	if err != nil {
@@ -267,7 +267,7 @@ func (h *Handler) GetWebhookSubscription(ctx context.Context, req v1.GetWebhookS
 	if err != nil {
 		return nil, err
 	}
-	sub, err := h.store.GetWebhookSubscription(ctx, user.ID, req.Id)
+	sub, err := h.store.GetWebhookSubscription(ctx, user.ID, store.WebhookSubscriptionID{UUID: req.Id})
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.GetWebhookSubscription404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
@@ -331,7 +331,7 @@ func (h *Handler) UpdateWebhookSubscription(ctx context.Context, req v1.UpdateWe
 	}
 	needsStoredTemplate := update.Format != nil && *update.Format == store.WebhookFormatCustom && update.Template == nil
 	if update.URL != nil || needsStoredTemplate {
-		current, err := h.store.GetWebhookSubscription(ctx, user.ID, req.Id)
+		current, err := h.store.GetWebhookSubscription(ctx, user.ID, store.WebhookSubscriptionID{UUID: req.Id})
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			return v1.UpdateWebhookSubscription404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
@@ -348,7 +348,7 @@ func (h *Handler) UpdateWebhookSubscription(ctx context.Context, req v1.UpdateWe
 			}
 		}
 	}
-	sub, err := h.store.UpdateWebhookSubscription(ctx, user.ID, req.Id, update)
+	sub, err := h.store.UpdateWebhookSubscription(ctx, user.ID, store.WebhookSubscriptionID{UUID: req.Id}, update)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.UpdateWebhookSubscription404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
@@ -370,7 +370,7 @@ func (h *Handler) DeleteWebhookSubscription(ctx context.Context, req v1.DeleteWe
 	if err != nil {
 		return nil, err
 	}
-	err = h.store.DeleteWebhookSubscription(ctx, user.ID, req.Id)
+	err = h.store.DeleteWebhookSubscription(ctx, user.ID, store.WebhookSubscriptionID{UUID: req.Id})
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.DeleteWebhookSubscription404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil
@@ -391,12 +391,12 @@ func (h *Handler) RotateWebhookSubscriptionSecret(ctx context.Context, req v1.Ro
 		return v1.RotateWebhookSubscriptionSecret503JSONResponse{WebhooksUnavailableJSONResponse: webhooksNotConfigured}, nil
 	}
 	secret := webhooks.NewSecret()
-	sealed, err := h.webhookSealer.Seal(req.Id, secret)
+	sealed, err := h.webhookSealer.Seal(store.WebhookSubscriptionID{UUID: req.Id}, secret)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "seal webhook secret failed", "error", err)
 		return v1.RotateWebhookSubscriptionSecretdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	sub, err := h.store.RotateWebhookSubscriptionSecret(ctx, user.ID, req.Id, sealed)
+	sub, err := h.store.RotateWebhookSubscriptionSecret(ctx, user.ID, store.WebhookSubscriptionID{UUID: req.Id}, sealed)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return v1.RotateWebhookSubscriptionSecret404JSONResponse{WebhookSubscriptionNotFoundJSONResponse: webhookNotFound}, nil

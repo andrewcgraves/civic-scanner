@@ -18,6 +18,8 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/clock"
+	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/media"
 	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -26,7 +28,6 @@ import (
 )
 
 const (
-	FlagTranscribe               = "ingest-transcribe"
 	TranscribeTempPrefix         = AudioTempPrefix + "transcribe-"
 	transcribeMaxAttempts        = 3
 	defaultTranscribeTimeout     = 2 * time.Hour
@@ -120,12 +121,12 @@ func (NoTranscriptFollowUp) TranscriptSaved(context.Context, pgx.Tx, store.Trans
 
 type EnqueueTranscribeAudio struct {
 	Queue   string
-	Enabled func(ctx context.Context, flag string) bool
+	Enabled featureflags.Func
 	Logger  *slog.Logger
 }
 
 func (e EnqueueTranscribeAudio) AudioStored(ctx context.Context, tx pgx.Tx, r store.Recording) error {
-	if e.Enabled == nil || !e.Enabled(ctx, FlagTranscribe) {
+	if e.Enabled == nil || !e.Enabled(ctx, featureflags.Transcribe) {
 		return nil
 	}
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
@@ -154,7 +155,8 @@ type TranscribeAudioWorker struct {
 	store    *store.Store
 	storage  storage.Store
 	settings Transcription
-	enabled  func(context.Context, string) bool
+	enabled  featureflags.Func
+	clock    clock.Clock
 	tempDir  string
 }
 
@@ -165,8 +167,8 @@ func (w *TranscribeAudioWorker) Timeout(*river.Job[TranscribeAudioArgs]) time.Du
 func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[TranscribeAudioArgs]) error {
 	id := job.Args.RecordingID
 	logger := w.logger.With("recording_id", id, "job_id", job.ID, "attempt", job.Attempt)
-	if !w.enabled(ctx, FlagTranscribe) {
-		logger.InfoContext(ctx, "transcription skipped: flag off", "flag", FlagTranscribe)
+	if !w.enabled(ctx, featureflags.Transcribe) {
+		logger.InfoContext(ctx, "transcription skipped: flag off", "flag", featureflags.Transcribe)
 		return nil
 	}
 	if w.settings.Client == nil {
@@ -218,7 +220,7 @@ func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[Transcr
 
 	checkpoint := newChunkCheckpoint(w.storage, logger, TranscriptObjectsPrefix(id),
 		ChunkCheckpointPrefix(id, info, CheckpointInputs{Model: w.settings.Model, ProviderOptions: w.settings.ProviderOptions}))
-	started := time.Now()
+	started := w.clock.Now()
 	t, err := w.transcribe(ctx, path, dir, checkpoint)
 	if errors.Is(err, transcribe.ErrNotConfigured) {
 		logger.InfoContext(ctx, "transcription skipped: transcription not configured")
@@ -232,7 +234,7 @@ func (w *TranscribeAudioWorker) Work(ctx context.Context, job *river.Job[Transcr
 		return w.cancel(ctx, logger, id, err)
 	}
 	logger = logger.With("audio_bytes", info.Size, "duration", t.Duration, "segments", len(in.Segments), "text_bytes", len(in.Text),
-		"took", time.Since(started).Round(time.Second), "chunks_reused", checkpoint.reused())
+		"took", w.clock.Now().Sub(started).Round(time.Second), "chunks_reused", checkpoint.reused())
 	return w.save(ctx, logger, in, checkpoint)
 }
 
