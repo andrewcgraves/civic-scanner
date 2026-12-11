@@ -23,8 +23,9 @@ help: ## List targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: install
-install: ## Install web dependencies
+install: ## Install web dependencies and the git hooks in .githooks
 	cd web && pnpm install --frozen-lockfile
+	git config core.hooksPath .githooks
 
 .PHONY: dev-db
 dev-db: ## Start local Postgres and S3-compatible object store (docker compose) and wait until healthy
