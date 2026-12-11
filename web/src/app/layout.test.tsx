@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { FlagKey } from "@/lib/flags/registry";
+
 vi.mock("next/server", () => ({ connection: () => Promise.resolve() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@/components/account-menu", () => ({
@@ -14,6 +16,8 @@ const WORKOS = {
   WORKOS_COOKIE_PASSWORD: "cookie-password-cookie-password-0",
   NEXT_PUBLIC_WORKOS_REDIRECT_URI: "https://civic.example/auth/callback",
 };
+
+const GATED_FLAG: FlagKey = "meeting-transcripts";
 
 const NO_WORKOS = {
   WORKOS_CLIENT_ID: undefined,
@@ -30,7 +34,7 @@ async function renderLayoutWithFlags(env: Record<string, string | undefined>) {
   const { useFlag } = await import("@/lib/flags/client");
 
   function Gated() {
-    return <p>{useFlag("test-only-flag") ? "on" : "off"}</p>;
+    return <p>{useFlag(GATED_FLAG) ? "on" : "off"}</p>;
   }
 
   return new DOMParser().parseFromString(
@@ -227,7 +231,7 @@ describe("RootLayout", () => {
   it("gives client components the in-memory flags", async () => {
     const doc = await renderLayoutWithFlags({
       NEXT_PUBLIC_POSTHOG_KEY: undefined,
-      NEXT_PUBLIC_FEATURE_FLAGS: "test-only-flag",
+      NEXT_PUBLIC_FEATURE_FLAGS: GATED_FLAG,
     });
 
     expect(doc.querySelector("main")?.innerHTML).toBe("<p>on</p>");
@@ -240,8 +244,8 @@ describe("RootLayout", () => {
         Promise.resolve(
           Response.json({
             flags: {
-              "test-only-flag": {
-                key: "test-only-flag",
+              [GATED_FLAG]: {
+                key: GATED_FLAG,
                 enabled: true,
                 variant: null,
                 reason: { code: "condition_match" },
