@@ -39,9 +39,8 @@ Run from the repo root. `make help` lists every target.
 
 ## Before every push
 
-Run `make prepush` before every `git push` and fix everything it reports. Do not push while it fails, and do not rely on CI to find lint errors. Commit first: `generate-check` fails on uncommitted changes under `api/` and `web/`.
-
-Run `make ci` as well when the change touches migrations, the store, jobs or anything else covered by integration tests. It runs everything CI runs and needs Docker.
+`make prepush` must pass before every push; commit first, because `generate-check` fails on uncommitted changes under `api/` and `web/`.
+When the change touches migrations, the store, jobs or anything else integration tests cover, run `make ci` too (needs Docker).
 
 ## Pull requests
 
