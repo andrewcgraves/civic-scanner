@@ -86,33 +86,44 @@ jobs:
           path: ${{ runner.temp }}/fuzz-failure
           if-no-files-found: ignore
 
-  fuzz-failure-issue:
-    needs: [fuzz-targets, fuzz]
-    if: ${{ !cancelled() && (needs.fuzz-targets.result == 'failure' || needs.fuzz.result == 'failure') }}
+  go-mutation-packages:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
+    timeout-minutes: 10
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    defaults:
+      run:
+        working-directory: api
     steps:
-      - name: Open or update the nightly fuzzing issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TITLE: Nightly fuzzing failed
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: List packages with unit tests
+        id: list
         run: |
           set -o pipefail
-          body="The nightly fuzz run failed on $(date -u +%Y-%m-%d): $RUN_URL. Each failing target uploads its input as a \`fuzz-failure-*\` artifact; add it to that package's \`testdata/fuzz\` and fix the code."
-          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq "map(select(.title == \"$TITLE\")) | first | .number // empty")
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --body "$body"
-          else
-            gh issue create --title "$TITLE" --body "$body"
+          packages=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.Dir}}{{end}}' ./internal/... |
+            jq -R -c -s --arg root "$PWD/" 'split("\n") | map(select(. != "") | ltrimstr($root) | {path: ., artifact: gsub("/"; "-")})')
+          echo "$packages" | jq .
+          if [ "$(echo "$packages" | jq length)" -eq 0 ]; then
+            echo "::error::go list found no packages with unit tests under api/internal."
+            exit 1
           fi
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
 
   go-mutation:
+    needs: go-mutation-packages
+    name: mutation ${{ matrix.package.artifact }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.go-mutation-packages.outputs.packages) }}
     defaults:
       run:
         working-directory: api
@@ -126,27 +137,28 @@ jobs:
           cache-dependency-path: api/go.sum
       - name: Install gremlins
         run: go install "github.com/go-gremlins/gremlins/cmd/gremlins@${GREMLINS_VERSION}"
-      - name: Mutation score per package
+      - name: Mutation score
+        env:
+          PACKAGE: ${{ matrix.package.path }}
         run: |
+          report="$RUNNER_TEMP/mutation.json"
           {
-            echo "## Go mutation score per package"
+            echo "## Go mutation score for \`$PACKAGE\`"
             echo
-            echo "Packages under \`api/internal\` with unit tests, run without the integration tag. A report, not a gate."
+            echo "Unit tests only, without the integration tag. A report, not a gate."
             echo
-            echo "| Package | Killed | Lived | Not covered | Efficacy | Mutant coverage |"
-            echo "| --- | ---: | ---: | ---: | ---: | ---: |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for dir in $(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.Dir}}{{end}}' ./internal/...); do
-            pkg=${dir#"$PWD"/}
-            report="$RUNNER_TEMP/mutation.json"
-            rm -f "$report"
-            if timeout 20m gremlins unleash "./$pkg" --output "$report" > "$RUNNER_TEMP/gremlins.log" 2>&1 && [ -s "$report" ]; then
-              jq -r --arg pkg "$pkg" '"| \($pkg) | \(.mutants_killed) | \(.mutants_lived) | \(.mutants_not_covered) | \(.test_efficacy * 100 | round / 100)% | \(.mutations_coverage * 100 | round / 100)% |"' "$report" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "| $pkg | | | | did not finish | |" >> "$GITHUB_STEP_SUMMARY"
-              tail -n 20 "$RUNNER_TEMP/gremlins.log"
-            fi
-          done
+          if timeout 35m gremlins unleash "./$PACKAGE" --output "$report" > "$RUNNER_TEMP/gremlins.log" 2>&1 && [ -s "$report" ]; then
+            {
+              echo "| Killed | Lived | Not covered | Efficacy | Mutant coverage |"
+              echo "| ---: | ---: | ---: | ---: | ---: |"
+              jq -r '"| \(.mutants_killed) | \(.mutants_lived) | \(.mutants_not_covered) | \(.test_efficacy * 100 | round / 100)% | \(.mutations_coverage * 100 | round / 100)% |"' "$report"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Did not finish." >> "$GITHUB_STEP_SUMMARY"
+            tail -n 20 "$RUNNER_TEMP/gremlins.log"
+            exit 1
+          fi
 
   web-mutation:
     runs-on: ubuntu-latest
@@ -194,3 +206,29 @@ jobs:
         with:
           name: web-mutation-report
           path: web/reports/mutation/
+
+  failure-issue:
+    needs: [fuzz-targets, fuzz, go-mutation-packages, go-mutation, web-mutation]
+    if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Nightly run failed
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ toJSON(needs) }}
+        run: |
+          set -o pipefail
+          jobs=$(echo "$FAILED" | jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")')
+          body="The nightly run failed on $(date -u +%Y-%m-%d) in: $jobs. $RUN_URL. A failing fuzz target uploads its input as a \`fuzz-failure-*\` artifact; add it to that package's \`testdata/fuzz\` and fix the code. A mutation job fails when it does not finish or cannot run."
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq "map(select(.title == \"$TITLE\")) | first | .number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
