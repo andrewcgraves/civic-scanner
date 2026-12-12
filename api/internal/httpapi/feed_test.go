@@ -18,6 +18,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
@@ -72,9 +74,9 @@ func goldenFeed() store.AgencyFeed {
 	}
 }
 
-func feedRouter(s Store, enabled featureflags.Func, webURL string) http.Handler {
+func feedRouter(t testing.TB, s Store, enabled featureflags.Func, webURL string) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
-	return NewRouter(NewHandler(s, logger, "test", WithFlags(enabled), WithPublicWebURL(webURL)), logger)
+	return spectest.Checked(t, NewRouter(NewHandler(s, logger, "test", WithFlags(enabled), WithPublicWebURL(webURL)), logger))
 }
 
 func serveFeed(t *testing.T, h http.Handler, method, path string, header http.Header) *httptest.ResponseRecorder {
@@ -143,7 +145,7 @@ func parseFeed(t *testing.T, body []byte) parsedFeed {
 }
 
 func TestAgencyFeedMatchesGolden(t *testing.T) {
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}}, flagOn, testWebURL)
 	rec := serveFeed(t, h, http.MethodGet, "/v1/agencies/la-metro/feed.xml", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
@@ -235,7 +237,7 @@ func TestAgencyFeedNeutralizesHostileText(t *testing.T) {
 			},
 		},
 	}
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"hostile": feed}}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"hostile": feed}}, flagOn, testWebURL)
 	rec := serveFeed(t, h, http.MethodGet, "/v1/agencies/hostile/feed.xml", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
@@ -289,7 +291,7 @@ func TestAgencyFeedNeutralizesHostileText(t *testing.T) {
 }
 
 func TestAgencyFeedConditionalRequests(t *testing.T) {
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}}, flagOn, testWebURL)
 	const path = "/v1/agencies/la-metro/feed.xml"
 	first := serveFeed(t, h, http.MethodGet, path, nil)
 	etag := first.Header().Get("ETag")
@@ -337,7 +339,7 @@ func TestAgencyFeedConditionalRequests(t *testing.T) {
 
 	changed := goldenFeed()
 	changed.Items[2].AgendaSummary = ptr("A different summary.")
-	h = feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": changed}}, flagOn, testWebURL)
+	h = feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": changed}}, flagOn, testWebURL)
 	rec := serveFeed(t, h, http.MethodGet, path, http.Header{"If-None-Match": {etag}})
 	if rec.Code != http.StatusOK || rec.Header().Get("ETag") == etag {
 		t.Errorf("after a summary changed: %d with ETag %q, want 200 and a new ETag", rec.Code, rec.Header().Get("ETag"))
@@ -348,7 +350,7 @@ func TestABackdatedChangeKeepsItsPlaceAndItsFoundTime(t *testing.T) {
 	feed := goldenFeed()
 	found := feed.Items[len(feed.Items)-1].OccurredAt.Add(-48 * time.Hour)
 	feed.Items[0].OccurredAt = found
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": feed}}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": feed}}, flagOn, testWebURL)
 	f := parseFeed(t, serveFeed(t, h, http.MethodGet, "/v1/agencies/la-metro/feed.xml", nil).Body.Bytes())
 	if len(f.Channel.Items) != 3 || f.Channel.Items[0].GUID.Value != feed.Items[0].EventID.String() {
 		t.Fatalf("items = %+v, want the sequence order kept", f.Channel.Items)
@@ -363,7 +365,7 @@ func TestABackdatedChangeKeepsItsPlaceAndItsFoundTime(t *testing.T) {
 
 func TestAgencyFeedEmpty(t *testing.T) {
 	feed := store.AgencyFeed{Agency: store.Agency{ID: uuid.New(), Slug: "quiet", Name: "Quiet Agency"}}
-	h := feedRouter(fakeStore{feeds: map[string]store.AgencyFeed{"quiet": feed}}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feeds: map[string]store.AgencyFeed{"quiet": feed}}, flagOn, testWebURL)
 	rec := serveFeed(t, h, http.MethodGet, "/v1/agencies/quiet/feed.xml", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -377,15 +379,15 @@ func TestAgencyFeedEmpty(t *testing.T) {
 func TestAgencyFeedUnavailableIsTheSame404(t *testing.T) {
 	calls := 0
 	s := fakeStore{feeds: map[string]store.AgencyFeed{"la-metro": goldenFeed()}, feedCalls: &calls}
-	unknown := serveFeed(t, feedRouter(s, flagOn, testWebURL), http.MethodGet, "/v1/agencies/nope/feed.xml", nil)
+	unknown := serveFeed(t, feedRouter(t, s, flagOn, testWebURL), http.MethodGet, "/v1/agencies/nope/feed.xml", nil)
 	if unknown.Code != http.StatusNotFound || !strings.Contains(unknown.Body.String(), `"code":"not_found"`) {
 		t.Fatalf("unknown = %d %s", unknown.Code, unknown.Body)
 	}
 	calls = 0
 	for name, h := range map[string]http.Handler{
-		"flag off":       feedRouter(s, flagOff, testWebURL),
-		"no web URL":     feedRouter(s, flagOn, ""),
-		"not configured": NewRouter(NewHandler(s, slog.New(slog.DiscardHandler), "test"), slog.New(slog.DiscardHandler)),
+		"flag off":       feedRouter(t, s, flagOff, testWebURL),
+		"no web URL":     feedRouter(t, s, flagOn, ""),
+		"not configured": spectest.Checked(t, NewRouter(NewHandler(s, slog.New(slog.DiscardHandler), "test"), slog.New(slog.DiscardHandler))),
 	} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			rec := serveFeed(t, h, method, "/v1/agencies/la-metro/feed.xml", nil)
@@ -403,7 +405,7 @@ func TestAgencyFeedUnavailableIsTheSame404(t *testing.T) {
 }
 
 func TestAgencyFeedStoreError(t *testing.T) {
-	h := feedRouter(fakeStore{feedErr: errors.New("boom")}, flagOn, testWebURL)
+	h := feedRouter(t, fakeStore{feedErr: errors.New("boom")}, flagOn, testWebURL)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		rec := serveFeed(t, h, method, "/v1/agencies/la-metro/feed.xml", nil)
 		if rec.Code != http.StatusInternalServerError {

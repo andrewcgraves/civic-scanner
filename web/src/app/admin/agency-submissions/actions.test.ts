@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  fakeUserApiClient,
+  reviewedAgencySubmission,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
   return {
     signIn: true,
     result: failed(),
-    calls: [] as unknown[],
+    calls: [] as ApiRequest[],
     redirect: vi.fn((path: string) => {
       throw new Error(`NEXT_REDIRECT ${path}`);
     }),
@@ -22,13 +27,7 @@ vi.mock("@/lib/auth/api", () => ({
   callApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    const client = {
-      POST: (path: string, init: unknown) => {
-        mocks.calls.push({ path, init });
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
+    await call(fakeUserApiClient(mocks.calls));
     return mocks.result;
   },
 }));
@@ -47,13 +46,7 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
-const REVIEWED = {
-  id: ID,
-  slug: "big-bear",
-  name: "Big Bear Transit",
-  website: "https://bigbear.example.org",
-  status: "live",
-};
+const REVIEWED = reviewedAgencySubmission({ id: ID });
 
 describe("approveSubmission", () => {
   beforeEach(() => {
@@ -73,8 +66,9 @@ describe("approveSubmission", () => {
     );
     expect(mocks.calls).toEqual([
       {
-        path: "/admin/agency-submissions/{id}/approve",
-        init: { params: { path: { id: ID } }, body: { slug: "big-bear" } },
+        method: "POST",
+        path: `/admin/agency-submissions/${ID}/approve`,
+        body: { slug: "big-bear" },
       },
     ]);
   });
@@ -176,16 +170,16 @@ describe("rejectSubmission", () => {
   });
 
   it("rejects and returns to the list", async () => {
-    mocks.result = { status: "ok", data: { ...REVIEWED, status: "rejected" } };
+    mocks.result = {
+      status: "ok",
+      data: reviewedAgencySubmission({ id: ID, status: "rejected" }),
+    };
 
     await expect(rejectSubmission(IDLE, form({ id: ID }))).rejects.toThrow(
       "NEXT_REDIRECT /admin/agency-submissions?rejected=1",
     );
     expect(mocks.calls).toEqual([
-      {
-        path: "/admin/agency-submissions/{id}/reject",
-        init: { params: { path: { id: ID } } },
-      },
+      { method: "POST", path: `/admin/agency-submissions/${ID}/reject` },
     ]);
   });
 

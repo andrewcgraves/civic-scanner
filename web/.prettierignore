@@ -2,6 +2,8 @@
 out
 build
 coverage
+reports
+.stryker-tmp
 node_modules
 pnpm-lock.yaml
 next-env.d.ts

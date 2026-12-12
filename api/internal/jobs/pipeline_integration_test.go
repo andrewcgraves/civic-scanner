@@ -24,6 +24,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -417,7 +419,7 @@ func publicAPI(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	h := httpapi.NewHandler(store.New(pool), logger, "test",
 		httpapi.WithPublicWebURL(pipelinePublicWebURL),
 		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true }))
-	srv := httptest.NewServer(httpapi.NewRouter(h, logger))
+	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(h, logger)))
 	t.Cleanup(srv.Close)
 	return srv
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
 	"github.com/andrewcgraves/civic-scanner/api/internal/entitlement"
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
@@ -188,16 +189,17 @@ func TestRouterRunsTheEntitlementGate(t *testing.T) {
 
 	calls := &userCalls{user: store.User{ID: store.UserID{UUID: uuid.New()}, Plan: store.PlanFree}}
 	h := NewHandler(fakeStore{users: calls}, slog.New(slog.DiscardHandler), "test", WithAuthenticator(goodAuth()), WithFlags(bothWebhookFlags))
+	router := spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler)), "/v1/me")
 
-	if rec := request(t, h, "/v1/me", ""); rec.Code != http.StatusUnauthorized {
+	if rec := requestThrough(router, "/v1/me", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("no token: status = %d, want 401", rec.Code)
 	}
-	rec := request(t, h, "/v1/me", "Bearer good")
+	rec := requestThrough(router, "/v1/me", "Bearer good")
 	if rec.Code != http.StatusPaymentRequired || decodeError(t, rec).Code != "payment_required" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("free: status = %d, body %s, want 402 payment_required", rec.Code, rec.Body)
 	}
 	calls.user.Plan = store.PlanPaid
-	rec = request(t, h, "/v1/me", "Bearer good")
+	rec = requestThrough(router, "/v1/me", "Bearer good")
 	var me v1.User
 	if err := json.Unmarshal(rec.Body.Bytes(), &me); rec.Code != http.StatusOK || err != nil || me.Plan != v1.Paid {
 		t.Errorf("paid: status = %d, body %s, want 200 with plan paid", rec.Code, rec.Body)

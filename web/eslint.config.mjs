@@ -13,6 +13,26 @@ const PROCESS_IMPORTS = ["process", "node:process"].map((name) => ({
   message: ENV_MESSAGE,
 }));
 
+const TEST_FILES = ["src/**/*.test.{ts,tsx}", "src/test-support/**"];
+
+const TEST_SUPPORT_IMPORTS = {
+  group: ["@/test-support/*"],
+  message: "Test support is for tests only.",
+};
+
+const restrictedImports = (patterns) => ({
+  "no-restricted-imports": ["error", { paths: PROCESS_IMPORTS, patterns }],
+});
+
+const layerImports = (files, pattern) => [
+  { files, rules: restrictedImports([pattern]) },
+  {
+    files,
+    ignores: TEST_FILES,
+    rules: restrictedImports([pattern, TEST_SUPPORT_IMPORTS]),
+  },
+];
+
 const PAGE_LINK_RULES = [
   "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > Literal[value=/^\\/(?!auth\\/)/]",
   "JSXOpeningElement[name.name='a'] > JSXAttribute[name.name='href'] > JSXExpressionContainer > Literal[value=/^\\/(?!auth\\/)/]",
@@ -86,39 +106,18 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/components/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: PROCESS_IMPORTS,
-          patterns: [
-            {
-              regex: "^(@/|(\\.\\./)+)app(/|$)",
-              message: "Components must not import from app.",
-            },
-          ],
-        },
-      ],
-    },
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: TEST_FILES,
+    rules: restrictedImports([TEST_SUPPORT_IMPORTS]),
   },
-  {
-    files: ["src/lib/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: PROCESS_IMPORTS,
-          patterns: [
-            {
-              regex: "^(@/|(\\.\\./)+)(app|components)(/|$)",
-              message: "lib must not import from app or components.",
-            },
-          ],
-        },
-      ],
-    },
-  },
+  ...layerImports(["src/components/**"], {
+    regex: "^(@/|(\\.\\./)+)app(/|$)",
+    message: "Components must not import from app.",
+  }),
+  ...layerImports(["src/lib/**"], {
+    regex: "^(@/|(\\.\\./)+)(app|components)(/|$)",
+    message: "lib must not import from app or components.",
+  }),
   {
     files: ["src/**/*.tsx"],
     ignores: ["src/components/ui/**"],
@@ -144,6 +143,8 @@ export default defineConfig([
     "out/**",
     "build/**",
     "coverage/**",
+    "reports/**",
+    ".stryker-tmp/**",
     "next-env.d.ts",
     "src/lib/api/v1.d.ts",
   ]),

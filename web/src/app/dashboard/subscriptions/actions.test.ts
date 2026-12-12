@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { components } from "@/lib/api/v1";
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  fakeUserApiClient,
+  webhookDelivery,
+  webhookDeliveryAttempt,
+  webhookDeliveryList,
+  webhookSubscription,
+  webhookSubscriptionWithSecret,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
@@ -10,7 +20,7 @@ const mocks = vi.hoisted(() => {
     result: failed(),
     deleteStatus: 204,
     headers: noHeaders(),
-    calls: [] as unknown[],
+    calls: [] as ApiRequest[],
     answers: [] as unknown[],
     redirect: vi.fn((path: string) => {
       throw new Error(`NEXT_REDIRECT ${path}`);
@@ -26,23 +36,14 @@ vi.mock("@/lib/auth/api", () => ({
   callApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    const record =
-      (method: string) =>
-      (path: string, init: unknown): Promise<unknown> => {
-        mocks.calls.push({ method, path, init });
-        return Promise.resolve({
-          response: new Response(null, {
-            status: mocks.deleteStatus,
-            headers: mocks.headers,
-          }),
-        });
-      };
-    const client = {
-      GET: record("GET"),
-      POST: record("POST"),
-      PATCH: record("PATCH"),
-      DELETE: record("DELETE"),
-    } as unknown as UserApiClient;
+    const client = fakeUserApiClient(
+      mocks.calls,
+      () =>
+        new Response(null, {
+          status: mocks.deleteStatus,
+          headers: mocks.headers,
+        }),
+    );
     mocks.answers.push(await call(client));
     return mocks.result;
   },
@@ -65,22 +66,12 @@ const { FORM_ERROR, IDLE_ACTION, initialForm } = await import("./state");
 const ID = "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10";
 const IDLE_FORM = initialForm({});
 const URL = "https://hooks.example.org/civic";
-const SUBSCRIPTION = {
-  id: ID,
-  agency: "la-metro",
-  url: URL,
-  payloadVersion: "v1",
-  format: "standard",
-  template: null,
-  status: "active",
-  pausedReason: null,
-  pausedAt: null,
-  consecutiveFailedEvents: 0,
-  createdAt: "2026-11-03T18:00:00Z",
-  updatedAt: "2026-11-03T18:00:00Z",
-  secretRotatedAt: "2026-11-03T18:00:00Z",
-};
+const SUBSCRIPTION = webhookSubscription({ id: ID, url: URL });
 const SECRET = "whsec_c2VjcmV0";
+const WITH_SECRET = webhookSubscriptionWithSecret({
+  ...SUBSCRIPTION,
+  secret: SECRET,
+});
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -104,7 +95,7 @@ describe("createSubscription", () => {
   const VALUES = { agency: "la-metro", url: ` ${URL} `, format: "discord" };
 
   it("creates the subscription and hands back its secret once", async () => {
-    mocks.result = { status: "ok", data: { ...SUBSCRIPTION, secret: SECRET } };
+    mocks.result = { status: "ok", data: WITH_SECRET };
 
     expect(await createSubscription(IDLE_FORM, form(VALUES))).toEqual({
       kind: "created",
@@ -116,7 +107,7 @@ describe("createSubscription", () => {
       {
         method: "POST",
         path: "/webhook-subscriptions",
-        init: { body: { agency: "la-metro", url: URL, format: "discord" } },
+        body: { agency: "la-metro", url: URL, format: "discord" },
       },
     ]);
   });
@@ -165,14 +156,14 @@ describe("createSubscription", () => {
   });
 
   it("sends the standard format when none is chosen", async () => {
-    mocks.result = { status: "ok", data: { ...SUBSCRIPTION, secret: SECRET } };
+    mocks.result = { status: "ok", data: WITH_SECRET };
 
     await createSubscription(IDLE_FORM, form({ agency: "la-metro", url: URL }));
     expect(mocks.calls).toEqual([
       {
         method: "POST",
         path: "/webhook-subscriptions",
-        init: { body: { agency: "la-metro", url: URL, format: "standard" } },
+        body: { agency: "la-metro", url: URL, format: "standard" },
       },
     ]);
   });
@@ -246,12 +237,11 @@ describe("directed prompts in createSubscription", () => {
   const VALUES = { agency: "la-metro", url: URL, format: "standard" };
 
   function body() {
-    return (mocks.calls[0] as { init: { body: unknown } } | undefined)?.init
-      .body;
+    return mocks.calls[0]?.body;
   }
 
   it("sends the prompt trimmed, with line breaks as the API keeps them", async () => {
-    mocks.result = { status: "ok", data: { ...SUBSCRIPTION, secret: SECRET } };
+    mocks.result = { status: "ok", data: WITH_SECRET };
 
     await createSubscription(
       IDLE_FORM,
@@ -270,7 +260,7 @@ describe("directed prompts in createSubscription", () => {
     ["the field is blank", { prompt: "  \r\n " }],
     ["the form has no prompt field", {}],
   ])("sends no prompt when %s", async (_case, extra) => {
-    mocks.result = { status: "ok", data: { ...SUBSCRIPTION, secret: SECRET } };
+    mocks.result = { status: "ok", data: WITH_SECRET };
 
     await createSubscription(IDLE_FORM, form({ ...VALUES, ...extra }));
 
@@ -338,11 +328,8 @@ describe("updateSubscription", () => {
     expect(mocks.calls).toEqual([
       {
         method: "PATCH",
-        path: "/webhook-subscriptions/{id}",
-        init: {
-          params: { path: { id: ID } },
-          body: { url: URL, format: "slack", prompt: "" },
-        },
+        path: `/webhook-subscriptions/${ID}`,
+        body: { url: URL, format: "slack", prompt: "" },
       },
     ]);
   });
@@ -357,7 +344,7 @@ describe("updateSubscription", () => {
       ),
     ).rejects.toThrow("NEXT_REDIRECT");
     expect(mocks.calls).toMatchObject([
-      { init: { body: { url: URL, format: "slack", prompt: "Blue Line" } } },
+      { body: { url: URL, format: "slack", prompt: "Blue Line" } },
     ]);
   });
 
@@ -387,17 +374,17 @@ describe("updateSubscription", () => {
     expect(mocks.calls).toEqual([
       {
         method: "PATCH",
-        path: "/webhook-subscriptions/{id}",
-        init: {
-          params: { path: { id: ID } },
-          body: { url: URL, format: "slack" },
-        },
+        path: `/webhook-subscriptions/${ID}`,
+        body: { url: URL, format: "slack" },
       },
     ]);
   });
 
   it("returns to the plain list when the answer has an odd agency", async () => {
-    mocks.result = { status: "ok", data: { ...SUBSCRIPTION, agency: "Odd" } };
+    mocks.result = {
+      status: "ok",
+      data: webhookSubscription({ ...SUBSCRIPTION, agency: "Odd" }),
+    };
 
     await expect(updateSubscription(IDLE_FORM, form(VALUES))).rejects.toThrow(
       "NEXT_REDIRECT /dashboard/subscriptions",
@@ -453,7 +440,7 @@ describe("pauseSubscription and resumeSubscription", () => {
   it("pauses and returns to the list", async () => {
     mocks.result = {
       status: "ok",
-      data: { ...SUBSCRIPTION, status: "paused" },
+      data: webhookSubscription({ ...SUBSCRIPTION, status: "paused" }),
     };
 
     await expect(
@@ -462,8 +449,8 @@ describe("pauseSubscription and resumeSubscription", () => {
     expect(mocks.calls).toEqual([
       {
         method: "PATCH",
-        path: "/webhook-subscriptions/{id}",
-        init: { params: { path: { id: ID } }, body: { status: "paused" } },
+        path: `/webhook-subscriptions/${ID}`,
+        body: { status: "paused" },
       },
     ]);
   });
@@ -479,8 +466,8 @@ describe("pauseSubscription and resumeSubscription", () => {
     expect(mocks.calls).toEqual([
       {
         method: "PATCH",
-        path: "/webhook-subscriptions/{id}",
-        init: { params: { path: { id: ID } }, body: { status: "active" } },
+        path: `/webhook-subscriptions/${ID}`,
+        body: { status: "active" },
       },
     ]);
   });
@@ -501,7 +488,7 @@ describe("pauseSubscription and resumeSubscription", () => {
   it("returns to the plain list when the answer has an odd agency", async () => {
     mocks.result = {
       status: "ok",
-      data: { ...SUBSCRIPTION, agency: "Not A Slug" },
+      data: webhookSubscription({ ...SUBSCRIPTION, agency: "Not A Slug" }),
     };
 
     await expect(
@@ -553,8 +540,7 @@ describe("deleteSubscription", () => {
     expect(mocks.calls).toEqual([
       {
         method: "DELETE",
-        path: "/webhook-subscriptions/{id}",
-        init: { params: { path: { id: ID } } },
+        path: `/webhook-subscriptions/${ID}`,
       },
     ]);
   });
@@ -588,7 +574,7 @@ describe("deleteSubscription", () => {
 
 describe("rotateSecret", () => {
   it("rotates and hands back the new secret", async () => {
-    mocks.result = { status: "ok", data: { ...SUBSCRIPTION, secret: SECRET } };
+    mocks.result = { status: "ok", data: WITH_SECRET };
 
     expect(await rotateSecret(IDLE_ACTION, form({ id: ID }))).toEqual({
       kind: "rotated",
@@ -597,8 +583,7 @@ describe("rotateSecret", () => {
     expect(mocks.calls).toEqual([
       {
         method: "POST",
-        path: "/webhook-subscriptions/{id}/secret",
-        init: { params: { path: { id: ID } } },
+        path: `/webhook-subscriptions/${ID}/secret`,
       },
     ]);
   });
@@ -631,7 +616,7 @@ describe("sendTest", () => {
   const RESULT = {
     id: "5b1c7d2e-0000-4000-8000-000000000001",
     type: "agenda_changed",
-  };
+  } satisfies components["schemas"]["WebhookTestQueued"];
 
   it("queues the chosen event type and hands back the test's id", async () => {
     mocks.result = { status: "ok", data: RESULT };
@@ -642,11 +627,8 @@ describe("sendTest", () => {
     expect(mocks.calls).toEqual([
       {
         method: "POST",
-        path: "/webhook-subscriptions/{id}/test",
-        init: {
-          params: { path: { id: ID } },
-          body: { type: "agenda_changed" },
-        },
+        path: `/webhook-subscriptions/${ID}/test`,
+        body: { type: "agenda_changed" },
       },
     ]);
   });
@@ -657,11 +639,7 @@ describe("sendTest", () => {
     await sendTest(IDLE_TEST, form({ id: ID, type: "meeting_moved" }));
 
     expect(mocks.calls).toEqual([
-      expect.objectContaining({
-        init: expect.objectContaining({
-          body: { type: "agenda_published" },
-        }) as unknown,
-      }),
+      expect.objectContaining({ body: { type: "agenda_published" } }),
     ]);
   });
 
@@ -709,15 +687,12 @@ describe("sendTest", () => {
 
 describe("readTest", () => {
   const TEST_ID = "5b1c7d2e-0000-4000-8000-000000000001";
-  const ATTEMPT = {
-    attempt: 1,
+  const ATTEMPT = webhookDeliveryAttempt({
     startedAt: "2026-11-20T18:14:00Z",
-    durationMs: 182,
     statusCode: 500,
-    error: null,
     succeeded: false,
-  };
-  const LOGGED = {
+  });
+  const LOGGED = webhookDelivery({
     eventId: TEST_ID,
     type: "agenda_published",
     meeting: {
@@ -730,12 +705,12 @@ describe("readTest", () => {
     firstAttemptAt: ATTEMPT.startedAt,
     lastAttemptAt: ATTEMPT.startedAt,
     attempts: [ATTEMPT],
-  };
+  });
 
   it("reads the newest page of the log for the test's result", async () => {
     mocks.result = {
       status: "ok",
-      data: { deliveries: [LOGGED], nextCursor: null },
+      data: webhookDeliveryList({ deliveries: [LOGGED] }),
     };
 
     expect(await readTest(ID, TEST_ID)).toEqual({
@@ -745,8 +720,7 @@ describe("readTest", () => {
     expect(mocks.calls).toEqual([
       {
         method: "GET",
-        path: "/webhook-subscriptions/{id}/deliveries",
-        init: { params: { path: { id: ID }, query: { limit: 20 } } },
+        path: `/webhook-subscriptions/${ID}/deliveries?limit=20`,
       },
     ]);
   });
@@ -792,7 +766,10 @@ describe("readTest", () => {
 
 describe("custom templates", () => {
   const TEMPLATE = '{\n  "title": "{{meeting.title}}"\n}';
-  const CREATED = { ...SUBSCRIPTION, format: "custom", secret: SECRET };
+  const CREATED = webhookSubscriptionWithSecret({
+    ...WITH_SECRET,
+    format: "custom",
+  });
 
   it("sends the template, with plain line breaks, only for custom", async () => {
     mocks.result = { status: "ok", data: CREATED };
@@ -817,10 +794,10 @@ describe("custom templates", () => {
     );
 
     expect(mocks.calls).toMatchObject([
-      { init: { body: { format: "custom", template: TEMPLATE } } },
-      { init: { body: { format: "slack" } } },
+      { body: { format: "custom", template: TEMPLATE } },
+      { body: { format: "slack" } },
     ]);
-    expect(mocks.calls[1]).not.toHaveProperty("init.body.template");
+    expect(mocks.calls[1]).not.toHaveProperty("body.template");
   });
 
   it("checks for a template before calling the API", async () => {
@@ -881,7 +858,7 @@ describe("custom templates", () => {
     );
 
     expect(mocks.calls).toMatchObject([
-      { init: { body: { format: "custom", template } } },
+      { body: { format: "custom", template } },
     ]);
     expect(state).toMatchObject({
       kind: "invalid",
@@ -903,7 +880,10 @@ describe("previewTemplate", () => {
   it("renders against the chosen event and agency", async () => {
     mocks.result = {
       status: "ok",
-      data: { type: "agenda_changed", body: '{"title":"Sample"}' },
+      data: {
+        type: "agenda_changed",
+        body: '{"title":"Sample"}',
+      } satisfies components["schemas"]["WebhookTemplatePreview"],
     };
 
     expect(
@@ -921,12 +901,10 @@ describe("previewTemplate", () => {
       {
         method: "POST",
         path: "/webhook-templates/preview",
-        init: {
-          body: {
-            template: TEMPLATE,
-            type: "agenda_changed",
-            agency: "la-metro",
-          },
+        body: {
+          template: TEMPLATE,
+          type: "agenda_changed",
+          agency: "la-metro",
         },
       },
     ]);
@@ -935,7 +913,10 @@ describe("previewTemplate", () => {
   it("falls back to the default event and the sample agency", async () => {
     mocks.result = {
       status: "ok",
-      data: { type: "agenda_published", body: "{}" },
+      data: {
+        type: "agenda_published",
+        body: "{}",
+      } satisfies components["schemas"]["WebhookTemplatePreview"],
     };
 
     await previewTemplate({
@@ -945,9 +926,9 @@ describe("previewTemplate", () => {
     });
 
     expect(mocks.calls).toMatchObject([
-      { init: { body: { template: TEMPLATE, type: "agenda_published" } } },
+      { body: { template: TEMPLATE, type: "agenda_published" } },
     ]);
-    expect(mocks.calls[0]).not.toHaveProperty("init.body.agency");
+    expect(mocks.calls[0]).not.toHaveProperty("body.agency");
   });
 
   it("calls nothing for an empty or oversized template", async () => {

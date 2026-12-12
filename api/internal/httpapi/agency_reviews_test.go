@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -41,7 +43,7 @@ func reviewRequest(t *testing.T, h *Handler, method, path, body, authorization s
 		req.Header.Set("Authorization", authorization)
 	}
 	rec := httptest.NewRecorder()
-	NewRouter(h, slog.New(slog.DiscardHandler)).ServeHTTP(rec, req)
+	spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler))).ServeHTTP(rec, req)
 	return rec
 }
 

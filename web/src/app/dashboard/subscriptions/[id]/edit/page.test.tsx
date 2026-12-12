@@ -2,6 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  fakeUserApiClient,
+  webhookSubscription,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
@@ -9,7 +14,7 @@ const mocks = vi.hoisted(() => {
     required: [] as string[],
     prompts: false,
     result: failed(),
-    calls: [] as unknown[],
+    calls: [] as ApiRequest[],
     notFound: vi.fn(() => {
       throw new Error("NEXT_NOT_FOUND");
     }),
@@ -36,13 +41,7 @@ vi.mock("@/lib/auth/api", () => ({
   readApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    const client = {
-      GET: (path: string, init: unknown) => {
-        mocks.calls.push({ path, init });
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
+    await call(fakeUserApiClient(mocks.calls));
     return mocks.result;
   },
 }));
@@ -61,12 +60,7 @@ vi.mock("../../_components/subscription-form", () => ({
 const { default: EditSubscriptionPage, metadata } = await import("./page");
 
 const ID = "8b0e6c43-3f3b-4f39-9a31-2a1f7c1a9e10";
-const SUBSCRIPTION = {
-  id: ID,
-  agency: "la-metro",
-  url: "https://hooks.example.org/civic",
-  format: "slack",
-};
+const SUBSCRIPTION = webhookSubscription({ id: ID, format: "slack" });
 
 async function renderPage(id = ID) {
   return render(
@@ -96,17 +90,14 @@ describe("EditSubscriptionPage", () => {
 
     expect(mocks.required).toEqual(["subscriptions"]);
     expect(mocks.calls).toEqual([
-      {
-        path: "/webhook-subscriptions/{id}",
-        init: { params: { path: { id: ID } } },
-      },
+      { method: "GET", path: `/webhook-subscriptions/${ID}` },
     ]);
     expect(
       screen.getByRole("heading", { level: 1, name: "Edit LA Metro" }),
     ).toBeVisible();
     expect(
       screen.getByText(
-        `form ${JSON.stringify({ kind: "edit", id: ID, agency: "la-metro", agencyName: "LA Metro", url: SUBSCRIPTION.url, format: "slack", prompt: "" })}`,
+        `form ${JSON.stringify({ kind: "edit", id: ID, agency: "la-metro", agencyName: "LA Metro", url: SUBSCRIPTION.url, format: "slack", template: null, prompt: "" })}`,
       ),
     ).toBeVisible();
   });
@@ -114,7 +105,11 @@ describe("EditSubscriptionPage", () => {
   it("hands the saved template to the form", async () => {
     mocks.result = {
       status: "ok",
-      data: { ...SUBSCRIPTION, format: "custom", template: "{}" },
+      data: webhookSubscription({
+        ...SUBSCRIPTION,
+        format: "custom",
+        template: "{}",
+      }),
     };
 
     await renderPage();
@@ -128,7 +123,7 @@ describe("EditSubscriptionPage", () => {
     mocks.prompts = true;
     mocks.result = {
       status: "ok",
-      data: { ...SUBSCRIPTION, prompt: "Fare changes" },
+      data: webhookSubscription({ ...SUBSCRIPTION, prompt: "Fare changes" }),
     };
 
     await renderPage();

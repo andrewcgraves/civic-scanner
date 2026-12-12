@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
@@ -28,7 +30,7 @@ func newFeedServer(t *testing.T, pool *pgxpool.Pool) *httptest.Server {
 	h := httpapi.NewHandler(store.New(pool), logger, "test",
 		httpapi.WithPublicWebURL("https://civic.example"),
 		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true }))
-	srv := httptest.NewServer(httpapi.NewRouter(h, logger))
+	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(h, logger)))
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -189,7 +191,7 @@ func TestAgencyFeedNotFoundAgainstPostgres(t *testing.T) {
 		}
 	}
 
-	dark := httptest.NewServer(httpapi.NewRouter(httpapi.NewHandler(store.New(pool), slog.New(slog.DiscardHandler), "test"), slog.New(slog.DiscardHandler)))
+	dark := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(httpapi.NewHandler(store.New(pool), slog.New(slog.DiscardHandler), "test"), slog.New(slog.DiscardHandler))))
 	t.Cleanup(dark.Close)
 	seedAgency(t, pool, "it-feed-dark", "live")
 	if resp, body := feedRequest(t, http.MethodGet, dark.URL+"/v1/agencies/it-feed-dark/feed.xml", ""); resp.StatusCode != http.StatusNotFound || body != unknown {

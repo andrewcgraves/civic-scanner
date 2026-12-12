@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -155,7 +157,7 @@ func (f fakeStore) ListMeetings(_ context.Context, agencyID uuid.UUID, params st
 
 func get(t *testing.T, s Store, path string, out any) int {
 	t.Helper()
-	router := NewRouter(NewHandler(s, slog.New(slog.DiscardHandler), "test"), slog.New(slog.DiscardHandler))
+	router := spectest.Checked(t, NewRouter(NewHandler(s, slog.New(slog.DiscardHandler), "test"), slog.New(slog.DiscardHandler)))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 	if out != nil {

@@ -23,7 +23,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/**/*.d.ts"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.d.ts",
+        "src/test-support/**",
+      ],
       reporter: ["text", "html", "lcov", "json-summary"],
       reportsDirectory: "coverage",
       thresholds,

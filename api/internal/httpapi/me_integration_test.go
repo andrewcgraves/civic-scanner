@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
@@ -95,7 +97,7 @@ func newAuthServer(t *testing.T, flags featureflags.Func, opts ...httpapi.Handle
 	pool := testdb.Pool(t)
 	logger := slog.New(slog.DiscardHandler)
 	h := httpapi.NewHandler(store.New(pool), logger, "test", append([]httpapi.HandlerOption{httpapi.WithAuthenticator(verifier), httpapi.WithFlags(flags)}, opts...)...)
-	srv := httptest.NewServer(httpapi.NewRouter(h, logger))
+	srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(h, logger)))
 	t.Cleanup(srv.Close)
 
 	workosID := "user_integration_" + uuid.NewString()

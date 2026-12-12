@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 	"github.com/open-feature/go-sdk/openfeature"
 
@@ -50,7 +52,10 @@ func flagsOn(on bool) featureflags.Func {
 
 func request(t *testing.T, h *Handler, path, authorization string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(h, slog.New(slog.DiscardHandler))
+	return requestThrough(spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler))), path, authorization)
+}
+
+func requestThrough(router http.Handler, path, authorization string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)

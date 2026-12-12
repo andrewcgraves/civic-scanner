@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/auth"
@@ -51,7 +53,7 @@ func billingFlags(accounts, billingOn bool) featureflags.Func {
 
 func post(t *testing.T, h *Handler, path, authorization string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(h, slog.New(slog.DiscardHandler))
+	router := spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler)))
 	req := httptest.NewRequest(http.MethodPost, path, nil)
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)

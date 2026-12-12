@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 )
 
@@ -48,16 +50,16 @@ func TestRecovererRepanicsOnAbortHandler(t *testing.T) {
 	t.Error("expected http.ErrAbortHandler to propagate")
 }
 
-func serveRequest(method, path string) *httptest.ResponseRecorder {
+func serveRequest(t testing.TB, method, path string) *httptest.ResponseRecorder {
 	logger := slog.New(slog.DiscardHandler)
 	rec := httptest.NewRecorder()
-	NewRouter(NewHandler(fakeStore{}, logger, "test"), logger).ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+	spectest.Checked(t, NewRouter(NewHandler(fakeStore{}, logger, "test"), logger)).ServeHTTP(rec, httptest.NewRequest(method, path, nil))
 	return rec
 }
 
 func TestRouterRejectsWrongMethodWithErrorJSON(t *testing.T) {
 	for _, path := range []string{"/v1/agencies", "/v1/healthz", "/v1/agencies/la-metro", "/v1/agencies/la-metro/meetings"} {
-		rec := serveRequest(http.MethodPost, path)
+		rec := serveRequest(t, http.MethodPost, path)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("POST %s status = %d, want 405", path, rec.Code)
@@ -76,7 +78,7 @@ func TestRouterRejectsWrongMethodWithErrorJSON(t *testing.T) {
 }
 
 func TestRouterRejectsUnknownPathWithErrorJSON(t *testing.T) {
-	rec := serveRequest(http.MethodGet, "/v1/nope")
+	rec := serveRequest(t, http.MethodGet, "/v1/nope")
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)

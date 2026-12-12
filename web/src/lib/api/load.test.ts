@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { agency, meetingDetail, meetingList } from "@/test-support/api";
+
 const next = vi.hoisted(() => ({
   connection: vi.fn(() => Promise.resolve()),
   notFound: vi.fn(() => {
@@ -10,24 +12,11 @@ const next = vi.hoisted(() => ({
 vi.mock("next/server", () => ({ connection: next.connection }));
 vi.mock("next/navigation", () => ({ notFound: next.notFound }));
 
-const AGENCY = {
-  id: "6e37b2a6-08c1-4ac7-9374-a859aa9fb342",
-  slug: "la-metro",
-  name: "LA Metro",
-  website: "https://www.metro.net",
-};
+const AGENCY = agency();
 
 const MEETING_ID = "ad3d45f8-3ca9-4831-af75-0cd359f2f44a";
 
-const MEETING = {
-  id: MEETING_ID,
-  agency: AGENCY,
-  title: "Regular Board Meeting",
-  startsAt: "2027-01-20T17:00:00Z",
-  status: "scheduled",
-  agenda: null,
-  recordings: [],
-};
+const MEETING = meetingDetail({ id: MEETING_ID, agency: AGENCY });
 
 async function loadWith(respond: (request: Request) => Promise<Response>) {
   const fetchMock = vi.fn(respond);
@@ -73,7 +62,7 @@ describe("API loaders", () => {
   });
 
   it("load a page of an agency's meetings with cursor and limit", async () => {
-    const page = { meetings: [], nextCursor: null };
+    const page = meetingList();
     const { loadAgencyMeetings, requests } = await loadWith(ok(page));
 
     expect(await loadAgencyMeetings("la-metro", "abc", 20)).toEqual({
@@ -86,9 +75,7 @@ describe("API loaders", () => {
   });
 
   it("load the first page of meetings without query parameters", async () => {
-    const { loadAgencyMeetings, requests } = await loadWith(
-      ok({ meetings: [], nextCursor: null }),
-    );
+    const { loadAgencyMeetings, requests } = await loadWith(ok(meetingList()));
 
     await loadAgencyMeetings("la-metro");
 
@@ -203,7 +190,7 @@ describe("API loaders", () => {
     const { loadAgencyMeetings, requests } = await loadWith((request) =>
       request.signal.aborted
         ? Promise.reject(request.signal.reason as Error)
-        : ok({ meetings: [], nextCursor: null })(),
+        : ok(meetingList())(),
     );
 
     expect(

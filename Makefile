@@ -192,6 +192,10 @@ coverage-api-unit: ## api unit coverage, reported only
 coverage-web: ## web unit coverage; fails below the thresholds in web/
 	cd web && pnpm test:coverage
 
+.PHONY: smoke
+smoke: install ## Boot the seeded stack on random ports (needs Docker) and check the public pages render the seed
+	.github/scripts/smoke.sh
+
 .PHONY: prepush
 prepush: install lint test generate-check build ## Run before every push: install, every linter, unit tests, codegen drift, build (no Docker)
 

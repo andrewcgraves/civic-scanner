@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
@@ -251,7 +253,7 @@ func (e webhookEnv) do(t *testing.T, method, path, authorization, body string) *
 		req.Header.Set("Authorization", authorization)
 	}
 	rec := httptest.NewRecorder()
-	NewRouter(e.h, slog.New(slog.DiscardHandler)).ServeHTTP(rec, req)
+	spectest.Checked(t, NewRouter(e.h, slog.New(slog.DiscardHandler))).ServeHTTP(rec, req)
 	return rec
 }
 

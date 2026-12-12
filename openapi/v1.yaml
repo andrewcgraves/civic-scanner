@@ -2111,6 +2111,7 @@ components:
           description: Whether the receiver answered with a 2xx.
     WebhookTestInput:
       type: object
+      nullable: true
       properties:
         type:
           $ref: "#/components/schemas/WebhookEventType"

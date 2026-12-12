@@ -21,6 +21,8 @@ The files it skips are the generated files, which are never edited by hand, and 
 
 Change the API in `openapi/v1.yaml`, run `make generate`, and commit the spec and the generated code together; CI fails on any drift.
 
+CI fails a pull request whose spec breaks the base branch's contract. For a deliberate break, add each line oasdiff reports (`METHOD /path message`) to `openapi/breaking-changes.txt` in the same pull request.
+
 ## Commands
 
 Run from the repo root. `make help` lists every target.

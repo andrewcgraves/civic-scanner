@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  agency as agencyFixture,
+  meetingList,
+  meetingSummary,
+} from "@/test-support/api";
+
 const mocks = vi.hoisted(() => ({ loadAgencyMeetings: vi.fn() }));
 
 vi.mock("./load", () => ({
@@ -10,15 +16,14 @@ vi.mock("./load", () => ({
 import { findComingSoon, MAX_COMING_SOON_LOOKUPS } from "./coming-soon";
 
 function agency(slug: string) {
-  return { id: `id-${slug}`, slug, name: slug, website: "https://example.org" };
+  return agencyFixture({ id: `id-${slug}`, slug, name: slug });
 }
 
 const page = (count: number) => ({
   ok: true,
-  data: {
-    meetings: Array.from({ length: count }, () => ({})),
-    nextCursor: null,
-  },
+  data: meetingList({
+    meetings: Array.from({ length: count }, () => meetingSummary()),
+  }),
 });
 
 afterEach(() => {

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/stripe/stripe-go/v87/webhook"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/billing"
@@ -69,7 +71,7 @@ func postStripeEvent(t *testing.T, h *Handler, body []byte, signature string, ex
 		f(req)
 	}
 	rec := httptest.NewRecorder()
-	NewRouter(h, slog.New(slog.DiscardHandler)).ServeHTTP(rec, req)
+	spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler))).ServeHTTP(rec, req)
 	return rec
 }
 
@@ -219,7 +221,7 @@ func TestStripeWebhookMapsReceiverErrors(t *testing.T) {
 func TestStripeWebhookOnlyTakesPost(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, stripeWebhookPath, nil)
 	rec := httptest.NewRecorder()
-	NewRouter(webhookHandler(&recordingEvents{}), slog.New(slog.DiscardHandler)).ServeHTTP(rec, req)
+	spectest.Checked(t, NewRouter(webhookHandler(&recordingEvents{}), slog.New(slog.DiscardHandler))).ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != http.MethodPost {
 		t.Errorf("status %d, Allow %q", rec.Code, rec.Header().Get("Allow"))
 	}

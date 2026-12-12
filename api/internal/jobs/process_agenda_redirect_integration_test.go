@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/riverqueue/river"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
@@ -107,8 +109,8 @@ func TestProcessAgendaStoresTheStableURLNotTheRedirectTarget(t *testing.T) {
 		t.Fatalf("versions = %+v, want one with source url %s", versions, stableURL)
 	}
 
-	api := httptest.NewServer(httpapi.NewRouter(httpapi.NewHandler(store.New(pool), slog.New(slog.DiscardHandler), "test",
-		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true })), slog.New(slog.DiscardHandler)))
+	api := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(httpapi.NewHandler(store.New(pool), slog.New(slog.DiscardHandler), "test",
+		httpapi.WithFlags(func(context.Context, featureflags.Key) bool { return true })), slog.New(slog.DiscardHandler))))
 	t.Cleanup(api.Close)
 	resp, err := http.Get(api.URL + "/v1/meetings/" + meeting.ID.String())
 	if err != nil {

@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -362,7 +364,7 @@ func TestWebhookTestLimitHoldsAcrossReplicas(t *testing.T) {
 			httpapi.WithAuthenticator(first.verifier), httpapi.WithFlags(webhookFlagsOn), httpapi.WithWebhookSealer(sealer),
 			httpapi.WithWebhookAddressCheck(webhooks.AddressCheck{Allow: netip.Addr.IsLoopback}),
 			httpapi.WithWebhookTestQueue(jobs.EnqueueWebhookTest{Client: queue.Client, Queue: queue.Queue}))
-		srv := httptest.NewServer(httpapi.NewRouter(h, slog.New(slog.DiscardHandler)))
+		srv := httptest.NewServer(spectest.Checked(t, httpapi.NewRouter(h, slog.New(slog.DiscardHandler))))
 		t.Cleanup(srv.Close)
 		replicas[i] = srv.URL + "/v1/webhook-subscriptions"
 	}

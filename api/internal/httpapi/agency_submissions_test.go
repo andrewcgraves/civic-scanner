@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
@@ -52,7 +54,7 @@ func postJSON(t *testing.T, h *Handler, path, authorization, body string) *httpt
 
 func postAs(t *testing.T, h *Handler, path, authorization, contentType, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	router := NewRouter(h, slog.New(slog.DiscardHandler))
+	router := spectest.Checked(t, NewRouter(h, slog.New(slog.DiscardHandler)))
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
@@ -344,7 +346,7 @@ func (erroringBody) Read([]byte) (int, error) { return 0, errors.New("connection
 
 func TestCreateAgencySubmissionWhenTheBodyCannotBeRead(t *testing.T) {
 	f := newSubmissionFixture(nil, submissionFlags)
-	router := NewRouter(f.handler, slog.New(slog.DiscardHandler))
+	router := spectest.Checked(t, NewRouter(f.handler, slog.New(slog.DiscardHandler)))
 	req := httptest.NewRequest(http.MethodPost, "/v1/agency-submissions", erroringBody{})
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer good")

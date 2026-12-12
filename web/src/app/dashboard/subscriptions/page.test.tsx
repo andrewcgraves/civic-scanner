@@ -2,6 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserApiClient, UserApiResult } from "@/lib/auth/api";
+import {
+  type ApiRequest,
+  fakeUserApiClient,
+  webhookSubscription,
+} from "@/test-support/api";
 
 const mocks = vi.hoisted(() => {
   const failed = (): UserApiResult<unknown> => ({ status: "failed" });
@@ -11,7 +16,7 @@ const mocks = vi.hoisted(() => {
     prompts: false,
     result: failed(),
     names: new Map([["la-metro", "LA Metro"]]),
-    calls: [] as string[],
+    calls: [] as ApiRequest[],
     notFound: vi.fn(() => {
       throw new Error("NEXT_NOT_FOUND");
     }),
@@ -40,13 +45,7 @@ vi.mock("@/lib/auth/api", () => ({
   readApiAsUser: async (
     call: (client: UserApiClient) => Promise<unknown>,
   ): Promise<UserApiResult<unknown>> => {
-    const client = {
-      GET: (path: string) => {
-        mocks.calls.push(path);
-        return Promise.resolve({ response: new Response() });
-      },
-    } as unknown as UserApiClient;
-    await call(client);
+    await call(fakeUserApiClient(mocks.calls));
     return mocks.result;
   },
 }));
@@ -80,7 +79,12 @@ async function renderPage(
   );
 }
 
-const LIST = { subscriptions: [{ id: "a" }, { id: "b" }] };
+const LIST = {
+  subscriptions: [
+    webhookSubscription({ id: "a" }),
+    webhookSubscription({ id: "b" }),
+  ],
+};
 
 describe("SubscriptionsPage", () => {
   beforeEach(() => {
@@ -104,7 +108,9 @@ describe("SubscriptionsPage", () => {
     await renderPage();
 
     expect(mocks.required).toEqual(["subscriptions"]);
-    expect(mocks.calls).toEqual(["/webhook-subscriptions"]);
+    expect(mocks.calls).toEqual([
+      { method: "GET", path: "/webhook-subscriptions" },
+    ]);
     expect(
       screen.getByRole("heading", { level: 1, name: "Dashboard" }),
     ).toBeVisible();

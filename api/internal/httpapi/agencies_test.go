@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi/spectest"
+
 	"github.com/google/uuid"
 
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
@@ -26,7 +28,7 @@ func getRaw(t *testing.T, s Store, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	rec := httptest.NewRecorder()
-	NewRouter(NewHandler(s, logger, "test"), logger).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	spectest.Checked(t, NewRouter(NewHandler(s, logger, "test"), logger)).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 	return rec
 }
 

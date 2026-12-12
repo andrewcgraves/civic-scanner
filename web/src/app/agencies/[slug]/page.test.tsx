@@ -1,6 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { MeetingStatus } from "@/lib/api/client";
+import { agency, meetingList, meetingSummary } from "@/test-support/api";
+
 const mocks = vi.hoisted(() => ({
   flagsOn: new Set<string>(),
   notFound: vi.fn(() => {
@@ -23,24 +26,15 @@ vi.mock("@/lib/flags/server", () => ({
 const NOW = new Date("2027-01-15T18:00:00Z");
 const API = "http://localhost:8080/v1/agencies/la-metro";
 
-const AGENCY = {
-  id: "6e37b2a6-08c1-4ac7-9374-a859aa9fb342",
-  slug: "la-metro",
-  name: "LA Metro",
-  website: "https://www.metro.net",
-};
+const AGENCY = agency();
 
-function meeting(
-  n: number,
-  startsAt: string,
-  status: "scheduled" | "held" | "cancelled",
-) {
-  return {
+function meeting(n: number, startsAt: string, status: MeetingStatus) {
+  return meetingSummary({
     id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
     title: `Meeting ${String(n)}`,
     startsAt,
     status,
-  };
+  });
 }
 
 const FUTURE_LATE = meeting(1, "2027-03-01T17:00:00Z", "scheduled");
@@ -109,7 +103,7 @@ describe("AgencyPage", () => {
   it("shows the agency with upcoming and past meetings linking to their pages", async () => {
     const requested = await renderPage(
       routes({
-        [`${API}/meetings`]: {
+        [`${API}/meetings`]: meetingList({
           meetings: [
             FUTURE_LATE,
             FUTURE_CANCELLED,
@@ -119,7 +113,7 @@ describe("AgencyPage", () => {
             PAST_HELD,
           ],
           nextCursor: null,
-        },
+        }),
       }),
     );
 
@@ -180,13 +174,13 @@ describe("AgencyPage", () => {
     mocks.flagsOn = new Set(["agency-pages"]);
     await renderPage(
       routes({
-        [`${API}/meetings`]: {
+        [`${API}/meetings`]: meetingList({
           meetings: [
             { ...FUTURE_SOON, sourceUrl: "https://metro.legistar.com/m/3" },
             PAST_HELD,
           ],
           nextCursor: null,
-        },
+        }),
       }),
     );
 
@@ -204,7 +198,9 @@ describe("AgencyPage", () => {
 
   it("says when an agency has no meetings tracked yet", async () => {
     await renderPage(
-      routes({ [`${API}/meetings`]: { meetings: [], nextCursor: null } }),
+      routes({
+        [`${API}/meetings`]: meetingList({ meetings: [], nextCursor: null }),
+      }),
     );
 
     expect(
@@ -218,14 +214,20 @@ describe("AgencyPage", () => {
   it("says when there are no upcoming or no past meetings", async () => {
     await renderPage(
       routes({
-        [`${API}/meetings`]: { meetings: [PAST_HELD], nextCursor: null },
+        [`${API}/meetings`]: meetingList({
+          meetings: [PAST_HELD],
+          nextCursor: null,
+        }),
       }),
     );
     expect(screen.getByText("No upcoming meetings on record.")).toBeVisible();
 
     await renderPage(
       routes({
-        [`${API}/meetings`]: { meetings: [FUTURE_SOON], nextCursor: null },
+        [`${API}/meetings`]: meetingList({
+          meetings: [FUTURE_SOON],
+          nextCursor: null,
+        }),
       }),
     );
     expect(
@@ -238,7 +240,7 @@ describe("AgencyPage", () => {
     await renderPage((url) =>
       url === API
         ? apiError(503)
-        : json({ meetings: [PAST_HELD], nextCursor: null }),
+        : json(meetingList({ meetings: [PAST_HELD], nextCursor: null })),
     );
 
     expect(
@@ -257,7 +259,7 @@ describe("AgencyPage", () => {
     await renderPage((url) =>
       url === API
         ? json({ ...AGENCY, website: " javascript:alert(2)" })
-        : json({ meetings: [PAST_HELD], nextCursor: null }),
+        : json(meetingList({ meetings: [PAST_HELD], nextCursor: null })),
     );
 
     expect(
@@ -270,7 +272,10 @@ describe("AgencyPage", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await renderPage(
       routes({
-        [`${API}/meetings`]: { meetings: [FUTURE_LATE], nextCursor: "c2" },
+        [`${API}/meetings`]: meetingList({
+          meetings: [FUTURE_LATE],
+          nextCursor: "c2",
+        }),
       }),
     );
 
@@ -335,10 +340,10 @@ describe("AgencyPage", () => {
   it("links to older meetings from the first page", async () => {
     await renderPage(
       routes({
-        [`${API}/meetings`]: {
+        [`${API}/meetings`]: meetingList({
           meetings: [FUTURE_SOON, PAST_HELD],
           nextCursor: "next_Page-1",
-        },
+        }),
       }),
     );
 
@@ -354,11 +359,14 @@ describe("AgencyPage", () => {
   it("loads further pages on the first page until it reaches a past meeting", async () => {
     const requested = await renderPage(
       routes({
-        [`${API}/meetings`]: { meetings: [FUTURE_LATE], nextCursor: "c1" },
-        [`${API}/meetings?cursor=c1`]: {
+        [`${API}/meetings`]: meetingList({
+          meetings: [FUTURE_LATE],
+          nextCursor: "c1",
+        }),
+        [`${API}/meetings?cursor=c1`]: meetingList({
           meetings: [FUTURE_SOON, PAST_HELD],
           nextCursor: "c2",
-        },
+        }),
       }),
     );
 
@@ -377,10 +385,10 @@ describe("AgencyPage", () => {
   it("shows an older page with a way back to the newest meetings", async () => {
     const requested = await renderPage(
       routes({
-        [`${API}/meetings?cursor=c2`]: {
+        [`${API}/meetings?cursor=c2`]: meetingList({
           meetings: [PAST_CANCELLED, PAST_HELD],
           nextCursor: "c3",
-        },
+        }),
       }),
       { cursor: "c2" },
     );
@@ -402,10 +410,10 @@ describe("AgencyPage", () => {
   it("shows upcoming meetings that spill onto an older page", async () => {
     await renderPage(
       routes({
-        [`${API}/meetings?cursor=c4`]: {
+        [`${API}/meetings?cursor=c4`]: meetingList({
           meetings: [FUTURE_SOON, PAST_HELD],
           nextCursor: null,
-        },
+        }),
       }),
       { cursor: "c4" },
     );
@@ -420,7 +428,10 @@ describe("AgencyPage", () => {
   it("says when an older page is empty", async () => {
     await renderPage(
       routes({
-        [`${API}/meetings?cursor=c5`]: { meetings: [], nextCursor: null },
+        [`${API}/meetings?cursor=c5`]: meetingList({
+          meetings: [],
+          nextCursor: null,
+        }),
       }),
       { cursor: "c5" },
     );
