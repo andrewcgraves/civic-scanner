@@ -20,6 +20,12 @@ const HTML_TAG = /<\/?[A-Za-z][^<>]*>/g;
 const URL = /https?:\/\/\S*/g;
 const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]\])?(?=\s|$)/;
 const WORD = /[\p{L}\p{N}]/u;
+const EMPHASIS = /[*_]/g;
+const NON_ANSWER = /^(?:n\/?a|none|nothing|tbd|todo)\.?$/i;
+const DOORS = /\b(one|two)[- ]way\b/gi;
+const DOOR_WORD = /\bdoors?\b/gi;
+const RATINGS = /\b(?:small|medium|large)\b/gi;
+const PUNCTUATION = /[^\p{L}\p{N}/]+/gu;
 
 function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -90,39 +96,146 @@ function checklistItems(lines) {
   });
 }
 
+function checklistProblems(lines, items) {
+  const present = new Set(checklistItems(lines));
+  return items
+    .filter((item) => !present.has(item))
+    .map((item) => `its checklist is missing the item "${item}"`);
+}
+
+function field(line) {
+  const text = line.replace(LIST_MARKER, "").replace(EMPHASIS, "");
+  const colon = text.indexOf(":");
+  if (colon === -1) return null;
+  const label = text.slice(0, colon);
+  const paren = label.indexOf("(");
+  const name = paren === -1 ? label : label.slice(0, paren);
+  return { key: normalize(name).toLowerCase(), rest: text.slice(colon + 1) };
+}
+
+function templateFields(lines) {
+  const code = inCode(lines);
+  return lines.flatMap((line, i) => {
+    const found = code[i] ? null : field(line);
+    if (found === null || hasText(found.rest)) return [];
+    return [
+      { key: found.key, label: normalize(line.replace(LIST_MARKER, "")) },
+    ];
+  });
+}
+
+function answers(lines, fields) {
+  const keys = new Set(fields.map(({ key }) => key));
+  const code = inCode(lines);
+  const free = [];
+  const given = new Map();
+  let current = free;
+  for (const [i, line] of lines.entries()) {
+    const found = code[i] || keys.size === 0 ? null : field(line);
+    if (found !== null && keys.has(found.key)) {
+      current = given.get(found.key) ?? [];
+      given.set(found.key, current);
+      current.push(found.rest);
+    } else {
+      current.push(line);
+    }
+  }
+  return { free, given };
+}
+
+function said(lines) {
+  return normalize(
+    lines
+      .filter(hasText)
+      .map((line) => line.replace(LIST_MARKER, ""))
+      .join(" "),
+  );
+}
+
+function doorProblem(text) {
+  const ways = new Set(
+    [...text.matchAll(DOORS)].map((door) => door[1].toLowerCase()),
+  );
+  if (ways.size === 0) return "does not say one-way or two-way";
+  if (ways.size > 1) return "says both one-way and two-way";
+  if (ways.has("two")) return null;
+  const rest = normalize(
+    text.replace(DOORS, " ").replace(DOOR_WORD, " ").replace(PUNCTUATION, " "),
+  );
+  return rest === "" || NON_ANSWER.test(rest)
+    ? "says one-way but not what is irreversible"
+    : null;
+}
+
+function ratingProblem(text) {
+  const ratings = new Set(
+    [...text.matchAll(RATINGS)].map((rating) => rating[0].toLowerCase()),
+  );
+  if (ratings.size === 0)
+    return "does not rate the risk small, medium or large";
+  return ratings.size > 1
+    ? "names more than one of small, medium or large"
+    : null;
+}
+
+const ANSWER_RULES = new Map([
+  ["one-way or two-way", doorProblem],
+  ["rating", ratingProblem],
+]);
+
+function answerProblem(lines, rule, label) {
+  const after = label === undefined ? "" : ` after "${label}"`;
+  if (!lines.some(hasText)) return `has nothing${after}`;
+  const text = said(lines);
+  if (NON_ANSWER.test(text)) return `only says "${text}"${after}`;
+  return rule === undefined ? null : rule(text);
+}
+
+function fieldProblems(given, fields) {
+  return fields.map(({ key, label }) => {
+    const lines = given.get(key);
+    if (lines === undefined) return `has no "${label}" line`;
+    return answerProblem(lines, ANSWER_RULES.get(key), label);
+  });
+}
+
+function textProblems(lines, { text: templateText, fields }) {
+  const text = normalize(lines.join("\n"));
+  if (text === "") return ["is empty"];
+  if (text === templateText) return ["is still the template's text"];
+  const { free, given } = answers(lines, fields);
+  const values = [free, ...given.values()];
+  if (!values.some((value) => value.some(hasText))) return ["has no text"];
+  if (fields.length === 0) return [answerProblem(free)];
+  return fieldProblems(given, fields);
+}
+
+function templateSections(template) {
+  return [...sections(template)].map(([name, lines]) => {
+    const items = checklistItems(lines);
+    return {
+      name,
+      items,
+      text: normalize(lines.join("\n")),
+      fields: items.length > 0 ? [] : templateFields(lines),
+    };
+  });
+}
+
 export function bodyProblems(body, template) {
-  const wanted = sections(template);
   const given = sections(body);
-  const problems = [];
-
-  const summary = given.get("Summary");
-  if (summary === undefined) {
-    problems.push("it has no `## Summary` section");
-  } else {
-    const text = normalize(summary.join("\n"));
-    const placeholder = normalize((wanted.get("Summary") ?? []).join("\n"));
-    if (text === "") {
-      problems.push("its `## Summary` section is empty");
-    } else if (text === placeholder) {
-      problems.push("its `## Summary` section is still the template's text");
-    } else if (!summary.some(hasText)) {
-      problems.push("its `## Summary` section has no text");
+  return templateSections(template).flatMap((section) => {
+    const lines = given.get(section.name);
+    if (lines === undefined) {
+      return [`it has no \`## ${section.name}\` section`];
     }
-  }
-
-  const checklist = given.get("Checklist");
-  if (checklist === undefined) {
-    problems.push("it has no `## Checklist` section");
-  } else {
-    const present = new Set(checklistItems(checklist));
-    for (const item of checklistItems(wanted.get("Checklist") ?? [])) {
-      if (!present.has(item)) {
-        problems.push(`its checklist is missing the item "${item}"`);
-      }
+    if (section.items.length > 0) {
+      return checklistProblems(lines, section.items);
     }
-  }
-
-  return problems;
+    return textProblems(lines, section)
+      .filter((problem) => problem !== null)
+      .map((problem) => `its \`## ${section.name}\` section ${problem}`);
+  });
 }
 
 function main() {
@@ -139,7 +252,7 @@ function main() {
     );
   }
   console.error(
-    "Edit the description to match .github/pull_request_template.md: a filled-in ## Summary, then the ## Checklist with every item.",
+    "Edit the description to match .github/pull_request_template.md: fill in every section and keep every checklist item.",
   );
   process.exit(1);
 }
