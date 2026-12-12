@@ -1,8 +1,14 @@
-import { TAB_CLASS, TAB_LIST_CLASS } from "@andrewcgraves/a-theme/recipes";
+import {
+  HIT_AREA_CLASS,
+  TAB_CLASS,
+  TAB_LIST_CLASS,
+} from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { routes } from "@/lib/routes";
+
+const TAB = `${TAB_CLASS} ${HIT_AREA_CLASS}`;
 
 export type DashboardTab = "overview" | "subscriptions";
 
@@ -20,7 +26,7 @@ function Tab({
       <Link
         href={href}
         aria-current={current ? "page" : undefined}
-        className={TAB_CLASS}
+        className={TAB}
       >
         {label}
       </Link>
@@ -58,7 +64,7 @@ export function DashboardNav({
         )}
         {billing ? (
           <li>
-            <Link href={routes.billing} className={TAB_CLASS}>
+            <Link href={routes.billing} className={TAB}>
               Billing
             </Link>
           </li>

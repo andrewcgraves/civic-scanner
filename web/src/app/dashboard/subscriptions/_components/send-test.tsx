@@ -48,7 +48,7 @@ function Sent({ attempt }: { attempt: DeliveryAttempt }) {
   return (
     <div className="rounded-(--radius-card) border border-error-line bg-error-surface px-4 py-3 text-error-ink">
       <p className="flex items-center gap-2 t-subhead">
-        <Badge tone="cancelled">Failed</Badge>
+        <Badge tone="error">Failed</Badge>
         Test not delivered
       </p>
       <p className="mt-1 t-small">

@@ -25,24 +25,9 @@
   [id] {
     scroll-margin-top: 1.5rem;
   }
-
-  a {
-    text-underline-offset: 0.2em;
-  }
 }
 
 @layer components {
-  .link {
-    color: var(--color-ink);
-    text-decoration-line: underline;
-    text-decoration-color: var(--color-coral);
-    text-decoration-thickness: 1px;
-  }
-
-  .link:hover {
-    text-decoration-thickness: 2px;
-  }
-
   .prose {
     max-width: 70ch;
     line-height: 1.75;

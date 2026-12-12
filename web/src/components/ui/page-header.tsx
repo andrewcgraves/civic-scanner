@@ -16,7 +16,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-10 space-y-3">
+    <header className="mb-10 space-y-4">
       {breadcrumb === undefined ? null : <Breadcrumb items={breadcrumb} />}
       {eyebrow === undefined ? null : (
         <p className="t-label text-ink-muted">{eyebrow}</p>

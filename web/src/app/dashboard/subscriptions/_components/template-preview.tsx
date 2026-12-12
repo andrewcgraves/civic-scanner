@@ -130,7 +130,7 @@ function Status({
     case "invalid":
       return (
         <>
-          <Badge tone="cancelled">Not valid</Badge>{" "}
+          <Badge tone="error">Not valid</Badge>{" "}
           <span className="text-ink-muted">
             Fix the template to see the preview.
           </span>

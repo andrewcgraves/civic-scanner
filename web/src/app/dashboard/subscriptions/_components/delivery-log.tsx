@@ -125,7 +125,7 @@ export function DeliveryLog({
         {deliveries.map((delivery) => (
           <li key={delivery.eventId} className="space-y-1 px-4 py-4 sm:px-6">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Badge tone={delivery.succeeded ? "held" : "cancelled"}>
+              <Badge tone={delivery.succeeded ? "held" : "error"}>
                 {delivery.succeeded ? "Delivered" : "Failed"}
               </Badge>{" "}
               {delivery.test ? (

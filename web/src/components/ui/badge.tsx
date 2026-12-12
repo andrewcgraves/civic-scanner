@@ -6,19 +6,20 @@ import {
 } from "@andrewcgraves/a-theme/recipes";
 import type { ReactNode } from "react";
 
-export type BadgeTone = "neutral" | "scheduled" | "held" | "cancelled" | "ai";
+export type BadgeTone =
+  "neutral" | "scheduled" | "held" | "cancelled" | "error" | "ai";
 
-const AI_BADGE_CLASS = BADGE_CLASS.replace(
-  "border-border text-ink",
-  "border-ai-line bg-ai-surface text-ai-ink",
-);
+function tinted(colors: string): string {
+  return BADGE_CLASS.replace("border-border text-ink", colors);
+}
 
 const TONES: Record<BadgeTone, string> = {
   neutral: BADGE_CLASS,
   scheduled: BADGE_SCHEDULED_CLASS,
   held: BADGE_HELD_CLASS,
   cancelled: BADGE_CANCELLED_CLASS,
-  ai: AI_BADGE_CLASS,
+  error: tinted("border-error-line bg-error-surface text-error-ink"),
+  ai: tinted("border-ai-line bg-ai-surface text-ai-ink"),
 };
 
 export function Badge({
