@@ -7,7 +7,12 @@ import { Notice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";
 import type { Agenda, MeetingStatus } from "@/lib/api/client";
 
-export const AGENDA_SECTION_ID = "agenda";
+import {
+  AGENDA_CHANGES_ID,
+  AGENDA_SECTION_ID,
+  AGENDA_SUMMARY_ID,
+  hasChangeSection,
+} from "./meeting-sections";
 
 function OriginalAgendaLink({
   agenda,
@@ -68,9 +73,12 @@ function ChangeNoteNote({ agenda }: { agenda: Agenda }) {
 
 function WhatChanged({ agenda }: { agenda: Agenda }) {
   const title = `What changed in version ${String(agenda.version)}`;
+  if (!hasChangeSection(agenda)) {
+    return null;
+  }
   if (agenda.changeNote !== null) {
     return (
-      <Section level={3} title={title}>
+      <Section level={3} id={AGENDA_CHANGES_ID} title={title}>
         <AiSummary
           text={agenda.changeNote}
           note={<ChangeNoteNote agenda={agenda} />}
@@ -78,23 +86,20 @@ function WhatChanged({ agenda }: { agenda: Agenda }) {
       </Section>
     );
   }
-  if (agenda.version > 1) {
-    return (
-      <Section level={3} title={title}>
-        <Notice>
-          The agency revised this agenda. No description of what changed from
-          version {String(agenda.version - 1)} is available; the original agenda
-          shows the current version in full.
-        </Notice>
-      </Section>
-    );
-  }
-  return null;
+  return (
+    <Section level={3} id={AGENDA_CHANGES_ID} title={title}>
+      <Notice>
+        The agency revised this agenda. No description of what changed from
+        version {String(agenda.version - 1)} is available; the original agenda
+        shows the current version in full.
+      </Notice>
+    </Section>
+  );
 }
 
 function Summary({ agenda }: { agenda: Agenda }) {
   return (
-    <Section level={3} title="Summary">
+    <Section level={3} id={AGENDA_SUMMARY_ID} title="Summary">
       {agenda.summary === null ? (
         <Notice>
           The AI summary of this agenda has not been written yet. Until it is,
