@@ -59,7 +59,7 @@ export function ConfirmDialog({
           {Object.entries(fields).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
-          <h2 id={titleId} className="text-xl font-semibold">
+          <h2 id={titleId} className="t-title">
             {title}
           </h2>
           <div className="space-y-3 text-ink-muted">{children}</div>

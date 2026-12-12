@@ -23,7 +23,7 @@ export default function SubscriptionsLoading() {
           aria-busy="true"
           className="space-y-5 rounded-lg border border-border bg-white px-5 py-5 sm:px-6"
         >
-          <p className="text-sm text-ink-muted">Loading your subscriptions…</p>
+          <p className="t-small text-ink-muted">Loading your subscriptions…</p>
           <SkeletonRow />
           <div className="border-t border-border pt-5">
             <SkeletonRow />

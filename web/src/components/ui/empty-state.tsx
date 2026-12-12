@@ -9,9 +9,9 @@ export function EmptyState({
 }) {
   return (
     <div className="rounded-lg border border-dashed border-border px-5 py-8 text-center">
-      <p className="font-medium">{title}</p>
+      <p className="t-subhead">{title}</p>
       {children === undefined ? null : (
-        <div className="mx-auto mt-2 max-w-[55ch] text-sm text-ink-muted">
+        <div className="mx-auto mt-2 max-w-[55ch] t-small text-ink-muted">
           {children}
         </div>
       )}

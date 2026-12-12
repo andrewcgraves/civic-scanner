@@ -44,7 +44,7 @@ export function DashboardNav({
 }) {
   return (
     <nav aria-label="Dashboard" className="mb-10 border-b border-border">
-      <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium sm:gap-x-7">
+      <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 t-label sm:gap-x-7">
         <Tab
           href={routes.dashboard}
           label="Overview"

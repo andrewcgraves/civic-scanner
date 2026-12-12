@@ -121,7 +121,7 @@ function FieldError({
 }) {
   const error = errors[field];
   return error === undefined ? null : (
-    <p id={`${field}-error`} className="mt-1 text-sm text-error-ink">
+    <p id={`${field}-error`} className="mt-1 t-small text-error-ink">
       {error}
     </p>
   );
@@ -146,7 +146,7 @@ function CreatedPanel({
           >
             Back to subscriptions
           </Link>
-          <p className="text-sm text-ink-muted">
+          <p className="t-small text-ink-muted">
             Leaving this page hides the secret for good.
           </p>
         </div>
@@ -204,10 +204,10 @@ export function SubscriptionForm({
       >
         {mode.kind === "create" ? (
           <div>
-            <label htmlFor="agency" className="font-medium">
+            <label htmlFor="agency" className="t-label text-ink">
               {FIELD_LABELS.agency}
             </label>
-            <p id="agency-hint" className="text-sm text-ink-muted">
+            <p id="agency-hint" className="t-small text-ink-muted">
               You get a webhook each time this agency posts a meeting or an
               agenda.
             </p>
@@ -236,19 +236,19 @@ export function SubscriptionForm({
           <div>
             <input type="hidden" name="id" value={mode.id} />
             <input type="hidden" name="agency" value={mode.agency} />
-            <p className="font-medium">{FIELD_LABELS.agency}</p>
+            <p className="t-label text-ink">{FIELD_LABELS.agency}</p>
             <p className="mt-1">{mode.agencyName}</p>
-            <p className="text-sm text-ink-muted">
+            <p className="t-small text-ink-muted">
               The agency cannot be changed. To follow another one, add a new
               subscription.
             </p>
           </div>
         )}
         <div>
-          <label htmlFor="url" className="font-medium">
+          <label htmlFor="url" className="t-label text-ink">
             {FIELD_LABELS.url}
           </label>
-          <p id="url-hint" className="text-sm text-ink-muted">
+          <p id="url-hint" className="t-small text-ink-muted">
             {URL_HINT}
           </p>
           <Input
@@ -295,12 +295,12 @@ export function SubscriptionForm({
           </Button>
           <Link
             href={routes.subscriptions}
-            className="inline-flex min-h-11 items-center justify-center text-sm text-ink underline decoration-coral underline-offset-4"
+            className="inline-flex min-h-11 items-center justify-center t-small text-ink underline decoration-coral underline-offset-4"
           >
             Cancel
           </Link>
         </div>
-        <p className="text-sm text-ink-muted">
+        <p className="t-small text-ink-muted">
           {mode.kind === "create"
             ? "Its signing secret is shown once, right after you add it."
             : "Changing the URL keeps the same signing secret."}

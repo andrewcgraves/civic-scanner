@@ -54,7 +54,7 @@ export default async function RootLayout({
               </Link>
               <SiteNav />
               {signIn ? (
-                <div className="ml-auto flex h-6 items-center text-sm">
+                <div className="ml-auto flex h-6 items-center t-small">
                   <AccountMenu />
                 </div>
               ) : null}
@@ -69,7 +69,7 @@ export default async function RootLayout({
           </main>
           <footer className="border-t border-border bg-white">
             <div
-              className={`${CONTAINER} space-y-2 py-8 text-sm text-ink-muted`}
+              className={`${CONTAINER} space-y-2 py-8 t-small text-ink-muted`}
             >
               <p>
                 {SITE_NAME} follows the public meetings of Southern California

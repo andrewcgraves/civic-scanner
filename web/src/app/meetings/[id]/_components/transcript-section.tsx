@@ -103,7 +103,7 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
     <>
       <nav aria-label="Recordings of this meeting">
         <p>This meeting has {total} recordings.</p>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-small">
           {recordings.map((_recording, index) => (
             <li key={index}>
               <a href={`#${recordingId(index + 1)}`} className="link">

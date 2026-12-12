@@ -19,8 +19,8 @@ export function Notice({
       role={tone === "error" ? "alert" : undefined}
       className={`rounded-lg border px-4 py-3 ${TONES[tone]}`}
     >
-      {title === undefined ? null : <p className="font-medium">{title}</p>}
-      <div className={title === undefined ? undefined : "mt-1 text-sm"}>
+      {title === undefined ? null : <p className="t-subhead">{title}</p>}
+      <div className={title === undefined ? undefined : "mt-1 t-small"}>
         {children}
       </div>
     </div>

@@ -56,7 +56,7 @@ export function PlanCard({
   return (
     <div className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-xl font-semibold">{title}</p>
+        <p className="t-title">{title}</p>
         <Badge tone={tone}>Current</Badge>
       </div>
       <p className="max-w-[62ch] text-ink-muted">
@@ -65,7 +65,7 @@ export function PlanCard({
       {billing && action !== null ? (
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
           <ActionButton action={action}>{label}</ActionButton>
-          <p className="text-sm text-ink-muted">{hint}</p>
+          <p className="t-small text-ink-muted">{hint}</p>
         </div>
       ) : null}
     </div>
@@ -78,7 +78,7 @@ export function PlanCardLoading() {
       aria-busy="true"
       className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6"
     >
-      <p className="text-sm text-ink-muted">Loading your plan…</p>
+      <p className="t-small text-ink-muted">Loading your plan…</p>
       <div aria-hidden="true" className="space-y-4">
         <div className="h-6 w-36 rounded bg-surface-muted" />
         <div className="space-y-2">

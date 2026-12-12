@@ -24,7 +24,7 @@ function MeetingPagination({
   return (
     <nav
       aria-label="Meeting pages"
-      className="mt-6 flex flex-wrap justify-between gap-4 text-sm"
+      className="mt-6 flex flex-wrap justify-between gap-4 t-small"
     >
       {laterPage ? (
         <Link href={agencyPageHref(slug)} className="link">

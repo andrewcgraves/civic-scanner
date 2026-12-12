@@ -188,8 +188,8 @@ export default async function SubscriptionPage({
     <>
       <PageHeader title={name} breadcrumb={breadcrumb(name)}>
         <StatusBadge subscription={subscription} />
-        <span className="font-mono text-sm break-all">{subscription.url}</span>
-        <span className="text-sm">
+        <span className="t-small font-mono break-all">{subscription.url}</span>
+        <span className="t-small">
           {formatLabel(subscription.format)} · added{" "}
           <MeetingTime value={subscription.createdAt} format="short-date" /> ·{" "}
           <Link

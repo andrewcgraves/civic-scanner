@@ -174,16 +174,16 @@ export function TemplatePreview({
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id={headingId} className="text-lg font-semibold">
+          <h2 id={headingId} className="t-title">
             Preview
           </h2>
-          <p className="text-sm text-ink-muted">
+          <p className="t-small text-ink-muted">
             The body a sample event would send, updated as you type. Nothing is
             sent.
           </p>
         </div>
         <div className="min-w-56">
-          <label htmlFor={typeId} className="text-sm font-medium">
+          <label htmlFor={typeId} className="t-label">
             Sample event
           </label>
           <select
@@ -207,23 +207,23 @@ export function TemplatePreview({
           </select>
         </div>
       </div>
-      <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+      <p role="status" className="flex flex-wrap items-center gap-2 t-small">
         <Status view={view} agencyName={agencyName} />
       </p>
       {view.kind === "unavailable" ? (
-        <Button type="button" onClick={preview.retry} className="text-sm">
+        <Button type="button" onClick={preview.retry} className="t-small">
           Try again
         </Button>
       ) : null}
       {body === undefined ? null : (
         <pre
           aria-label="Rendered body"
-          className={`overflow-x-auto rounded-md bg-surface-muted p-4 font-mono text-[13px] leading-relaxed ${view.kind === "checking" ? "opacity-60" : ""}`}
+          className={`overflow-x-auto rounded-md bg-surface-muted p-4 t-small font-mono leading-relaxed ${view.kind === "checking" ? "opacity-60" : ""}`}
         >
           {prettyBody(body)}
         </pre>
       )}
-      <p className="text-sm text-ink-muted">
+      <p className="t-small text-ink-muted">
         Sent compact, on one line, with the keys in your order; shown formatted
         here. Placeholders become text, so{" "}
         <code className="font-mono">&quot;{token("event.test")}&quot;</code>{" "}

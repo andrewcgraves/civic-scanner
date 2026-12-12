@@ -49,7 +49,7 @@ function Attempts({ delivery }: { delivery: Delivery }) {
     return null;
   }
   return (
-    <details className="text-sm">
+    <details className="t-small">
       <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-ink underline decoration-coral underline-offset-4">
         Attempts ({String(delivery.attempts.length)})
       </summary>
@@ -141,7 +141,7 @@ export function DeliveryLog({
                 />
               </span>
             </p>
-            <p className="text-sm text-ink-muted">
+            <p className="t-small text-ink-muted">
               <Summary delivery={delivery} />
             </p>
             <Attempts delivery={delivery} />

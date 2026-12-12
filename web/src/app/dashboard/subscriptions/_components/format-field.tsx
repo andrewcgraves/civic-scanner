@@ -101,8 +101,8 @@ export function FormatField({
         aria-invalid={error === undefined ? undefined : true}
         className="min-w-0"
       >
-        <legend className="font-medium">{FIELD_LABELS.format}</legend>
-        <p id="format-hint" className="text-sm text-ink-muted">
+        <legend className="t-label text-ink">{FIELD_LABELS.format}</legend>
+        <p id="format-hint" className="t-small text-ink-muted">
           Every format is signed the same way. Discord and Slack go to a
           channel&apos;s incoming webhook URL.
         </p>
@@ -123,8 +123,8 @@ export function FormatField({
                 className="mt-0.5 size-[18px] shrink-0 accent-ink"
               />
               <span className="flex flex-col gap-0.5">
-                <span className="font-medium">{FORMAT_LABELS[option]}</span>{" "}
-                <span className="text-sm text-ink-muted">
+                <span className="t-subhead">{FORMAT_LABELS[option]}</span>{" "}
+                <span className="t-small text-ink-muted">
                   {FORMAT_HINTS[option]}
                 </span>
               </span>
@@ -132,7 +132,7 @@ export function FormatField({
           ))}
         </div>
         {error === undefined ? null : (
-          <p id="format-error" className="mt-1 text-sm text-error-ink">
+          <p id="format-error" className="mt-1 t-small text-error-ink">
             {error}
           </p>
         )}

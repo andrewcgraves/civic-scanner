@@ -92,10 +92,10 @@ function Field({
   const errorId = `${field}-error`;
   return (
     <div>
-      <label htmlFor={field} className="font-medium">
+      <label htmlFor={field} className="t-label text-ink">
         {FIELD_LABELS[field]}
       </label>
-      <p id={hintId} className="text-sm text-ink-muted">
+      <p id={hintId} className="t-small text-ink-muted">
         {hint}
       </p>
       <Input
@@ -112,7 +112,7 @@ function Field({
         className="mt-1"
       />
       {error === undefined ? null : (
-        <p id={errorId} className="mt-1 text-sm text-error-ink">
+        <p id={errorId} className="mt-1 t-small text-error-ink">
           {error}
         </p>
       )}

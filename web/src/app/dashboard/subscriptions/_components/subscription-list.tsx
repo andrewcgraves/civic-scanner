@@ -78,7 +78,7 @@ function RowStatus({
     return null;
   }
   return (
-    <p className="text-sm text-ink-muted">
+    <p className="t-small text-ink-muted">
       You paused it on{" "}
       <MeetingTime value={subscription.pausedAt} format="short-date" />.
     </p>
@@ -90,7 +90,7 @@ function PromptLine({ prompt }: { prompt: string | undefined }) {
     return null;
   }
   return (
-    <p className="line-clamp-2 max-w-[65ch] text-sm">
+    <p className="line-clamp-2 max-w-[65ch] t-small">
       <span className="font-medium">Directed prompt:</span>{" "}
       <span className="text-ink-muted">{prompt}</span>
     </p>
@@ -134,15 +134,15 @@ export function SubscriptionList({
               className="space-y-1.5 rounded-lg border border-border bg-white px-4 py-4 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:py-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
-                <h3 className="text-lg font-semibold">{name}</h3>
+                <h3 className="t-title">{name}</h3>
                 <StatusBadge subscription={subscription} />
               </div>
               <p
-                className={`font-mono text-sm break-all ${paused ? "text-ink-muted" : "text-ink"}`}
+                className={`t-small font-mono break-all ${paused ? "text-ink-muted" : "text-ink"}`}
               >
                 {subscription.url}
               </p>
-              <p className="text-sm text-ink-muted">
+              <p className="t-small text-ink-muted">
                 {formatLabel(subscription.format)} · added{" "}
                 <MeetingTime
                   value={subscription.createdAt}
@@ -169,7 +169,7 @@ export function SubscriptionList({
           );
         })}
       </ul>
-      <p className="text-sm text-ink-muted">
+      <p className="t-small text-ink-muted">
         Pausing and resuming take effect at once. To move a subscription to
         another agency, delete it and add a new one.
       </p>

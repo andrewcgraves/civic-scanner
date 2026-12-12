@@ -19,7 +19,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONES[tone]}`}
+      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 t-label whitespace-nowrap ${TONES[tone]}`}
     >
       {children}
     </span>

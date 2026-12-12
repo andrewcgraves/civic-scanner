@@ -13,7 +13,7 @@ import {
 } from "../state";
 
 const CHIP =
-  "inline-flex min-h-11 items-center rounded-md border border-border bg-white px-3 py-1.5 text-sm text-ink hover:bg-surface-muted";
+  "inline-flex min-h-11 items-center rounded-md border border-border bg-white px-3 py-1.5 t-small text-ink hover:bg-surface-muted";
 
 export function PromptField({
   defaultValue,
@@ -45,11 +45,11 @@ export function PromptField({
 
   return (
     <div>
-      <label htmlFor="prompt" className="font-medium">
+      <label htmlFor="prompt" className="t-label text-ink">
         {FIELD_LABELS.prompt}{" "}
         <span className="font-normal text-ink-muted">(optional)</span>
       </label>
-      <p id="prompt-hint" className="max-w-[65ch] text-sm text-ink-muted">
+      <p id="prompt-hint" className="max-w-[65ch] t-small text-ink-muted">
         Say what you want to hear about. Each agenda and transcript is read
         against it, and the webhook carries a short message about just that.
         When nothing in a meeting matches, nothing is sent.{" "}
@@ -73,13 +73,13 @@ export function PromptField({
       />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {error === undefined ? null : (
-          <p id="prompt-error" className="text-sm text-error-ink">
+          <p id="prompt-error" className="t-small text-error-ink">
             {error}
           </p>
         )}
         {empty ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink-muted">
+            <span className="t-small text-ink-muted">
               Start from an example:
             </span>
             {PROMPT_EXAMPLES.map((example) => (
@@ -99,7 +99,7 @@ export function PromptField({
         ) : null}
         <p
           id="prompt-count"
-          className={`flex min-h-11 items-center text-sm tabular-nums ${over ? "font-medium text-error-ink" : "text-ink-muted"}`}
+          className={`flex min-h-11 items-center t-small tabular-nums ${over ? "font-medium text-error-ink" : "text-ink-muted"}`}
         >
           {`${String(length)} / ${String(PROMPT_MAX_LENGTH)} characters`}
         </p>

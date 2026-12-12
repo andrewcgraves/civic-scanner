@@ -18,18 +18,18 @@ function OriginalAgendaLink({
   return (
     <div className="rounded-lg border border-border bg-white px-5 py-4">
       {isWebUrl(agenda.documentUrl) ? (
-        <p className="text-lg font-medium">
+        <p className="t-title">
           <ExternalLink href={agenda.documentUrl}>
             Read the original agenda from {agencyName}
           </ExternalLink>
         </p>
       ) : (
-        <p className="font-medium">
+        <p className="t-title">
           The address {agencyName} gave for the original agenda is not a web
           link, so it cannot be opened from here.
         </p>
       )}
-      <p className="mt-1 text-sm text-ink-muted">
+      <p className="mt-1 t-small text-ink-muted">
         {agenda.version > 1
           ? `Revised agenda, version ${String(agenda.version)}. `
           : null}

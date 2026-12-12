@@ -40,10 +40,10 @@ function RowContent({
         {aside === undefined ? null : <span className="shrink-0">{aside}</span>}
       </span>
       {meta === undefined ? null : (
-        <span className="mt-1 block text-sm text-ink-muted">{meta}</span>
+        <span className="mt-1 block t-small text-ink-muted">{meta}</span>
       )}
       {description === undefined ? null : (
-        <span className="mt-2 block text-sm">{description}</span>
+        <span className="mt-2 block t-small">{description}</span>
       )}
     </>
   );
@@ -67,7 +67,7 @@ export function LinkListItem({
       <li className={ROW}>
         <RowContent
           title={title}
-          titleClassName="font-medium"
+          titleClassName="t-title"
           meta={meta}
           aside={aside}
           description={description}
@@ -83,7 +83,7 @@ export function LinkListItem({
       >
         <RowContent
           title={title}
-          titleClassName="font-medium text-ink decoration-coral decoration-1 underline-offset-3 group-hover:underline"
+          titleClassName="t-title text-ink decoration-coral decoration-1 underline-offset-3 group-hover:underline"
           meta={meta}
           aside={aside}
           description={description}

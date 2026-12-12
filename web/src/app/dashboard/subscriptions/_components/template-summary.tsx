@@ -27,11 +27,11 @@ export function TemplateSummary({
       }
     >
       <details open className="group">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink underline decoration-coral underline-offset-4">
+        <summary className="flex min-h-11 cursor-pointer items-center t-small font-medium text-ink underline decoration-coral underline-offset-4">
           <span className="group-open:hidden">Show the template</span>
           <span className="hidden group-open:inline">Hide the template</span>
         </summary>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-surface-muted p-4 font-mono text-[13px] leading-relaxed">
+        <pre className="mt-2 overflow-x-auto rounded-md bg-surface-muted p-4 t-small font-mono leading-relaxed">
           {template}
         </pre>
       </details>

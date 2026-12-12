@@ -134,7 +134,7 @@ export function SubscriptionActions({
             undone; to follow {agencyName} again you would add a new
             subscription with a new secret.
           </p>
-          <p className="font-mono text-sm break-all text-ink">{url}</p>
+          <p className="t-small font-mono break-all text-ink">{url}</p>
         </ConfirmDialog>
       </div>
       <ActionProblem state={statusState} />

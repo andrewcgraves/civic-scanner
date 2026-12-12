@@ -56,13 +56,6 @@
     overflow-wrap: break-word;
   }
 
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-display);
-  }
-
   [id] {
     scroll-margin-top: 1.5rem;
   }

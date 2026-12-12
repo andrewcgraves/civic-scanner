@@ -30,11 +30,7 @@ export function Input({
       {...props}
       type={type}
       readOnly={readOnly}
-      className={[
-        FIELD,
-        readOnly ? "bg-surface-muted" : "bg-white",
-        className,
-      ]
+      className={[FIELD, readOnly ? "bg-surface-muted" : "bg-white", className]
         .filter(Boolean)
         .join(" ")}
     />

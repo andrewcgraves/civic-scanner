@@ -4,7 +4,7 @@ const BASE =
   "inline-flex min-h-11 items-center justify-center rounded-md font-medium disabled:cursor-wait disabled:opacity-60";
 
 const ROW =
-  "border px-3 text-sm sm:border-0 sm:bg-transparent sm:px-0.5 sm:underline sm:underline-offset-4";
+  "border px-3 t-small sm:border-0 sm:bg-transparent sm:px-0.5 sm:underline sm:underline-offset-4";
 
 const VARIANTS = {
   secondary: `${BASE} border border-border bg-white px-4 py-2 text-ink hover:bg-surface-muted`,

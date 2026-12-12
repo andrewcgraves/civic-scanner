@@ -117,7 +117,10 @@ function SignedInMenu({
             Review agencies
           </Link>
         ) : null}
-        <form action={signOutAction} className="mt-1 border-t border-border pt-1">
+        <form
+          action={signOutAction}
+          className="mt-1 border-t border-border pt-1"
+        >
           <Button
             type="submit"
             variant="unstyled"

@@ -14,7 +14,7 @@ export function SiteNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Primary">
-      <ul className="flex items-center gap-5 text-sm font-medium">
+      <ul className="flex items-center gap-5 t-label">
         {NAV_ITEMS.map((item) => {
           const current = isCurrent(pathname, item.href);
           return (
