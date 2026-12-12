@@ -41,8 +41,8 @@ func TestGetLiveMeetingDetailWithNothingYet(t *testing.T) {
 	if d.Agency.ID != d.Meeting.AgencyID || d.Agency.Slug != "store-test-detail-empty" || d.Agency.Website != "https://example.com" || d.Agency.CreatedAt.IsZero() {
 		t.Errorf("agency = %+v", d.Agency)
 	}
-	if d.Agenda != nil {
-		t.Errorf("agenda = %+v, want nil", d.Agenda)
+	if d.Agenda != nil || d.FirstAgendaFoundAt != nil {
+		t.Errorf("agenda = %+v first found %v, want neither", d.Agenda, d.FirstAgendaFoundAt)
 	}
 	if d.Recordings == nil || len(d.Recordings) != 0 {
 		t.Errorf("recordings = %#v, want empty non-nil", d.Recordings)
@@ -55,7 +55,8 @@ func TestGetLiveMeetingDetailWithLatestAgendaAndEveryRecordingState(t *testing.T
 	s := store.New(pool)
 	meetingID := seedLiveMeeting(t, pool, "store-test-detail-full")
 
-	if _, _, err := s.AddAgendaVersion(ctx, agendaInput(meetingID, "first agenda")); err != nil {
+	firstVersion, _, err := s.AddAgendaVersion(ctx, agendaInput(meetingID, "first agenda"))
+	if err != nil {
 		t.Fatal(err)
 	}
 	latest, _, err := s.AddAgendaVersion(ctx, agendaInput(meetingID, "second agenda"))
@@ -108,6 +109,10 @@ func TestGetLiveMeetingDetailWithLatestAgendaAndEveryRecordingState(t *testing.T
 		t.Errorf("agenda = %+v, want version 2 %+v", a, latest)
 	} else if a.Text != "" {
 		t.Errorf("agenda text = %q, want it left unloaded", a.Text)
+	}
+
+	if d.FirstAgendaFoundAt == nil || !d.FirstAgendaFoundAt.Equal(firstVersion.CreatedAt) {
+		t.Errorf("FirstAgendaFoundAt = %v, want version 1's %v", d.FirstAgendaFoundAt, firstVersion.CreatedAt)
 	}
 
 	var ids []uuid.UUID

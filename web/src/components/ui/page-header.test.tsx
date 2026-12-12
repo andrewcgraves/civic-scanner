@@ -59,4 +59,21 @@ describe("PageHeader", () => {
       screen.getByRole("heading", { level: 1, name: "Agencies" }).className,
     ).not.toMatch(/clamp/);
   });
+
+  it("puts content after the meta row inside the header", () => {
+    render(
+      <PageHeader title="Meeting" after={<p>timeline</p>}>
+        <span>date</span>
+      </PageHeader>,
+    );
+
+    const header = screen.getByRole("banner");
+    expect(header).toContainElement(screen.getByText("timeline"));
+    expect(
+      screen
+        .getByText("date")
+        .compareDocumentPosition(screen.getByText("timeline")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	v1 "github.com/andrewcgraves/civic-scanner/api/internal/httpapi/v1"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
@@ -36,6 +37,9 @@ func apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
 	if sourceURL := m.SourceURL; sourceURL != "" {
 		out.SourceUrl = &sourceURL
 	}
+	if m.Status == store.MeetingCancelled && m.CancelledAt != nil {
+		out.CancelledAt = utcTime(*m.CancelledAt)
+	}
 	if a := d.Agenda; a != nil {
 		out.Agenda = &v1.Agenda{
 			Version:     int64(a.Version),
@@ -44,9 +48,12 @@ func apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
 			ChangeNote:  a.ChangeNote,
 			FoundAt:     a.CreatedAt.UTC(),
 		}
+		if d.FirstAgendaFoundAt != nil {
+			out.Agenda.FirstFoundAt = utcTime(*d.FirstAgendaFoundAt)
+		}
 	}
 	for _, r := range d.Recordings {
-		out.Recordings = append(out.Recordings, v1.Recording{SourceUrl: r.Recording.SourceURL, Transcript: apiTranscript(r.Transcript)})
+		out.Recordings = append(out.Recordings, v1.Recording{SourceUrl: r.Recording.SourceURL, FoundAt: utcTime(r.Recording.CreatedAt), Transcript: apiTranscript(r.Transcript)})
 	}
 	return out
 }
@@ -59,7 +66,12 @@ func apiTranscript(t *store.Transcript) *v1.Transcript {
 	for _, s := range t.Segments {
 		segments = append(segments, v1.TranscriptSegment{StartMs: s.Start.Milliseconds(), EndMs: s.End.Milliseconds(), Text: s.Text})
 	}
-	return &v1.Transcript{Summary: t.Summary, Segments: segments}
+	return &v1.Transcript{Summary: t.Summary, Segments: segments, ReadyAt: utcTime(t.CreatedAt)}
+}
+
+func utcTime(t time.Time) *time.Time {
+	utc := t.UTC()
+	return &utc
 }
 
 func apiMeetingStatus(s store.MeetingStatus) v1.MeetingStatus {

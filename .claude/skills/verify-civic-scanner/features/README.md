@@ -8,9 +8,10 @@ This directory is the maintained source for verifying what a visitor to Civic Sc
 - `WEB_URL` and `API_URL` are taken from the `up` output, or from `civic-verify doctor`.
 - All feature flags are on (`*`) on both sides. WorkOS, PostHog, Stripe and the worker are off.
 - The six agencies come from migration 00002: `la-metro` (LA Metro), `metrolink`, `octa`, `rctc`, `sbcta`, `vctc`.
-- The seed adds two meetings, both for `la-metro`, and nothing for the other five agencies:
+- The seed adds three meetings, all for `la-metro`, and nothing for the other five agencies:
   - `11111111-1111-4111-8111-111111111111`: "Verify Seed Board Meeting", scheduled 7 days after `up`, with agenda version 1 (`33333333-3333-4333-8333-333333333333`), which has a summary, and one `agenda_published` event that feeds the RSS feed.
-  - `22222222-2222-4222-8222-222222222222`: "Verify Seed Past Committee Meeting", held 7 days before `up`, with no agenda.
+  - `22222222-2222-4222-8222-222222222222`: "Verify Seed Past Committee Meeting", held 7 days before `up`, with agenda versions 1 and 2 (found 12 and 9 days before `up`, version 2 with a change note) and a recording whose 150-minute transcript and summary are ready.
+  - `66666666-6666-4666-8666-666666666666`: "Verify Seed Cancelled Workshop", set for 3 days after `up` and cancelled 2 days before it, with agenda version 1.
 - The seed also adds one user, `verify-seed@example.com`, for the worker's `set-role` command. No page shows it.
 - Never drive a run this verification did not start.
 

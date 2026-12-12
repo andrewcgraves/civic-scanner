@@ -4,10 +4,9 @@ import type { BreadcrumbItem } from "@/components/ui/breadcrumb";
 import { MeetingTime } from "@/components/ui/date-time";
 import {
   type MeetingDisplayKind,
-  MeetingStatusBadge,
   meetingDisplay,
 } from "@/components/ui/meeting-status-badge";
-import { Notice, UnavailableNotice } from "@/components/ui/notice";
+import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import type { MeetingDetail } from "@/lib/api/client";
 import { loadMeeting } from "@/lib/api/load";
@@ -15,11 +14,17 @@ import { formatMeetingDate } from "@/lib/datetime";
 import { isFlagEnabled, requireFlag } from "@/lib/flags/server";
 import { routes } from "@/lib/routes";
 
-import { MeetingLinks } from "./_components/meeting-links";
 import { AgendaSection } from "./_components/agenda-section";
+import { MeetingLinks } from "./_components/meeting-links";
 import { meetingOutline } from "./_components/meeting-outline";
+import { aiNote, transcribedRecording } from "./_components/meeting-sections";
+import { meetingTimeline } from "./_components/meeting-timeline";
+import { MeetingTimeline } from "./_components/meeting-timeline-view";
 import { OutlineDisclosure, OutlineRail } from "./_components/outline-rail";
-import { TranscriptSection } from "./_components/transcript-section";
+import {
+  RecordingSection,
+  WhatHappened,
+} from "./_components/transcript-section";
 
 const AGENCIES_CRUMB: BreadcrumbItem = {
   label: "Agencies",
@@ -108,32 +113,42 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
   const display = meetingDisplay(data.status, data.startsAt, new Date());
   const outline = meetingOutline(data, display.kind, transcriptsOn);
   const showOutline = outline.length > 1;
+  const transcribed = transcribedRecording(data, transcriptsOn);
+  const note = aiNote(data, transcriptsOn);
   return (
     <>
       <PageHeader
         title={data.title}
         eyebrow={data.agency.name}
         breadcrumb={breadcrumbFor(data, agencyPagesOn)}
+        after={
+          <>
+            <div className="pt-1">
+              <MeetingTimeline
+                steps={meetingTimeline(data, display, transcriptsOn)}
+              />
+            </div>
+            <MeetingLinks meeting={data} transcriptsOn={transcriptsOn} />
+            {note === null ? null : (
+              <p className="max-w-[70ch] t-small text-ink-muted">{note}</p>
+            )}
+          </>
+        }
       >
-        <MeetingStatusBadge display={display} />
         <MeetingTime value={data.startsAt} />
       </PageHeader>
-      <MeetingLinks meeting={data} />
       {display.kind === "cancelled" ? (
-        <div className="mb-10">
-          <Notice title="This meeting has been cancelled">
-            {data.agency.name} lists this meeting as cancelled. It had been
-            scheduled for <MeetingTime value={data.startsAt} />.
-          </Notice>
-        </div>
+        <p className="mb-10 max-w-[65ch]">
+          {data.agency.name} cancelled this meeting. It had been scheduled for{" "}
+          <MeetingTime value={data.startsAt} />, and the agenda below is what
+          had been planned.
+        </p>
       ) : null}
       {display.kind === "date-passed" ? (
-        <div className="mb-10">
-          <Notice>
-            The date of this meeting has passed, and Civic Scanner has no
-            confirmation from {data.agency.name}&apos;s site that it took place.
-          </Notice>
-        </div>
+        <p className="mb-10 max-w-[65ch]">
+          The date of this meeting has passed, and Civic Scanner has no
+          confirmation from {data.agency.name}&apos;s site that it took place.
+        </p>
       ) : null}
       {showOutline ? (
         <div className="lg:hidden">
@@ -148,12 +163,33 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
         }
       >
         <div className="min-w-0">
-          <AgendaSection
-            agenda={data.agenda}
-            agencyName={data.agency.name}
-            status={data.status}
-          />
-          <TranscriptSection meeting={data} display={display.kind} />
+          {transcribed?.transcript == null ? (
+            <>
+              <AgendaSection
+                agenda={data.agenda}
+                agencyName={data.agency.name}
+                status={data.status}
+              />
+              {transcriptsOn ? (
+                <RecordingSection meeting={data} display={display.kind} />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <WhatHappened
+                recording={transcribed}
+                transcript={transcribed.transcript}
+              />
+              {data.agenda === null ? null : (
+                <AgendaSection
+                  agenda={data.agenda}
+                  agencyName={data.agency.name}
+                  status={data.status}
+                  folded
+                />
+              )}
+            </>
+          )}
         </div>
         {showOutline ? (
           <div className="hidden lg:block">

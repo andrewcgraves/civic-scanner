@@ -11,10 +11,11 @@ import (
 )
 
 type MeetingDetail struct {
-	Meeting    Meeting
-	Agency     Agency
-	Agenda     *AgendaVersion
-	Recordings []RecordingDetail
+	Meeting            Meeting
+	Agency             Agency
+	Agenda             *AgendaVersion
+	FirstAgendaFoundAt *time.Time
+	Recordings         []RecordingDetail
 }
 
 type RecordingDetail struct {
@@ -23,7 +24,7 @@ type RecordingDetail struct {
 }
 
 const liveMeetingSQL = `
-SELECT m.id, m.agency_id, m.title, m.starts_at, m.status, m.source_url, m.source_id, m.created_at, m.updated_at,
+SELECT m.id, m.agency_id, m.title, m.starts_at, m.status, m.source_url, m.source_id, m.cancelled_at, m.created_at, m.updated_at,
        a.id, a.slug, a.name, a.website, a.created_at
 FROM meetings m
 JOIN agencies a ON a.id = m.agency_id
@@ -35,6 +36,8 @@ FROM agenda_versions
 WHERE meeting_id = $1
 ORDER BY version DESC
 LIMIT 1`
+
+const firstAgendaFoundSQL = `SELECT min(created_at) FROM agenda_versions WHERE meeting_id = $1`
 
 const recordingDetailsSQL = `
 SELECT r.id, r.meeting_id, r.source_url, r.audio_key, r.audio_expires_at, r.audio_deleted_at,
@@ -76,6 +79,11 @@ func getLiveMeetingDetail(ctx context.Context, q querier, id uuid.UUID) (Meeting
 		d.Agenda = &agenda
 	case !errors.Is(err, pgx.ErrNoRows):
 		return MeetingDetail{}, fmt.Errorf("get latest agenda version: %w", err)
+	}
+	if d.Agenda != nil {
+		if err := q.QueryRow(ctx, firstAgendaFoundSQL, id).Scan(&d.FirstAgendaFoundAt); err != nil {
+			return MeetingDetail{}, fmt.Errorf("get first agenda version: %w", err)
+		}
 	}
 
 	rows, err := q.Query(ctx, recordingDetailsSQL, id)

@@ -55,14 +55,7 @@ describe("meetingOutline", () => {
     );
 
     expect(outline).toEqual([
-      {
-        id: "agenda",
-        label: "Agenda",
-        children: [
-          { id: "agenda-summary", label: "Summary", children: [], times: [] },
-        ],
-        times: [],
-      },
+      { id: "agenda", label: "Agenda", children: [], times: [] },
     ]);
   });
 
@@ -87,30 +80,43 @@ describe("meetingOutline", () => {
       false,
     );
 
-    expect(agenda?.children.map((part) => part.id)).toEqual([
-      "agenda-changes",
-      "agenda-summary",
-    ]);
+    expect(agenda?.children.map((part) => part.id)).toEqual(["agenda-changes"]);
   });
 
-  it("lists the summary, the transcript and its 15-minute stops for one recording", () => {
-    const [, recording] = meetingOutline(
-      meeting({ recordings: [transcribed([0, 5, 16, 31, 47])] }),
+  it("puts what happened and the transcript first, then the agenda, once one recording has a transcript", () => {
+    const outline = meetingOutline(
+      meeting({
+        agenda: { ...AGENDA, version: 2 },
+        recordings: [transcribed([0, 5, 16, 31, 47])],
+      }),
       "held",
       true,
     );
 
-    expect(recording?.id).toBe("transcript");
-    expect(recording?.label).toBe("Recording and transcript");
-    expect(recording?.children.map((part) => part.id)).toEqual([
-      "recording-1-summary",
-      "recording-1-transcript",
+    expect(outline.map((item) => [item.id, item.label])).toEqual([
+      ["what-happened", "What happened"],
+      ["recording-1-transcript", "Transcript"],
+      ["agenda", "Agenda"],
     ]);
-    expect(recording?.children[1]?.times).toEqual([
+    expect(outline[2]?.children).toEqual([]);
+    expect(outline[1]?.times).toEqual([
       { id: "transcript-1-0", startMs: 0 },
       { id: "transcript-1-960", startMs: 16 * MINUTE },
       { id: "transcript-1-1860", startMs: 31 * MINUTE },
       { id: "transcript-1-2820", startMs: 47 * MINUTE },
+    ]);
+  });
+
+  it("leaves the agenda out after the recording when there is none", () => {
+    const outline = meetingOutline(
+      meeting({ agenda: null, recordings: [transcribed([0])] }),
+      "held",
+      true,
+    );
+
+    expect(outline.map((item) => item.id)).toEqual([
+      "what-happened",
+      "recording-1-transcript",
     ]);
   });
 
@@ -155,6 +161,14 @@ describe("meetingOutline", () => {
 
 describe("outlineIds and outlineTrail", () => {
   const outline = meetingOutline(
+    meeting({
+      agenda: { ...AGENDA, version: 2 },
+      recordings: [transcribed([0]), transcribed([0])],
+    }),
+    "held",
+    true,
+  );
+  const recordingFirst = meetingOutline(
     meeting({ recordings: [transcribed([0, 16])] }),
     "held",
     true,
@@ -163,26 +177,34 @@ describe("outlineIds and outlineTrail", () => {
   it("lists every anchor in page order", () => {
     expect(outlineIds(outline)).toEqual([
       "agenda",
-      "agenda-summary",
+      "agenda-changes",
       "transcript",
-      "recording-1-summary",
+      "recording-1",
+      "recording-2",
+    ]);
+    expect(outlineIds(recordingFirst)).toEqual([
+      "what-happened",
       "recording-1-transcript",
       "transcript-1-0",
       "transcript-1-960",
+      "agenda",
     ]);
   });
 
   it("leads from a section down to the current part", () => {
-    expect(outlineTrail(outline, "recording-1-summary")).toEqual([
+    expect(outlineTrail(outline, "recording-2")).toEqual([
       "transcript",
-      "recording-1-summary",
+      "recording-2",
+    ]);
+    expect(outlineTrail(outline, "agenda-changes")).toEqual([
+      "agenda",
+      "agenda-changes",
     ]);
     expect(outlineTrail(outline, "agenda")).toEqual(["agenda"]);
   });
 
   it("counts a time as part of its transcript", () => {
-    expect(outlineTrail(outline, "transcript-1-960")).toEqual([
-      "transcript",
+    expect(outlineTrail(recordingFirst, "transcript-1-960")).toEqual([
       "recording-1-transcript",
     ]);
   });

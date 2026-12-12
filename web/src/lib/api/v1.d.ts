@@ -506,6 +506,11 @@ export interface components {
       startsAt: string;
       status: components["schemas"]["MeetingStatus"];
       /**
+       * Format: date-time
+       * @description When the service first saw the meeting listed as cancelled. Absent unless the meeting is cancelled, and for meetings cancelled before the service recorded this.
+       */
+      cancelledAt?: string;
+      /**
        * Format: uri
        * @description The agency's own page for the meeting. Absent when the source gave none.
        */
@@ -535,6 +540,11 @@ export interface components {
        * @description When this version was first found by the service.
        */
       foundAt: string;
+      /**
+       * Format: date-time
+       * @description When the service first found any agenda for the meeting, which is `foundAt` for version 1.
+       */
+      firstFoundAt?: string;
     };
     Recording: {
       /**
@@ -542,12 +552,22 @@ export interface components {
        * @description The agency's original recording.
        */
       sourceUrl: string;
+      /**
+       * Format: date-time
+       * @description When the service first found the recording.
+       */
+      foundAt?: string;
       /** @description The recording's transcript. Null until it is ready. */
       transcript: components["schemas"]["Transcript"] | null;
     };
     Transcript: {
       /** @description AI summary of the transcript. Null until it is written. */
       summary: string | null;
+      /**
+       * Format: date-time
+       * @description When the transcript was made.
+       */
+      readyAt?: string;
       /** @description The full transcript as timestamped segments, in order. */
       segments: components["schemas"]["TranscriptSegment"][];
     };

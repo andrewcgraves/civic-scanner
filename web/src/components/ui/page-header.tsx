@@ -11,6 +11,7 @@ export function PageHeader({
   breadcrumb,
   mark,
   children,
+  after,
 }: {
   title: ReactNode;
   eyebrow?: ReactNode;
@@ -18,6 +19,7 @@ export function PageHeader({
   breadcrumb?: readonly BreadcrumbItem[];
   mark?: ReactNode;
   children?: ReactNode;
+  after?: ReactNode;
 }) {
   const heading = (
     <h1
@@ -53,6 +55,7 @@ export function PageHeader({
         <p className="max-w-[65ch] t-lead text-ink-muted">{description}</p>
       )}
       {mark === undefined ? links : null}
+      {after}
     </header>
   );
 }

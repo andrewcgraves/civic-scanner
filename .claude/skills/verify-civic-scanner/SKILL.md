@@ -51,7 +51,7 @@ One web instance per checkout: `next dev` locks `web/.next`, so `up` refuses if 
 civic-verify doctor <run-id>
 ```
 
-Read-only. It checks the run belongs to this checkout, the container is running and accepts TCP connections, the API and web processes are alive and own their ports, `/v1/healthz` is `ok` and reports this run's build version, the home page renders the agency list, and both seed meetings exist. It exits non-zero on any `FAIL`. Run it first, and again whenever something looks off. Never drive a run whose doctor fails. `civic-verify list` shows every run and whether it is alive.
+Read-only. It checks the run belongs to this checkout, the container is running and accepts TCP connections, the API and web processes are alive and own their ports, `/v1/healthz` is `ok` and reports this run's build version, the home page renders the agency list, and all three seed meetings exist. It exits non-zero on any `FAIL`. Run it first, and again whenever something looks off. Never drive a run whose doctor fails. `civic-verify list` shows every run and whether it is alive.
 
 ## Drive
 

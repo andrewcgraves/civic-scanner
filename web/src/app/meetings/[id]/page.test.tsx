@@ -1,17 +1,15 @@
 import { render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MeetingDetail } from "@/lib/api/client";
+
+import { AI_NOTE } from "./_components/meeting-sections";
 
 const next = vi.hoisted(() => ({
   flagsOn: new Set<string>(),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
-  transcriptSection: vi.fn<(props: { meeting: MeetingDetail }) => ReactNode>(
-    () => <p>transcript section</p>,
-  ),
 }));
 
 vi.mock("next/server", () => ({ connection: () => Promise.resolve() }));
@@ -24,9 +22,6 @@ vi.mock("@/lib/flags/server", () => ({
     }
     return Promise.resolve();
   },
-}));
-vi.mock("./_components/transcript-section", () => ({
-  TranscriptSection: next.transcriptSection,
 }));
 
 const MEETING_ID = "ad3d45f8-3ca9-4831-af75-0cd359f2f44a";
@@ -54,6 +49,32 @@ const MEETING: MeetingDetail = {
 };
 
 const ALL_FLAGS = "meeting-pages,agency-pages";
+const WITH_TRANSCRIPTS = `${ALL_FLAGS},meeting-transcripts`;
+
+const HELD: MeetingDetail = {
+  ...MEETING,
+  startsAt: "2027-01-08T17:00:00Z",
+  status: "held",
+  agenda: {
+    version: 2,
+    documentUrl: "https://metro.legistar.com/agenda-v2.pdf",
+    summary: "The board will vote on the budget.",
+    changeNote: "Item 9 was added.",
+    foundAt: "2027-01-06T18:30:00Z",
+    firstFoundAt: "2027-01-02T18:30:00Z",
+  },
+  recordings: [
+    {
+      sourceUrl: "https://metro.granicus.com/player/clip/1",
+      foundAt: "2027-01-08T23:00:00Z",
+      transcript: {
+        summary: "The board approved the budget.",
+        readyAt: "2027-01-09T03:00:00Z",
+        segments: [{ startMs: 0, endMs: 4000, text: "Good morning." }],
+      },
+    },
+  ],
+};
 
 const NOW = new Date("2027-01-15T12:00:00Z");
 const PASSED = { ...MEETING, startsAt: "2027-01-15T11:59:59Z" };
@@ -77,6 +98,17 @@ async function loadPage(flags: string, fetchImpl: typeof fetch) {
   return { ...page, params, fetchMock };
 }
 
+function timeline(): string[] {
+  const list = screen.getByRole("list", { name: "Timeline" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) =>
+      Array.from(item.querySelectorAll("p"), (line) => line.textContent).join(
+        " ",
+      ),
+    );
+}
+
 async function renderPage(
   fetchImpl: typeof fetch = respondWith(MEETING),
   flags = ALL_FLAGS,
@@ -97,7 +129,6 @@ describe("MeetingPage", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    next.transcriptSection.mockClear();
   });
 
   it("shows the meeting header from the API", async () => {
@@ -106,17 +137,21 @@ describe("MeetingPage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Regular Board Meeting" }),
     ).toBeVisible();
-    expect(screen.getByText("Scheduled")).toHaveClass("before:bg-coral");
-    expect(screen.queryByText("Date passed")).not.toBeInTheDocument();
+    expect(screen.queryByText("Scheduled")).not.toBeInTheDocument();
     expect(
       screen.getByText("Wednesday, January 20, 2027 at 9:00 AM PST"),
     ).toHaveAttribute("dateTime", "2027-01-20T17:00:00Z");
+    expect(timeline()).toEqual([
+      "Latest: Agenda found Wed, Jan 13, 2027",
+      "Not yet: Meeting Wed, Jan 20, 2027",
+    ]);
     expect(
-      screen.getByRole("link", {
-        name: /View this meeting on LA Metro's site/,
-      }),
+      screen.getByRole("link", { name: /LA Metro's meeting page/ }),
     ).toHaveAttribute("href", MEETING.sourceUrl);
-    expect(screen.queryByText(/has been cancelled/)).not.toBeInTheDocument();
+    expect(screen.getByText(AI_NOTE.agenda)).toBeVisible();
+    expect(
+      screen.queryByText(/cancelled this meeting/),
+    ).not.toBeInTheDocument();
     const [request] = fetchMock.mock.calls[0] ?? [];
     expect((request as Request).url).toBe(
       `http://localhost:8080/v1/meetings/${MEETING_ID}`,
@@ -153,7 +188,7 @@ describe("MeetingPage", () => {
   it("leaves out the agency's meeting link when there is no source URL", async () => {
     await renderPage(respondWith({ ...MEETING, sourceUrl: undefined }));
 
-    expect(screen.queryByText(/This meeting on/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/meeting page/)).not.toBeInTheDocument();
   });
 
   it("leaves out the agency's meeting link when its address is not a web link", async () => {
@@ -161,7 +196,7 @@ describe("MeetingPage", () => {
       respondWith({ ...MEETING, sourceUrl: "data:text/html,<p>x</p>" }),
     );
 
-    expect(screen.queryByText(/This meeting on/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/meeting page/)).not.toBeInTheDocument();
   });
 
   it("encodes the agency slug in the breadcrumb link", async () => {
@@ -181,85 +216,173 @@ describe("MeetingPage", () => {
   it("shows an unknown status neutrally and does not call it cancelled", async () => {
     await renderPage(respondWith({ ...MEETING, status: "postponed" }));
 
-    expect(screen.getByText("Postponed")).not.toHaveClass("line-through");
-    expect(screen.queryByText(/has been cancelled/)).not.toBeInTheDocument();
+    expect(timeline()).toContain(
+      "Latest: Meeting: Postponed Wed, Jan 20, 2027",
+    );
+    expect(screen.queryByText(/cancelled/i)).not.toBeInTheDocument();
   });
 
   it("shows a scheduled meeting whose date has passed as date passed, without calling it upcoming or held", async () => {
-    await renderPage(respondWith(PASSED));
+    await renderPage(respondWith(PASSED), WITH_TRANSCRIPTS);
 
-    expect(screen.getByText("Date passed")).not.toHaveClass("before:bg-coral");
-    expect(screen.queryByText("Scheduled")).not.toBeInTheDocument();
-    expect(screen.queryByText("Held")).not.toBeInTheDocument();
+    expect(timeline()).toEqual([
+      "Done: Agenda found Wed, Jan 13, 2027",
+      "Latest: Meeting date passed Fri, Jan 15, 2027. Not confirmed",
+      "Not yet: Recording Not found yet",
+      "Not yet: Transcript and summary After the recording",
+    ]);
     expect(
       screen.getByText(
         "The date of this meeting has passed, and Civic Scanner has no confirmation from LA Metro's site that it took place.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/has been cancelled/)).not.toBeInTheDocument();
-    expect(next.transcriptSection.mock.calls[0]?.[0]).toEqual({
-      meeting: PASSED,
-      display: "date-passed",
-    });
+    expect(screen.getByText("No recording found")).toBeVisible();
+    expect(screen.queryByText(/Meeting held/)).not.toBeInTheDocument();
   });
 
   it("keeps a scheduled meeting starting exactly now scheduled", async () => {
     await renderPage(respondWith({ ...MEETING, startsAt: NOW.toISOString() }));
 
-    expect(screen.getByText("Scheduled")).toBeInTheDocument();
+    expect(timeline()).toContain("Not yet: Meeting Fri, Jan 15, 2027");
     expect(screen.queryByText(/date of this meeting has passed/)).toBeNull();
   });
 
   it.each([
-    ["held", "Held", "bg-surface"],
-    ["cancelled", "Cancelled", "line-through"],
+    ["held", "Latest: Meeting held Fri, Jan 15, 2027"],
+    ["cancelled", "Stopped: Cancelled Date not recorded"],
   ] as const)(
-    "keeps a past %s meeting's badge and does not say its date passed",
-    async (status, label, mark) => {
+    "marks a past %s meeting on the timeline and does not say its date passed",
+    async (status, step) => {
       await renderPage(respondWith({ ...PASSED, status }));
 
-      expect(screen.getByText(label)).toHaveClass(mark);
-      expect(screen.queryByText("Date passed")).not.toBeInTheDocument();
+      expect(timeline()).toContain(step);
+      expect(screen.queryByText(/date passed/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/date of this meeting has passed/)).toBeNull();
-      expect(next.transcriptSection.mock.calls[0]?.[0]).toMatchObject({
-        display: status,
-      });
     },
   );
 
-  it("says prominently that a cancelled meeting is cancelled", async () => {
-    await renderPage(respondWith({ ...MEETING, status: "cancelled" }));
+  it("says plainly that a cancelled meeting is cancelled and when", async () => {
+    await renderPage(
+      respondWith({
+        ...MEETING,
+        status: "cancelled",
+        cancelledAt: "2027-01-14T20:00:00Z",
+      }),
+      WITH_TRANSCRIPTS,
+    );
 
-    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(timeline()).toEqual([
+      "Done: Agenda found Wed, Jan 13, 2027",
+      "Stopped: Cancelled Thu, Jan 14, 2027",
+    ]);
     expect(
-      screen.getByText("This meeting has been cancelled"),
+      screen.getByText(
+        /LA Metro cancelled this meeting\. It had been scheduled for/,
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/LA Metro lists this meeting as cancelled/),
-    ).toBeInTheDocument();
+      screen.queryByRole("region", { name: "Recording and transcript" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("renders the agenda section and then the transcript section with the meeting", async () => {
-    await renderPage();
+  it("shows the agenda first and then the recording section while there is no transcript", async () => {
+    await renderPage(respondWith(MEETING), WITH_TRANSCRIPTS);
 
     const agenda = screen.getByRole("region", { name: "Agenda" });
     expect(
       within(agenda).getByText("The board will vote on the budget."),
-    ).toBeInTheDocument();
-    expect(next.transcriptSection).toHaveBeenCalledTimes(1);
-    expect(next.transcriptSection.mock.calls[0]?.[0]).toEqual({
-      meeting: MEETING,
-      display: "scheduled",
+    ).toBeVisible();
+    const recording = screen.getByRole("region", {
+      name: "Recording and transcript",
     });
-    const transcript = screen.getByText("transcript section");
+    expect(within(recording).getByText("No recording yet")).toBeVisible();
     expect(
-      agenda.compareDocumentPosition(transcript) &
+      agenda.compareDocumentPosition(recording) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(
+      screen.queryByRole("region", { name: "What happened" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leads with what happened once the recording has a transcript and folds the agenda at the end", async () => {
+    await renderPage(respondWith(HELD), WITH_TRANSCRIPTS);
+
+    expect(timeline()).toEqual([
+      "Done: Agenda found Sat, Jan 2, 2027",
+      "Done: Revised, version 2 Wed, Jan 6, 2027",
+      "Done: Meeting held Fri, Jan 8, 2027",
+      "Done: Recording found Fri, Jan 8, 2027",
+      "Latest: Transcript and summary Fri, Jan 8, 2027",
+    ]);
+    expect(
+      screen.getByRole("link", { name: /Watch the recording/ }),
+    ).toHaveAttribute("href", HELD.recordings[0]?.sourceUrl);
+    expect(screen.getByText(AI_NOTE.agendaAndRecording)).toBeVisible();
+    expect(screen.queryByText(/Written by AI/)).not.toBeInTheDocument();
+
+    const happened = screen.getByRole("region", { name: "What happened" });
+    const transcript = screen.getByRole("region", { name: "Transcript" });
+    const agenda = screen.getByRole("region", { name: "Agenda" });
+    expect(
+      within(happened).getByText("The board approved the budget."),
+    ).toBeVisible();
+    expect(
+      happened.compareDocumentPosition(transcript) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      transcript.compareDocumentPosition(agenda) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(agenda).getByText("Show agenda")).toBeInTheDocument();
+    expect(
+      within(agenda).getByText("The board will vote on the budget."),
+    ).not.toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Recording and transcript" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("notes only the recording as AI material and drops the agenda when there is none", async () => {
+    await renderPage(respondWith({ ...HELD, agenda: null }), WITH_TRANSCRIPTS);
+
+    expect(screen.getByText(AI_NOTE.recording)).toBeVisible();
+    expect(screen.getByRole("region", { name: "What happened" })).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Agenda" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the agenda in full and leaves the recording out while transcripts are off", async () => {
+    await renderPage(respondWith(HELD));
+
+    expect(timeline()).toEqual([
+      "Done: Agenda found Sat, Jan 2, 2027",
+      "Done: Revised, version 2 Wed, Jan 6, 2027",
+      "Latest: Meeting held Fri, Jan 8, 2027",
+    ]);
+    expect(
+      screen.getByText("The board will vote on the budget."),
+    ).toBeVisible();
+    expect(screen.queryByText(/Watch the recording/)).not.toBeInTheDocument();
+    expect(screen.queryByText("The board approved the budget.")).toBeNull();
+    expect(screen.getByText(AI_NOTE.agenda)).toBeVisible();
+  });
+
+  it("has no AI note when the page shows nothing written by AI", async () => {
+    await renderPage(
+      respondWith({
+        ...MEETING,
+        agenda: { ...MEETING.agenda, summary: null },
+      }),
+    );
+
+    expect(screen.queryByText(/made by AI/)).not.toBeInTheDocument();
   });
 
   it("adds an outline of the sections when transcripts are on", async () => {
-    await renderPage(respondWith(MEETING), `${ALL_FLAGS},meeting-transcripts`);
+    await renderPage(respondWith(MEETING), WITH_TRANSCRIPTS);
 
     const outlines = screen.getAllByRole("navigation", {
       name: "On this page",
@@ -270,8 +393,8 @@ describe("MeetingPage", () => {
         within(outline)
           .getAllByRole("link")
           .map((link) => link.getAttribute("href"))
-          .slice(0, 3),
-      ).toEqual(["#agenda", "#agenda-summary", "#transcript"]);
+          .slice(0, 2),
+      ).toEqual(["#agenda", "#transcript"]);
     }
     const agenda = screen.getByRole("region", { name: "Agenda" });
     expect(
@@ -313,7 +436,7 @@ describe("MeetingPage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Meeting" }),
     ).toBeVisible();
-    expect(next.transcriptSection).not.toHaveBeenCalled();
+    expect(screen.queryByRole("list", { name: "Timeline" })).toBeNull();
   });
 
   it("is not found when the API has no such meeting", async () => {
