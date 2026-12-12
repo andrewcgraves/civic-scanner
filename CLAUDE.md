@@ -48,9 +48,9 @@ Pull requests are public. Follow `.github/pull_request_template.md`: a short `##
 - `## Door`: two-way, or one-way and what the merge does that a revert cannot undo.
 - `## Verification`: how the change was checked, listing only checks that ran; screenshots go here.
 - `## Risk`: one rating, small, medium or large, drawn from the blast radius, behavioral complexity and potential damage lines.
-- `## Revert`: how to undo the merge; "N/A" fails, so at least say "revert the merge commit".
+- `## Revert`: how to undo the merge; "N/A" fails, so at least say "revert the squash commit".
 
-The `pr-body` check fails a body that lacks a section or a checklist item, or leaves a section unfilled; `gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs` runs it locally.
+Keep each `Label:` line the template has in Door and Risk and answer after its colon. The `pr-body` check fails a body that lacks a section or a checklist item, or leaves a section unfilled; `gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs` runs it locally.
 After fixing a description, let the edit or a push rerun the check; its Re-run button replays the old body.
 
 Leave out how the work was produced, review findings and raw test logs; report those to the user instead.

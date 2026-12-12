@@ -305,6 +305,28 @@ test("a one-way door that does not say what is irreversible fails", () => {
   }
 });
 
+test("a one-way door explained only by a placeholder fails", () => {
+  for (const answer of ["one-way n/a", "one-way (TBD)", "One-way: none."]) {
+    const body = withSection("Door", `${DOOR} ${answer}`);
+    assert.deepEqual(
+      bodyProblems(body, TEMPLATE),
+      ["its `## Door` section says one-way but not what is irreversible"],
+      answer,
+    );
+  }
+});
+
+test("a door that names both one-way and two-way fails", () => {
+  for (const answer of ["one-way or two-way", "Two-way, not one-way."]) {
+    const body = withSection("Door", `${DOOR} ${answer}`);
+    assert.deepEqual(
+      bodyProblems(body, TEMPLATE),
+      ["its `## Door` section says both one-way and two-way"],
+      answer,
+    );
+  }
+});
+
 test("a door without the template's line names the line", () => {
   const body = withSection("Door", "Two-way.");
   assert.deepEqual(bodyProblems(body, TEMPLATE), [
@@ -326,6 +348,17 @@ test("a risk without a small, medium or large rating fails", () => {
     assert.deepEqual(
       bodyProblems(body, TEMPLATE),
       ["its `## Risk` section does not rate the risk small, medium or large"],
+      rating,
+    );
+  }
+});
+
+test("a risk that names more than one rating fails", () => {
+  for (const rating of ["small/medium/large", "small, medium or large"]) {
+    const body = withRisk([`${RATING} ${rating}`, ...RISK.slice(1)]);
+    assert.deepEqual(
+      bodyProblems(body, TEMPLATE),
+      ["its `## Risk` section names more than one of small, medium or large"],
       rating,
     );
   }

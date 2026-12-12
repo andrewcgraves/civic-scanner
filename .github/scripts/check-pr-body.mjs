@@ -22,9 +22,10 @@ const LIST_MARKER = /^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]\])?(?=\s|$)/;
 const WORD = /[\p{L}\p{N}]/u;
 const EMPHASIS = /[*_]/g;
 const NON_ANSWER = /^(?:n\/?a|none|nothing|tbd|todo)\.?$/i;
-const DOOR = /\b(one|two)[- ]way\b/i;
+const DOORS = /\b(one|two)[- ]way\b/gi;
 const DOOR_WORD = /\bdoors?\b/gi;
-const RATING = /\b(?:small|medium|large)\b/i;
+const RATINGS = /\b(?:small|medium|large)\b/gi;
+const PUNCTUATION = /[^\p{L}\p{N}/]+/gu;
 
 function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -152,20 +153,29 @@ function said(lines) {
 }
 
 function doorProblem(text) {
-  const door = DOOR.exec(text);
-  if (door === null) return "does not say one-way or two-way";
-  if (door[1].toLowerCase() === "two") return null;
-  const rest =
-    text.slice(0, door.index) + text.slice(door.index + door[0].length);
-  return hasText(rest.replace(DOOR_WORD, ""))
-    ? null
-    : "says one-way but not what is irreversible";
+  const ways = new Set(
+    [...text.matchAll(DOORS)].map((door) => door[1].toLowerCase()),
+  );
+  if (ways.size === 0) return "does not say one-way or two-way";
+  if (ways.size > 1) return "says both one-way and two-way";
+  if (ways.has("two")) return null;
+  const rest = normalize(
+    text.replace(DOORS, " ").replace(DOOR_WORD, " ").replace(PUNCTUATION, " "),
+  );
+  return rest === "" || NON_ANSWER.test(rest)
+    ? "says one-way but not what is irreversible"
+    : null;
 }
 
 function ratingProblem(text) {
-  return RATING.test(text)
-    ? null
-    : "does not rate the risk small, medium or large";
+  const ratings = new Set(
+    [...text.matchAll(RATINGS)].map((rating) => rating[0].toLowerCase()),
+  );
+  if (ratings.size === 0)
+    return "does not rate the risk small, medium or large";
+  return ratings.size > 1
+    ? "names more than one of small, medium or large"
+    : null;
 }
 
 const ANSWER_RULES = new Map([
