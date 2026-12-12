@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { AiSummary, DEFAULT_AI_NOTE, paragraphsOf } from "./ai-summary";
 
 describe("AiSummary", () => {
-  it("labels the text as AI-generated and adds the default note", () => {
+  it("shows the text with the default note and no separate tag", () => {
     render(<AiSummary text="The board approves the budget." />);
 
-    expect(screen.getByText("AI-generated")).toBeVisible();
+    expect(screen.queryByText("AI-generated")).toBeNull();
     expect(screen.getByText("The board approves the budget.")).toBeVisible();
     expect(screen.getByText(DEFAULT_AI_NOTE)).toBeVisible();
   });

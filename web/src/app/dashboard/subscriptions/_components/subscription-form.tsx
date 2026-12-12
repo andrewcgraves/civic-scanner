@@ -122,7 +122,7 @@ function FieldError({
 }) {
   const error = errors[field];
   return error === undefined ? null : (
-    <p id={`${field}-error`} className="mt-1 t-small text-error-ink">
+    <p id={`${field}-error`} className="mt-1 t-small text-error">
       {error}
     </p>
   );

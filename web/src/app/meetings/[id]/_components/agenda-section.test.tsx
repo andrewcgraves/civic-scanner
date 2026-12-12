@@ -71,7 +71,6 @@ describe("AgendaSection", () => {
     );
     expect(within(section).queryByText(/Revised agenda/)).toBeNull();
     const summary = screen.getByRole("region", { name: "Summary" });
-    expect(within(summary).getByText("AI-generated")).toBeInTheDocument();
     expect(
       within(summary).getByText("The board will vote on the budget."),
     ).toBeInTheDocument();
@@ -112,7 +111,6 @@ describe("AgendaSection", () => {
         /The AI summary of this agenda has not been written yet\./,
       ),
     ).toBeInTheDocument();
-    expect(within(summary).queryByText("AI-generated")).toBeNull();
   });
 
   it("shows the change note of a revised agenda apart from the summary", () => {
@@ -128,7 +126,6 @@ describe("AgendaSection", () => {
     const changes = screen.getByRole("region", {
       name: "What changed in version 3",
     });
-    expect(within(changes).getByText("AI-generated")).toBeInTheDocument();
     expect(within(changes).getByText("Item 14 was added.")).toBeInTheDocument();
     expect(
       within(changes).getByText(/Written automatically, usually by AI/),
@@ -149,7 +146,6 @@ describe("AgendaSection", () => {
     expect(changes).toHaveTextContent(
       "The agency revised this agenda. No description of what changed from version 1 is available; the original agenda shows the current version in full.",
     );
-    expect(within(changes).queryByText("AI-generated")).toBeNull();
     expect(changes).not.toHaveTextContent(/nothing changed/i);
   });
 

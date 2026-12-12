@@ -83,14 +83,14 @@ export function SecretPanel({
         </div>
         <p
           aria-live="polite"
-          className={`mt-1 min-h-5 t-small ${copy === "failed" ? "text-error-ink" : "text-ink-muted"}`}
+          className={`mt-1 min-h-5 t-small ${copy === "failed" ? "text-error" : "text-ink-muted"}`}
         >
           {COPY_NOTES[copy]}
         </p>
       </div>
       <div
         id={warningId}
-        className="rounded-(--radius-card) border border-error-line bg-error-surface px-4 py-3 text-error-ink"
+        className="rounded-(--radius-card) border border-error/30 bg-error/8 px-4 py-3 text-error"
       >
         <p className="t-subhead">This is the only time the secret is shown</p>
         <p className="mt-1 t-small">

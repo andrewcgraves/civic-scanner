@@ -70,7 +70,7 @@ export function PromptField({
       />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {error === undefined ? null : (
-          <p id="prompt-error" className="t-small text-error-ink">
+          <p id="prompt-error" className="t-small text-error">
             {error}
           </p>
         )}
@@ -94,7 +94,7 @@ export function PromptField({
         ) : null}
         <p
           id="prompt-count"
-          className={`flex min-h-11 items-center t-small tabular-nums ${over ? "font-medium text-error-ink" : "text-ink-muted"}`}
+          className={`flex min-h-11 items-center t-small tabular-nums ${over ? "font-medium text-error" : "text-ink-muted"}`}
         >
           {`${String(length)} / ${String(PROMPT_MAX_LENGTH)} characters`}
         </p>

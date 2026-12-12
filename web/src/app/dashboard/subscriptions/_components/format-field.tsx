@@ -133,7 +133,7 @@ export function FormatField({
           ))}
         </div>
         {error === undefined ? null : (
-          <p id="format-error" className="mt-1 t-small text-error-ink">
+          <p id="format-error" className="mt-1 t-small text-error">
             {error}
           </p>
         )}

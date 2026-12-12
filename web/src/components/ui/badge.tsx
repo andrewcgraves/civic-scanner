@@ -7,19 +7,19 @@ import {
 import type { ReactNode } from "react";
 
 export type BadgeTone =
-  "neutral" | "scheduled" | "held" | "cancelled" | "error" | "ai";
+  "neutral" | "scheduled" | "held" | "cancelled" | "error";
 
-function tinted(colors: string): string {
-  return BADGE_CLASS.replace("border-border text-ink", colors);
-}
+const ERROR_BADGE_CLASS = BADGE_CLASS.replace(
+  "border-border text-ink",
+  "border-error/30 bg-error/8 text-error",
+);
 
 const TONES: Record<BadgeTone, string> = {
   neutral: BADGE_CLASS,
   scheduled: BADGE_SCHEDULED_CLASS,
   held: BADGE_HELD_CLASS,
   cancelled: BADGE_CANCELLED_CLASS,
-  error: tinted("border-error-line bg-error-surface text-error-ink"),
-  ai: tinted("border-ai-line bg-ai-surface text-ai-ink"),
+  error: ERROR_BADGE_CLASS,
 };
 
 export function Badge({

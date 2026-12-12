@@ -57,7 +57,7 @@ describe("TemplateEditor", () => {
     render(<Editor initial={"x".repeat(8200)} />);
 
     const size = screen.getByText("8,200 of 8,192 characters used");
-    expect(size).toHaveClass("text-error-ink");
+    expect(size).toHaveClass("text-error");
   });
 
   it("shows where a JSON problem is and goes there", () => {

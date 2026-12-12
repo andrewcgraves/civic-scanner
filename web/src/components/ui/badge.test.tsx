@@ -11,8 +11,8 @@ describe("Badge", () => {
   });
 
   it("uses the tone's colors", () => {
-    render(<Badge tone="ai">AI</Badge>);
+    render(<Badge tone="error">Failed</Badge>);
 
-    expect(screen.getByText("AI")).toHaveClass("bg-ai-surface", "text-ai-ink");
+    expect(screen.getByText("Failed")).toHaveClass("bg-error/8", "text-error");
   });
 });

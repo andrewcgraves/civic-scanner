@@ -141,7 +141,6 @@ describe("TranscriptSection", () => {
       screen.getByRole("heading", { level: 3, name: "Summary" }),
     ).toBeVisible();
     expect(screen.getByText(COPY.summaryNotReady)).toBeVisible();
-    expect(screen.queryByText("AI-generated")).toBeNull();
     expect(
       screen.getByRole("heading", { level: 3, name: "Transcript" }),
     ).toBeVisible();
@@ -164,7 +163,6 @@ describe("TranscriptSection", () => {
       ]),
     );
 
-    expect(screen.getByText("AI-generated")).toBeVisible();
     const summary = screen.getByText("The board approved item one.");
     expect(screen.getByText("No one spoke.")).toBeVisible();
     expect(screen.getByText(COPY.summaryNote)).toBeVisible();

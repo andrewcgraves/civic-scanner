@@ -138,7 +138,7 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
               className="mt-1 max-w-sm font-mono"
             />
             {error === null ? null : (
-              <p id={errorId} className="mt-1 t-small text-error-ink">
+              <p id={errorId} className="mt-1 t-small text-error">
                 {error}
               </p>
             )}

@@ -23,7 +23,7 @@ describe("PromptField", () => {
     expect(field()).not.toHaveAttribute("maxLength");
     expect(screen.getByText("(optional)")).toBeVisible();
     expect(counter()).toHaveTextContent("0 / 500 characters");
-    expect(counter()).not.toHaveClass("text-error-ink");
+    expect(counter()).not.toHaveClass("text-error");
   });
 
   it("counts characters after trimming as the user types", () => {
@@ -41,7 +41,7 @@ describe("PromptField", () => {
 
     expect(field()).toHaveValue("a".repeat(537));
     expect(counter()).toHaveTextContent("537 / 500 characters");
-    expect(counter()).toHaveClass("text-error-ink", "font-medium");
+    expect(counter()).toHaveClass("text-error", "font-medium");
   });
 
   it("fills the field from an example and hides the examples", () => {

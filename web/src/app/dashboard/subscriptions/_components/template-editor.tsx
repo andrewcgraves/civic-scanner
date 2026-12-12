@@ -90,7 +90,7 @@ function ProblemDetail({
       </p>
       <pre
         aria-hidden="true"
-        className="mt-2 overflow-x-auto rounded-(--radius-field) border border-error-line bg-white px-3 py-2 t-small font-mono leading-normal text-ink"
+        className="mt-2 overflow-x-auto rounded-(--radius-field) border border-error/30 bg-white px-3 py-2 t-small font-mono leading-normal text-ink"
       >
         {excerpt(location)}
       </pre>
@@ -220,13 +220,13 @@ export function TemplateEditor({
         </div>
         <p
           id="template-size"
-          className={`t-small whitespace-nowrap tabular-nums ${over ? "font-medium text-error-ink" : "text-ink-muted"}`}
+          className={`t-small whitespace-nowrap tabular-nums ${over ? "font-medium text-error" : "text-ink-muted"}`}
         >
           {sizeLabel(bytes)}
         </p>
       </div>
       {problem === undefined ? null : (
-        <div id="template-error" className="mt-2 t-small text-error-ink">
+        <div id="template-error" className="mt-2 t-small text-error">
           <ProblemDetail
             problem={problem}
             value={value}

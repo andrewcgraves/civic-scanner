@@ -3,16 +3,6 @@
 @import "@andrewcgraves/a-theme/theme.css";
 @import "@andrewcgraves/a-theme/base.css";
 
-@theme {
-  --color-ai-surface: #f5f2fb;
-  --color-ai-line: #dcd3f0;
-  --color-ai-ink: #48388a;
-
-  --color-error-surface: #fbeeee;
-  --color-error-line: #eec3c3;
-  --color-error-ink: #842121;
-}
-
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;

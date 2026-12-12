@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 const TONES = {
-  error: "border-error-line bg-error-surface text-error-ink",
+  error: "border-error/30 bg-error/8 text-error",
   info: "border-border bg-white text-ink",
 } as const;
 

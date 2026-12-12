@@ -113,7 +113,7 @@ function Field({
         className="mt-1"
       />
       {error === undefined ? null : (
-        <p id={errorId} className="mt-1 t-small text-error-ink">
+        <p id={errorId} className="mt-1 t-small text-error">
           {error}
         </p>
       )}
