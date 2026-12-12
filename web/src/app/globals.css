@@ -13,24 +13,6 @@
   --color-error-ink: #842121;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-surface: #111417;
-    --color-white: #181c20;
-    --color-ink: #e7e9ec;
-    --color-ink-muted: #a4adb8;
-    --color-border: #2d343b;
-
-    --color-ai-surface: #221d33;
-    --color-ai-line: #3d3460;
-    --color-ai-ink: #d4c9f4;
-
-    --color-error-surface: #2c1717;
-    --color-error-line: #5c2b2b;
-    --color-error-ink: #f2c3c3;
-  }
-}
-
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
