@@ -1,6 +1,6 @@
 # Agency logo sources
 
-Each mark in `marks.ts` is traced from the agency's own published logo artwork, fetched from the agency's website on 2026-12-12, and reduced to one tone that renders in `currentColor`. Shapes keep the official geometry. Colours become either ink or a cut-out, and no shape is redrawn. The logos belong to their agencies and only identify them here.
+Each mark in `marks.ts` is traced from the agency's own published logo artwork, fetched from the agency's website on 2026-12-12, and reduced to one tone that renders in `currentColor`. Shapes keep the official geometry. Colours become either ink or a cut-out, the result is flattened into one path, and no shape is redrawn. The logos belong to their agencies and only identify them here.
 
 | Slug        | Source file                                                                           | What was kept                                                                                      | One-tone treatment                                                            |
 | ----------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |

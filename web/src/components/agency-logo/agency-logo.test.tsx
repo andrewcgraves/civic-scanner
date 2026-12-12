@@ -15,8 +15,8 @@ describe("AgencyLogo", () => {
     const svg = container.querySelector("svg");
     expect(svg).toHaveAttribute("aria-hidden", "true");
     expect(svg).toHaveAttribute("data-agency-logo", slug);
-    expect(svg?.querySelector("rect")).toHaveAttribute("fill", "currentColor");
-    expect(svg?.querySelectorAll("mask path").length).toBeGreaterThan(0);
+    expect(svg?.querySelectorAll("path")).toHaveLength(1);
+    expect(svg?.querySelector("path")).toHaveAttribute("fill", "currentColor");
   });
 
   it("renders nothing for an agency without a mark", () => {
@@ -27,23 +27,30 @@ describe("AgencyLogo", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("gives each rendered logo its own mask", () => {
+  it("draws without ids, so a hidden earlier page cannot capture a reference", () => {
     const { container } = render(
       <>
-        <AgencyLogo slug="la-metro" />
+        {SEEDED_SLUGS.map((slug) => (
+          <AgencyLogo key={slug} slug={slug} />
+        ))}
+      </>,
+    );
+
+    expect(container.querySelector("[id]")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/url\(#/);
+  });
+
+  it("closes hairline gaps only on marks that need it", () => {
+    const { container } = render(
+      <>
+        <AgencyLogo slug="sbcta" />
         <AgencyLogo slug="la-metro" />
       </>,
     );
 
-    const ids = Array.from(container.querySelectorAll("mask")).map(
-      (mask) => mask.id,
-    );
-    expect(new Set(ids).size).toBe(2);
-    for (const rect of container.querySelectorAll("rect")) {
-      expect(ids).toContain(
-        rect.getAttribute("mask")?.replace(/^url\(#(.*)\)$/, "$1"),
-      );
-    }
+    const [sbcta, laMetro] = container.querySelectorAll("path");
+    expect(sbcta).toHaveAttribute("stroke", "currentColor");
+    expect(laMetro).not.toHaveAttribute("stroke");
   });
 });
 
