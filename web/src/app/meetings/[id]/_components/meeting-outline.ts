@@ -1,17 +1,17 @@
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
-import type { Agenda, MeetingDetail, Recording } from "@/lib/api/client";
+import type { Agenda, MeetingDetail, Transcript } from "@/lib/api/client";
 
 import {
   AGENDA_CHANGES_ID,
   AGENDA_SECTION_ID,
-  AGENDA_SUMMARY_ID,
   RECORDING_SECTION_ID,
+  WHAT_HAPPENED_ID,
   hasChangeSection,
   hasRecordingSection,
   recordingId,
   recordingSectionTitle,
-  recordingSummaryId,
   recordingTranscriptId,
+  transcribedRecording,
 } from "./meeting-sections";
 import { layoutTranscript, transcriptAnchorPrefix } from "./transcript-blocks";
 
@@ -37,47 +37,33 @@ function entry(
 }
 
 function agendaEntry(agenda: Agenda | null): OutlineEntry {
-  if (agenda === null) {
-    return entry(AGENDA_SECTION_ID, "Agenda");
-  }
-  const changes = hasChangeSection(agenda)
-    ? [entry(AGENDA_CHANGES_ID, "What changed")]
-    : [];
-  return entry(AGENDA_SECTION_ID, "Agenda", [
-    ...changes,
-    entry(AGENDA_SUMMARY_ID, "Summary"),
-  ]);
+  const changes =
+    agenda !== null && hasChangeSection(agenda)
+      ? [entry(AGENDA_CHANGES_ID, "What changed")]
+      : [];
+  return entry(AGENDA_SECTION_ID, "Agenda", changes);
 }
 
-function recordingParts(recording: Recording): OutlineEntry[] {
-  if (recording.transcript === null) {
-    return [];
-  }
+function transcriptEntry(transcript: Transcript): OutlineEntry {
   const { jumps } = layoutTranscript(
-    recording.transcript.segments,
+    transcript.segments,
     transcriptAnchorPrefix(1),
   );
-  return [
-    entry(recordingSummaryId(1), "Summary"),
-    entry(
-      recordingTranscriptId(1),
-      "Transcript",
-      [],
-      jumps.map((jump) => ({ id: jump.id, startMs: jump.startMs })),
-    ),
-  ];
+  return entry(
+    recordingTranscriptId(1),
+    "Transcript",
+    [],
+    jumps.map((jump) => ({ id: jump.id, startMs: jump.startMs })),
+  );
 }
 
 function recordingEntry(meeting: MeetingDetail): OutlineEntry {
-  const [first, ...others] = meeting.recordings;
-  let children: OutlineEntry[] = [];
-  if (first !== undefined && others.length === 0) {
-    children = recordingParts(first);
-  } else if (first !== undefined) {
-    children = meeting.recordings.map((_recording, index) =>
-      entry(recordingId(index + 1), `Recording ${String(index + 1)}`),
-    );
-  }
+  const children =
+    meeting.recordings.length > 1
+      ? meeting.recordings.map((_recording, index) =>
+          entry(recordingId(index + 1), `Recording ${String(index + 1)}`),
+        )
+      : [];
   return entry(RECORDING_SECTION_ID, recordingSectionTitle(meeting), children);
 }
 
@@ -86,6 +72,17 @@ export function meetingOutline(
   display: MeetingDisplayKind,
   transcriptsOn: boolean,
 ): OutlineEntry[] {
+  const transcribed = transcribedRecording(meeting, transcriptsOn);
+  if (transcribed?.transcript != null) {
+    const entries = [
+      entry(WHAT_HAPPENED_ID, "What happened"),
+      transcriptEntry(transcribed.transcript),
+    ];
+    if (meeting.agenda !== null) {
+      entries.push(entry(AGENDA_SECTION_ID, "Agenda"));
+    }
+    return entries;
+  }
   const entries = [agendaEntry(meeting.agenda)];
   if (transcriptsOn && hasRecordingSection(meeting, display)) {
     entries.push(recordingEntry(meeting));

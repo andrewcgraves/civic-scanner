@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { Agenda, MeetingDetail } from "@/lib/api/client";
+import type { Agenda, MeetingDetail, Recording } from "@/lib/api/client";
 
 import { MeetingLinks } from "./meeting-links";
 
@@ -13,51 +13,84 @@ const AGENDA: Agenda = {
   foundAt: "2027-01-13T18:30:00Z",
 };
 
+const RECORDING: Recording = {
+  sourceUrl: "https://metro.granicus.com/player/clip/1",
+  transcript: null,
+};
+
 const MEETING = {
   sourceUrl: "https://www.metro.net/about/board/",
   agency: { name: "LA Metro" },
   agenda: AGENDA,
+  recordings: [] as Recording[],
 } as MeetingDetail;
 
-function agendaCard() {
-  return screen.getByRole("link", { name: /Read the original agenda/ });
-}
-
-function meetingCard() {
-  return screen.getByRole("link", {
-    name: /View this meeting on LA Metro's site/,
-  });
+function linkNames(): string[] {
+  return screen
+    .getAllByRole("link")
+    .map((link) => link.textContent.replace(" (leaves Civic Scanner)", ""));
 }
 
 describe("MeetingLinks", () => {
-  it("makes the agenda and the meeting page two whole-card external links", () => {
-    render(<MeetingLinks meeting={MEETING} />);
+  it("lists the recording, the original agenda and the meeting page on one line", () => {
+    render(
+      <MeetingLinks
+        meeting={{ ...MEETING, recordings: [RECORDING] }}
+        transcriptsOn
+      />,
+    );
 
-    expect(agendaCard()).toHaveAttribute("href", AGENDA.documentUrl);
-    expect(agendaCard()).toHaveAttribute("rel", "external noopener noreferrer");
-    expect(agendaCard()).toHaveTextContent(
-      "AgendaRead the original agendaFound on Wednesday, January 13, 2027 at 10:30 AM PST↗ (leaves Civic Scanner)",
+    expect(
+      screen.getByRole("list", { name: "Links for this meeting" }),
+    ).toBeInTheDocument();
+    expect(linkNames()).toEqual([
+      "Watch the recording↗",
+      "Original agenda↗",
+      "LA Metro's meeting page↗",
+    ]);
+    const [recording, agenda, page] = screen.getAllByRole("link");
+    expect(recording).toHaveAttribute("href", RECORDING.sourceUrl);
+    expect(agenda).toHaveAttribute("href", AGENDA.documentUrl);
+    expect(agenda).toHaveAttribute("rel", "external noopener noreferrer");
+    expect(page).toHaveAttribute("href", MEETING.sourceUrl);
+  });
+
+  it("leaves out the recording while transcripts are off or there are several", () => {
+    const { unmount } = render(
+      <MeetingLinks
+        meeting={{ ...MEETING, recordings: [RECORDING] }}
+        transcriptsOn={false}
+      />,
     );
-    expect(meetingCard()).toHaveAttribute("href", MEETING.sourceUrl);
-    expect(meetingCard()).toHaveTextContent(
-      "Meeting pageView this meeting on LA Metro's sitemetro.net↗ (leaves Civic Scanner)",
+    expect(linkNames()).not.toContain("Watch the recording↗");
+    unmount();
+
+    render(
+      <MeetingLinks
+        meeting={{ ...MEETING, recordings: [RECORDING, RECORDING] }}
+        transcriptsOn
+      />,
     );
+    expect(linkNames()).not.toContain("Watch the recording↗");
   });
 
   it("names the version of a revised agenda", () => {
     render(
       <MeetingLinks
         meeting={{ ...MEETING, agenda: { ...AGENDA, version: 3 } }}
+        transcriptsOn
       />,
     );
 
-    expect(agendaCard()).toHaveTextContent(/^Agenda, version 3Read/);
+    expect(linkNames()).toContain("Original agenda, version 3↗");
   });
 
   it("shows only the meeting page while there is no agenda", () => {
-    render(<MeetingLinks meeting={{ ...MEETING, agenda: null }} />);
+    render(
+      <MeetingLinks meeting={{ ...MEETING, agenda: null }} transcriptsOn />,
+    );
 
-    expect(screen.getAllByRole("link")).toEqual([meetingCard()]);
+    expect(linkNames()).toEqual(["LA Metro's meeting page↗"]);
   });
 
   it("leaves out an address that is not a web link", () => {
@@ -67,7 +100,9 @@ describe("MeetingLinks", () => {
           ...MEETING,
           sourceUrl: "javascript:alert(1)",
           agenda: { ...AGENDA, documentUrl: "ftp://example.com/a" },
+          recordings: [{ ...RECORDING, sourceUrl: "file:///clip" }],
         }}
+        transcriptsOn
       />,
     );
 

@@ -356,6 +356,9 @@ type Agenda struct {
 	// DocumentUrl The agency's original agenda document.
 	DocumentUrl string `json:"documentUrl"`
 
+	// FirstFoundAt When the service first found any agenda for the meeting, which is `foundAt` for version 1.
+	FirstFoundAt *time.Time `json:"firstFoundAt,omitempty"`
+
 	// FoundAt When this version was first found by the service.
 	FoundAt time.Time `json:"foundAt"`
 
@@ -410,8 +413,11 @@ type MeetingDetail struct {
 	Agency Agency `json:"agency"`
 
 	// Agenda The latest agenda version. Null until an agenda is published.
-	Agenda *Agenda            `json:"agenda"`
-	Id     openapi_types.UUID `json:"id"`
+	Agenda *Agenda `json:"agenda"`
+
+	// CancelledAt When the service first saw the meeting listed as cancelled. Absent unless the meeting is cancelled, and for meetings cancelled before the service recorded this.
+	CancelledAt *time.Time         `json:"cancelledAt,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
 
 	// Recordings The meeting's recordings in the order they were found. Empty until a recording is available; a meeting split into several videos has several.
 	Recordings []Recording `json:"recordings"`
@@ -469,6 +475,9 @@ type PendingAgencySubmissionList struct {
 
 // Recording defines model for Recording.
 type Recording struct {
+	// FoundAt When the service first found the recording.
+	FoundAt *time.Time `json:"foundAt,omitempty"`
+
 	// SourceUrl The agency's original recording.
 	SourceUrl string `json:"sourceUrl"`
 
@@ -518,6 +527,9 @@ type Submitter struct {
 
 // Transcript defines model for Transcript.
 type Transcript struct {
+	// ReadyAt When the transcript was made.
+	ReadyAt *time.Time `json:"readyAt,omitempty"`
+
 	// Segments The full transcript as timestamped segments, in order.
 	Segments []TranscriptSegment `json:"segments"`
 

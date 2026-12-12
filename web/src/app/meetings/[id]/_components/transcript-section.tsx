@@ -1,17 +1,17 @@
 import type { ReactNode } from "react";
 
 import { LINK_CLASS } from "@/components/ui/link-styles";
-import { AiSummary } from "@/components/ui/ai-summary";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { Notice } from "@/components/ui/notice";
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
+import { ProseText } from "@/components/ui/prose-text";
 import { Section } from "@/components/ui/section";
-import type { MeetingDetail, Recording } from "@/lib/api/client";
-import { isFlagEnabled } from "@/lib/flags/server";
+import type { MeetingDetail, Recording, Transcript } from "@/lib/api/client";
 
 import {
   RECORDING_SECTION_ID,
+  WHAT_HAPPENED_ID,
   hasRecordingSection,
   recordingId,
   recordingSectionTitle,
@@ -38,10 +38,6 @@ export const COPY = {
     "The transcript is not ready yet. It is made from the recording after the recording is found, which can take a while.",
   summaryNotReady:
     "The summary is not ready yet. It is written from the transcript below.",
-  summaryNote:
-    "Written by AI from the machine-made transcript below. It can be wrong or leave things out; the recording is the record of what was said.",
-  transcriptNote:
-    "Made automatically from the recording's audio. It can mishear words, especially names and numbers, and it does not say who is speaking. Times are from the start of the recording. The recording is the authority on what was said.",
 } as const;
 
 function RecordingLink({ href }: { href: string }) {
@@ -53,6 +49,15 @@ function RecordingLink({ href }: { href: string }) {
       <ExternalLink href={href}>{COPY.recordingLink}</ExternalLink>
     </p>
   );
+}
+
+function SummaryText({ transcript }: { transcript: Transcript }) {
+  if (transcript.summary === null || transcript.summary.trim() === "") {
+    return (
+      <p className="max-w-[65ch] text-ink-muted">{COPY.summaryNotReady}</p>
+    );
+  }
+  return <ProseText text={transcript.summary} />;
 }
 
 function RecordingBody({
@@ -81,17 +86,12 @@ function RecordingBody({
             id={recordingSummaryId(recordingNumber)}
             title="Summary"
           >
-            {transcript.summary === null || transcript.summary.trim() === "" ? (
-              <Notice>{COPY.summaryNotReady}</Notice>
-            ) : (
-              <AiSummary text={transcript.summary} note={COPY.summaryNote} />
-            )}
+            <SummaryText transcript={transcript} />
           </Section>
           <Section
             level={headingLevel}
             id={recordingTranscriptId(recordingNumber)}
             title="Transcript"
-            description={COPY.transcriptNote}
           >
             <TranscriptText
               segments={transcript.segments}
@@ -164,7 +164,10 @@ function content(
   if (first === undefined) {
     return noRecording(display);
   }
-  if (others.length === 0) {
+  if (others.length > 0) {
+    return <SeveralRecordings recordings={meeting.recordings} />;
+  }
+  if (first.transcript !== null) {
     return (
       <RecordingBody
         recording={first}
@@ -174,19 +177,25 @@ function content(
       />
     );
   }
-  return <SeveralRecordings recordings={meeting.recordings} />;
+  return (
+    <>
+      {isWebUrl(first.sourceUrl) ? null : (
+        <RecordingLink href={first.sourceUrl} />
+      )}
+      <div className="mt-4 first:mt-0">
+        <Notice>{COPY.transcriptNotReady}</Notice>
+      </div>
+    </>
+  );
 }
 
-export async function TranscriptSection({
+export function RecordingSection({
   meeting,
   display,
 }: {
   meeting: MeetingDetail;
   display: MeetingDisplayKind;
 }) {
-  if (!(await isFlagEnabled("meeting-transcripts"))) {
-    return null;
-  }
   if (!hasRecordingSection(meeting, display)) {
     return null;
   }
@@ -194,5 +203,33 @@ export async function TranscriptSection({
     <Section id={RECORDING_SECTION_ID} title={recordingSectionTitle(meeting)}>
       {content(meeting, display)}
     </Section>
+  );
+}
+
+export function WhatHappened({
+  recording,
+  transcript,
+}: {
+  recording: Recording;
+  transcript: Transcript;
+}) {
+  return (
+    <>
+      <Section id={WHAT_HAPPENED_ID} title="What happened">
+        {isWebUrl(recording.sourceUrl) ? null : (
+          <div className="mb-4">
+            <RecordingLink href={recording.sourceUrl} />
+          </div>
+        )}
+        <SummaryText transcript={transcript} />
+      </Section>
+      <Section id={recordingTranscriptId(1)} title="Transcript">
+        <TranscriptText
+          segments={transcript.segments}
+          anchorPrefix={transcriptAnchorPrefix(1)}
+          recordingLabel="the recording"
+        />
+      </Section>
+    </>
   );
 }

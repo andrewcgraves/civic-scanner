@@ -92,6 +92,48 @@ func TestUpsertMeetingCreatesThenUpdatesInPlace(t *testing.T) {
 	}
 }
 
+func TestUpsertMeetingRecordsWhenItWasFirstSeenCancelled(t *testing.T) {
+	ctx := t.Context()
+	pool := testdb.Pool(t)
+	s := store.New(pool)
+	agencyID := seedAgency(t, pool, "store-test-cancelled-at")
+	start := time.Date(2026, 3, 5, 18, 0, 0, 0, time.UTC)
+
+	upsert := func(sourceID string, status store.MeetingStatus) store.Meeting {
+		t.Helper()
+		in := meetingInput(agencyID, sourceID, start)
+		in.Status = status
+		m, _, err := s.UpsertMeeting(ctx, in)
+		if err != nil {
+			t.Fatalf("UpsertMeeting %s %s: %v", sourceID, status, err)
+		}
+		return m
+	}
+
+	if m := upsert("m-1", store.MeetingScheduled); m.CancelledAt != nil {
+		t.Errorf("scheduled meeting CancelledAt = %v, want nil", m.CancelledAt)
+	}
+	cancelled := upsert("m-1", store.MeetingCancelled)
+	if cancelled.CancelledAt == nil || cancelled.CancelledAt.Before(cancelled.CreatedAt) {
+		t.Fatalf("cancelled meeting CancelledAt = %v, want a time after %v", cancelled.CancelledAt, cancelled.CreatedAt)
+	}
+	if again := upsert("m-1", store.MeetingCancelled); again.CancelledAt == nil || !again.CancelledAt.Equal(*cancelled.CancelledAt) {
+		t.Errorf("seen cancelled again: CancelledAt = %v, want it kept at %v", again.CancelledAt, cancelled.CancelledAt)
+	}
+	if restored := upsert("m-1", store.MeetingScheduled); restored.CancelledAt != nil {
+		t.Errorf("restored meeting CancelledAt = %v, want nil", restored.CancelledAt)
+	}
+
+	if first := upsert("m-2", store.MeetingCancelled); first.CancelledAt == nil {
+		t.Error("meeting first seen cancelled: CancelledAt = nil, want the time it was found")
+	}
+
+	upsert("m-3", store.MeetingHeld)
+	if held := upsert("m-3", store.MeetingCancelled); held.Status != store.MeetingHeld || held.CancelledAt != nil {
+		t.Errorf("held meeting later listed cancelled = %+v, want held with no CancelledAt", held)
+	}
+}
+
 func TestUpsertMeetingSameSourceIDForDifferentAgenciesCreatesBoth(t *testing.T) {
 	ctx := t.Context()
 	pool := testdb.Pool(t)

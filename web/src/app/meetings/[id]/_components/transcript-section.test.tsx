@@ -1,14 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
 import type { MeetingDetail, MeetingStatus, Recording } from "@/lib/api/client";
 
-const mocks = vi.hoisted(() => ({ isFlagEnabled: vi.fn() }));
-
-vi.mock("@/lib/flags/server", () => ({ isFlagEnabled: mocks.isFlagEnabled }));
-
-import { COPY, TranscriptSection } from "./transcript-section";
+import { COPY, RecordingSection, WhatHappened } from "./transcript-section";
 import { TRANSCRIPT_EMPTY } from "./transcript-text";
 
 function meeting(
@@ -46,28 +42,25 @@ function transcribed(summary: string | null): Recording {
   };
 }
 
-async function show(
+function show(
   detail: MeetingDetail,
   display: MeetingDisplayKind = detail.status,
 ) {
-  return render(await TranscriptSection({ meeting: detail, display }));
+  return Promise.resolve(
+    render(<RecordingSection meeting={detail} display={display} />),
+  );
 }
 
-describe("TranscriptSection", () => {
-  beforeEach(() => {
-    mocks.isFlagEnabled.mockReset();
-    mocks.isFlagEnabled.mockResolvedValue(true);
-  });
+function showWhatHappened(recording: Recording) {
+  if (recording.transcript === null) {
+    throw new Error("needs a transcript");
+  }
+  return render(
+    <WhatHappened recording={recording} transcript={recording.transcript} />,
+  );
+}
 
-  it("renders nothing when the meeting-transcripts flag is off", async () => {
-    mocks.isFlagEnabled.mockResolvedValue(false);
-
-    const { container } = await show(meeting("held", [transcribed("S")]));
-
-    expect(container).toBeEmptyDOMElement();
-    expect(mocks.isFlagEnabled).toHaveBeenCalledWith("meeting-transcripts");
-  });
-
+describe("RecordingSection", () => {
   it("says a scheduled meeting has no recording yet without promising one", async () => {
     await show(meeting("scheduled"));
 
@@ -113,83 +106,21 @@ describe("TranscriptSection", () => {
   });
 
   it("still shows a recording that a cancelled meeting has", async () => {
-    await show(meeting("cancelled", [transcribed(null)]));
+    await show(meeting("cancelled", [{ sourceUrl: VIDEO, transcript: null }]));
 
     expect(
-      screen.getByRole("link", {
-        name: /Watch or listen on the agency's site/,
-      }),
-    ).toHaveAttribute("href", VIDEO);
+      screen.getByRole("region", { name: "Recording and transcript" }),
+    ).toBeVisible();
+    expect(screen.getByText(COPY.transcriptNotReady)).toBeVisible();
   });
 
-  it("links to the recording and says the transcript is not ready", async () => {
+  it("says the transcript is not ready without repeating the header's recording link", async () => {
     await show(meeting("held", [{ sourceUrl: VIDEO, transcript: null }]));
 
-    const link = screen.getByRole("link", {
-      name: "Watch or listen on the agency's site (leaves Civic Scanner)",
-    });
-    expect(link).toHaveAttribute("href", VIDEO);
+    expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(COPY.transcriptNotReady)).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
-  });
-
-  it("shows the transcript and says the summary is not ready", async () => {
-    const { container } = await show(meeting("held", [transcribed(null)]));
-
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Summary" }),
-    ).toBeVisible();
-    expect(screen.getByRole("region", { name: "Summary" })).toHaveAttribute(
-      "id",
-      "recording-1-summary",
-    );
-    expect(screen.getByRole("region", { name: "Transcript" })).toHaveAttribute(
-      "id",
-      "recording-1-transcript",
-    );
-    expect(screen.getByText(COPY.summaryNotReady)).toBeVisible();
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Transcript" }),
-    ).toBeVisible();
-    expect(screen.getByText(COPY.transcriptNote)).toBeVisible();
-    expect(container.querySelector("#transcript-1-75")).toHaveTextContent(
-      "Item one is approved.",
-    );
-  });
-
-  it("treats a blank summary as not ready", async () => {
-    await show(meeting("held", [transcribed("  \n ")]));
-
-    expect(screen.getByText(COPY.summaryNotReady)).toBeVisible();
-  });
-
-  it("shows the AI summary before the transcript", async () => {
-    await show(
-      meeting("held", [
-        transcribed("The board approved item one.\nNo one spoke."),
-      ]),
-    );
-
-    const summary = screen.getByText("The board approved item one.");
-    expect(screen.getByText("No one spoke.")).toBeVisible();
-    expect(screen.getByText(COPY.summaryNote)).toBeVisible();
-    expect(screen.queryByText(COPY.summaryNotReady)).toBeNull();
-    const transcript = screen.getByText("Good morning.");
-    expect(
-      summary.compareDocumentPosition(transcript) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it("says a transcript without segments has no text", async () => {
-    await show(
-      meeting("held", [
-        { sourceUrl: VIDEO, transcript: { summary: null, segments: [] } },
-      ]),
-    );
-
-    expect(screen.getByText(TRANSCRIPT_EMPTY)).toBeVisible();
   });
 
   it("does not offer a link for a recording address that is not a web link", async () => {
@@ -200,6 +131,16 @@ describe("TranscriptSection", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(COPY.recordingNotWeb)).toBeVisible();
     expect(screen.getByText(COPY.transcriptNotReady)).toBeVisible();
+  });
+
+  it("shows a single transcribed recording in full if it is ever given one", async () => {
+    await show(meeting("held", [transcribed("Part one summary.")]));
+
+    expect(screen.getByRole("region", { name: "Summary" })).toHaveAttribute(
+      "id",
+      "recording-1-summary",
+    );
+    expect(screen.getByText("Part one summary.")).toBeVisible();
   });
 
   it("gives each of several recordings its own labelled block", async () => {
@@ -255,5 +196,65 @@ describe("TranscriptSection", () => {
     expect(
       screen.getByRole("navigation", { name: /Recordings of this meeting/ }),
     ).toBeVisible();
+  });
+});
+
+describe("WhatHappened", () => {
+  it("puts the summary under What happened and the transcript after it, with no AI notes", () => {
+    const { container } = showWhatHappened(
+      transcribed("The board approved item one.\nNo one spoke."),
+    );
+
+    const happened = screen.getByRole("region", { name: "What happened" });
+    expect(happened).toHaveAttribute("id", "what-happened");
+    expect(
+      within(happened).getByRole("heading", { level: 2 }),
+    ).toHaveTextContent("What happened");
+    const summary = within(happened).getByText("The board approved item one.");
+    expect(within(happened).getByText("No one spoke.")).toBeVisible();
+    expect(container).not.toHaveTextContent(/Written by AI|Made automatically/);
+    expect(within(happened).queryByRole("link")).toBeNull();
+
+    const transcript = screen.getByRole("region", { name: "Transcript" });
+    expect(transcript).toHaveAttribute("id", "recording-1-transcript");
+    expect(
+      within(transcript).getByRole("heading", { level: 2 }),
+    ).toHaveTextContent("Transcript");
+    expect(container.querySelector("#transcript-1-75")).toHaveTextContent(
+      "Item one is approved.",
+    );
+    expect(
+      summary.compareDocumentPosition(
+        within(transcript).getByText("Good morning."),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["missing", null],
+    ["blank", "  \n "],
+  ])("says a %s summary is not ready", (_name, summary) => {
+    showWhatHappened(transcribed(summary));
+
+    expect(screen.getByText(COPY.summaryNotReady)).toBeVisible();
+  });
+
+  it("says a transcript without segments has no text", () => {
+    showWhatHappened({
+      sourceUrl: VIDEO,
+      transcript: { summary: null, segments: [] },
+    });
+
+    expect(screen.getByText(TRANSCRIPT_EMPTY)).toBeVisible();
+  });
+
+  it("explains a recording address that is not a web link", () => {
+    showWhatHappened({
+      ...transcribed("S."),
+      sourceUrl: "javascript:alert(1)",
+    });
+
+    expect(screen.getByText(COPY.recordingNotWeb)).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Watch/ })).toBeNull();
   });
 });

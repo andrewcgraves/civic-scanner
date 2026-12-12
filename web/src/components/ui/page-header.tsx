@@ -8,12 +8,14 @@ export function PageHeader({
   description,
   breadcrumb,
   children,
+  after,
 }: {
   title: ReactNode;
   eyebrow?: ReactNode;
   description?: ReactNode;
   breadcrumb?: readonly BreadcrumbItem[];
   children?: ReactNode;
+  after?: ReactNode;
 }) {
   return (
     <header className="mb-10 space-y-4">
@@ -30,6 +32,7 @@ export function PageHeader({
           {children}
         </div>
       )}
+      {after}
     </header>
   );
 }

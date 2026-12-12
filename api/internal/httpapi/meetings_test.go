@@ -62,9 +62,12 @@ func TestGetMeetingWithNothingYet(t *testing.T) {
 func TestGetMeetingWithEverything(t *testing.T) {
 	found := time.Date(2026, 3, 20, 1, 2, 3, 0, time.FixedZone("PDT", -7*3600))
 	transcribed := time.Date(2026, 3, 27, 4, 5, 6, 0, time.UTC)
+	firstFound := time.Date(2026, 3, 18, 9, 0, 0, 0, time.FixedZone("PDT", -7*3600))
+	recorded := time.Date(2026, 3, 26, 22, 0, 0, 0, time.UTC)
 	d := store.MeetingDetail{
-		Meeting: boardMeeting,
-		Agency:  laMetro,
+		Meeting:            boardMeeting,
+		Agency:             laMetro,
+		FirstAgendaFoundAt: &firstFound,
 		Agenda: &store.AgendaVersion{
 			Version:    2,
 			SourceURL:  "https://metro.legistar1.com/agenda.pdf",
@@ -78,6 +81,7 @@ func TestGetMeetingWithEverything(t *testing.T) {
 				Recording: store.Recording{
 					SourceURL: "https://metro.granicus.com/player/clip/1",
 					Audio:     &store.RecordingAudio{Key: "secret/bucket/key.mp3", ExpiresAt: transcribed},
+					CreatedAt: recorded,
 				},
 				Transcript: &store.Transcript{
 					Text: "full transcript text that is never returned",
@@ -85,26 +89,28 @@ func TestGetMeetingWithEverything(t *testing.T) {
 						{Start: 0, End: 1500 * time.Millisecond, Text: "Call to order.", Speaker: "c0/speaker_0"},
 						{Start: 1500 * time.Millisecond, End: 3 * time.Second, Text: "Roll call."},
 					},
-					Summary: strPtr("The board met."),
+					Summary:   strPtr("The board met."),
+					CreatedAt: transcribed,
 				},
 			},
 			{
-				Recording: store.Recording{SourceURL: "https://metro.granicus.com/player/clip/2"},
+				Recording: store.Recording{SourceURL: "https://metro.granicus.com/player/clip/2", CreatedAt: recorded},
 				Transcript: &store.Transcript{
-					Segments: []store.TranscriptSegment{},
+					Segments:  []store.TranscriptSegment{},
+					CreatedAt: transcribed,
 				},
 			},
 			{
-				Recording: store.Recording{SourceURL: "https://metro.granicus.com/player/clip/3", AudioDeletedAt: &transcribed},
+				Recording: store.Recording{SourceURL: "https://metro.granicus.com/player/clip/3", AudioDeletedAt: &transcribed, CreatedAt: recorded},
 			},
 		},
 	}
 	body := getMeetingBody(t, meetingStore(d))
-	want := `{` + laMetroJSON + `,"agenda":{"changeNote":"Item 5 added.","documentUrl":"https://metro.legistar1.com/agenda.pdf","foundAt":"2026-03-20T08:02:03Z","summary":"Fare changes.","version":2},` +
+	want := `{` + laMetroJSON + `,"agenda":{"changeNote":"Item 5 added.","documentUrl":"https://metro.legistar1.com/agenda.pdf","firstFoundAt":"2026-03-18T16:00:00Z","foundAt":"2026-03-20T08:02:03Z","summary":"Fare changes.","version":2},` +
 		`"id":"0b6c1f0e-8a8d-4b1e-9b8f-1f2a3b4c5d6e","recordings":[` +
-		`{"sourceUrl":"https://metro.granicus.com/player/clip/1","transcript":{"segments":[{"endMs":1500,"startMs":0,"text":"Call to order."},{"endMs":3000,"startMs":1500,"text":"Roll call."}],"summary":"The board met."}},` +
-		`{"sourceUrl":"https://metro.granicus.com/player/clip/2","transcript":{"segments":[],"summary":null}},` +
-		`{"sourceUrl":"https://metro.granicus.com/player/clip/3","transcript":null}` +
+		`{"foundAt":"2026-03-26T22:00:00Z","sourceUrl":"https://metro.granicus.com/player/clip/1","transcript":{"readyAt":"2026-03-27T04:05:06Z","segments":[{"endMs":1500,"startMs":0,"text":"Call to order."},{"endMs":3000,"startMs":1500,"text":"Roll call."}],"summary":"The board met."}},` +
+		`{"foundAt":"2026-03-26T22:00:00Z","sourceUrl":"https://metro.granicus.com/player/clip/2","transcript":{"readyAt":"2026-03-27T04:05:06Z","segments":[],"summary":null}},` +
+		`{"foundAt":"2026-03-26T22:00:00Z","sourceUrl":"https://metro.granicus.com/player/clip/3","transcript":null}` +
 		`],"sourceUrl":"https://metro.legistar.com/m/1","startsAt":"2026-03-26T17:00:00Z","status":"held","title":"Board of Directors"}` + "\n"
 	if body != want {
 		t.Errorf("body =\n%s\nwant\n%s", body, want)
@@ -124,6 +130,35 @@ func TestGetMeetingAgendaWithoutSummaryOrChangeNote(t *testing.T) {
 	want := `,"agenda":{"changeNote":null,"documentUrl":"https://example.com/a.pdf","foundAt":"2026-03-20T00:00:00Z","summary":null,"version":1},`
 	if !strings.Contains(body, want) {
 		t.Errorf("body = %s, want it to contain %s", body, want)
+	}
+}
+
+func TestGetMeetingCancelledAtOnlyForCancelledMeetings(t *testing.T) {
+	cancelled := time.Date(2026, 3, 24, 15, 30, 0, 0, time.FixedZone("PDT", -7*3600))
+	tests := []struct {
+		name   string
+		status store.MeetingStatus
+		at     *time.Time
+		want   string
+	}{
+		{"cancelled with a date", store.MeetingCancelled, &cancelled, `"cancelledAt":"2026-03-24T22:30:00Z"`},
+		{"cancelled before dates were kept", store.MeetingCancelled, nil, ""},
+		{"no longer cancelled", store.MeetingScheduled, &cancelled, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := boardMeeting
+			m.Status = tt.status
+			m.CancelledAt = tt.at
+			body := getMeetingBody(t, meetingStore(store.MeetingDetail{Meeting: m, Agency: laMetro}))
+			has := strings.Contains(body, "cancelledAt")
+			if tt.want == "" && has {
+				t.Errorf("body = %s, want no cancelledAt", body)
+			}
+			if tt.want != "" && !strings.Contains(body, tt.want) {
+				t.Errorf("body = %s, want it to contain %s", body, tt.want)
+			}
+		})
 	}
 }
 

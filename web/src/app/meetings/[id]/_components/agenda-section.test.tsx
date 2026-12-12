@@ -3,12 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Agenda, MeetingStatus } from "@/lib/api/client";
 
-import { AgendaSection } from "./agenda-section";
-import {
-  AGENDA_CHANGES_ID,
-  AGENDA_SECTION_ID,
-  AGENDA_SUMMARY_ID,
-} from "./meeting-sections";
+import { AGENDA_COPY, AgendaSection } from "./agenda-section";
+import { AGENDA_CHANGES_ID, AGENDA_SECTION_ID } from "./meeting-sections";
 
 const AGENDA: Agenda = {
   version: 1,
@@ -22,9 +18,15 @@ const AGENDA: Agenda = {
 function renderAgenda(
   agenda: Agenda | null,
   status: MeetingStatus = "scheduled",
+  folded = false,
 ) {
   render(
-    <AgendaSection agenda={agenda} agencyName="LA Metro" status={status} />,
+    <AgendaSection
+      agenda={agenda}
+      agencyName="LA Metro"
+      status={status}
+      folded={folded}
+    />,
   );
   return screen.getByRole("region", { name: "Agenda" });
 }
@@ -55,28 +57,18 @@ describe("AgendaSection", () => {
     expect(within(section).queryByText(/will appear here/)).toBeNull();
   });
 
-  it("shows the AI summary with a link to the original agenda in its note", () => {
+  it("shows the summary as plain text with no AI note or box of its own", () => {
     const section = renderAgenda(AGENDA);
 
     expect(
-      within(section).getByRole("link", {
-        name: /the agency's original agenda/,
-      }),
-    ).toHaveAttribute("href", AGENDA.documentUrl);
+      within(section).getByText("The board will vote on the budget."),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText("It will also hear public comment."),
+    ).toBeInTheDocument();
+    expect(within(section).queryByText(/Written by AI/)).toBeNull();
+    expect(within(section).queryByRole("link")).toBeNull();
     expect(within(section).queryByText(/is not a web link/)).toBeNull();
-    const summary = screen.getByRole("region", { name: "Summary" });
-    expect(summary).toHaveAttribute("id", AGENDA_SUMMARY_ID);
-    expect(
-      within(summary).getByText("The board will vote on the budget."),
-    ).toBeInTheDocument();
-    expect(
-      within(summary).getByText("It will also hear public comment."),
-    ).toBeInTheDocument();
-    expect(
-      within(summary).getByRole("link", {
-        name: /the agency's original agenda/,
-      }),
-    ).toHaveAttribute("href", AGENDA.documentUrl);
     expect(
       screen.queryByRole("region", { name: /What changed/ }),
     ).not.toBeInTheDocument();
@@ -99,11 +91,9 @@ describe("AgendaSection", () => {
   it("says so while the summary is not written yet", () => {
     renderAgenda({ ...AGENDA, summary: null });
 
-    const summary = screen.getByRole("region", { name: "Summary" });
+    const section = screen.getByRole("region", { name: "Agenda" });
     expect(
-      within(summary).getByText(
-        /The AI summary of this agenda has not been written yet\./,
-      ),
+      within(section).getByText(AGENDA_COPY.summaryNotReady),
     ).toBeInTheDocument();
   });
 
@@ -119,14 +109,10 @@ describe("AgendaSection", () => {
     });
     expect(changes).toHaveAttribute("id", AGENDA_CHANGES_ID);
     expect(within(changes).getByText("Item 14 was added.")).toBeInTheDocument();
-    expect(
-      within(changes).getByText(/Written automatically, usually by AI/),
-    ).toBeInTheDocument();
+    expect(within(changes).queryByText(/Written automatically/)).toBeNull();
     expect(
       within(changes).queryByText("The board will vote on the budget."),
     ).toBeNull();
-    const summary = screen.getByRole("region", { name: "Summary" });
-    expect(within(summary).queryByText("Item 14 was added.")).toBeNull();
   });
 
   it("says no description of the change is available without claiming nothing changed", () => {
@@ -154,8 +140,47 @@ describe("AgendaSection", () => {
         "The address LA Metro gave for the original agenda is not a web link, so it cannot be opened from here.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("folds the agenda behind a button and links the original once a recording leads the page", () => {
+    const section = renderAgenda(
+      { ...AGENDA, version: 3, changeNote: "Item 14 was added." },
+      "held",
+      true,
+    );
+
+    expect(section).toHaveAttribute("id", AGENDA_SECTION_ID);
     expect(
-      within(section).getByText("the agency's original agenda"),
+      within(section).getByRole("heading", { level: 3, name: "Agenda" }),
     ).toBeInTheDocument();
+    expect(
+      within(section).getByRole("link", {
+        name: /Original agenda, version 3/,
+      }),
+    ).toHaveAttribute("href", AGENDA.documentUrl);
+    expect(within(section).getByText(AGENDA_COPY.foldedLead)).toBeVisible();
+    const details = section.querySelector("details");
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
+    expect(within(section).getByText(AGENDA_COPY.show)).toBeInTheDocument();
+    expect(
+      within(section).getByText("The board will vote on the budget."),
+    ).not.toBeVisible();
+    expect(within(section).getByText("Item 14 was added.")).not.toBeVisible();
+  });
+
+  it("names an unversioned original agenda plainly when folded", () => {
+    const section = renderAgenda(AGENDA, "held", true);
+
+    expect(
+      within(section).getByRole("link", { name: /^Original agenda/ }),
+    ).toHaveTextContent(/^Original agenda(?!,)/);
+  });
+
+  it("falls back to the full section when folded without an agenda", () => {
+    const section = renderAgenda(null, "held", true);
+
+    expect(within(section).getByText("No agenda yet")).toBeInTheDocument();
+    expect(section.querySelector("details")).toBeNull();
   });
 });

@@ -1631,6 +1631,13 @@ components:
           description: When the meeting starts.
         status:
           $ref: "#/components/schemas/MeetingStatus"
+        cancelledAt:
+          type: string
+          format: date-time
+          description: >-
+            When the service first saw the meeting listed as cancelled. Absent
+            unless the meeting is cancelled, and for meetings cancelled before
+            the service recorded this.
         sourceUrl:
           type: string
           format: uri
@@ -1678,6 +1685,12 @@ components:
           type: string
           format: date-time
           description: When this version was first found by the service.
+        firstFoundAt:
+          type: string
+          format: date-time
+          description: >-
+            When the service first found any agenda for the meeting, which is
+            `foundAt` for version 1.
     Recording:
       type: object
       required: [sourceUrl, transcript]
@@ -1686,6 +1699,10 @@ components:
           type: string
           format: uri
           description: The agency's original recording.
+        foundAt:
+          type: string
+          format: date-time
+          description: When the service first found the recording.
         transcript:
           description: The recording's transcript. Null until it is ready.
           type: object
@@ -1700,6 +1717,10 @@ components:
           type: string
           nullable: true
           description: AI summary of the transcript. Null until it is written.
+        readyAt:
+          type: string
+          format: date-time
+          description: When the transcript was made.
         segments:
           type: array
           description: The full transcript as timestamped segments, in order.

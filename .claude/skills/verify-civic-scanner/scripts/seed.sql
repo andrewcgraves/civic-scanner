@@ -20,15 +20,33 @@ VALUES (
 )
 ON CONFLICT (meeting_id, version) DO NOTHING;
 
-INSERT INTO recordings (id, meeting_id, source_url)
+INSERT INTO meetings (id, agency_id, title, starts_at, status, source_url, source_id, cancelled_at)
+SELECT '66666666-6666-4666-8666-666666666666', id, 'Verify Seed Cancelled Workshop', now() + interval '3 days', 'cancelled', 'https://www.metro.net/about/board/', 'verify-seed-cancelled', now() - interval '2 days'
+FROM agencies WHERE slug = 'la-metro'
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO agenda_versions (meeting_id, version, source_url, extracted_text, content_hash, summary, change_note, created_at)
+VALUES
+    ('66666666-6666-4666-8666-666666666666', 1, 'https://www.metro.net/about/board/verify-seed-workshop.pdf',
+        'Item 1. Budget workshop.', repeat('d', 64), 'Verify seed summary: a workshop on next year''s budget.', NULL, now() - interval '6 days'),
+    ('22222222-2222-4222-8222-222222222222', 1, 'https://www.metro.net/about/board/verify-seed-committee-v1.pdf',
+        'Item 1. Fare capping pilot.', repeat('b', 64), 'Verify seed summary: the committee will consider a fare capping pilot.', NULL, now() - interval '12 days'),
+    ('22222222-2222-4222-8222-222222222222', 2, 'https://www.metro.net/about/board/verify-seed-committee-v2.pdf',
+        'Item 1. Fare capping pilot. Item 2. Bus lane enforcement.', repeat('c', 64),
+        'Verify seed summary: the committee will consider a fare capping pilot and bus lane enforcement.',
+        'Verify seed change note: item 2, bus lane enforcement, was added.', now() - interval '9 days')
+ON CONFLICT (meeting_id, version) DO NOTHING;
+
+INSERT INTO recordings (id, meeting_id, source_url, created_at)
 VALUES (
     '55555555-5555-4555-8555-555555555555',
     '22222222-2222-4222-8222-222222222222',
-    'https://metro.granicus.com/player/clip/verify-seed'
+    'https://metro.granicus.com/player/clip/verify-seed',
+    now() - interval '6 days 20 hours'
 )
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO transcripts (recording_id, full_text, segments, summary)
+INSERT INTO transcripts (recording_id, full_text, segments, summary, created_at)
 SELECT
     '55555555-5555-4555-8555-555555555555',
     string_agg(spoken.text, ' ' ORDER BY spoken.minute),
@@ -36,7 +54,8 @@ SELECT
         jsonb_build_object('start_ms', spoken.minute * 60000, 'end_ms', spoken.minute * 60000 + 45000, 'text', spoken.text)
         ORDER BY spoken.minute
     ),
-    'Verify seed transcript summary: the committee approved the fare capping pilot and continued bus lane enforcement.'
+    'Verify seed transcript summary: the committee approved the fare capping pilot and continued bus lane enforcement.',
+    now() - interval '6 days'
 FROM (
     SELECT minute, format('Verify seed transcript at minute %s. The committee discussed the fare capping pilot, bus lane enforcement and public comment on the items before it.', minute) AS text
     FROM generate_series(0, 149) AS minute

@@ -35,15 +35,16 @@ const (
 var MeetingStatuses = []MeetingStatus{MeetingScheduled, MeetingHeld, MeetingCancelled}
 
 type Meeting struct {
-	ID        uuid.UUID
-	AgencyID  uuid.UUID
-	Title     string
-	StartsAt  time.Time
-	Status    MeetingStatus
-	SourceURL string
-	SourceID  string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID          uuid.UUID
+	AgencyID    uuid.UUID
+	Title       string
+	StartsAt    time.Time
+	Status      MeetingStatus
+	SourceURL   string
+	SourceID    string
+	CancelledAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type MeetingInput struct {
@@ -70,11 +71,11 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-const meetingColumns = `id, agency_id, title, starts_at, status, source_url, source_id, created_at, updated_at`
+const meetingColumns = `id, agency_id, title, starts_at, status, source_url, source_id, cancelled_at, created_at, updated_at`
 
 func scanMeeting(row pgx.Row, extra ...any) (Meeting, error) {
 	var m Meeting
-	dest := append([]any{&m.ID, &m.AgencyID, &m.Title, &m.StartsAt, &m.Status, &m.SourceURL, &m.SourceID, &m.CreatedAt, &m.UpdatedAt}, extra...)
+	dest := append([]any{&m.ID, &m.AgencyID, &m.Title, &m.StartsAt, &m.Status, &m.SourceURL, &m.SourceID, &m.CancelledAt, &m.CreatedAt, &m.UpdatedAt}, extra...)
 	err := row.Scan(dest...)
 	return m, err
 }
@@ -90,12 +91,18 @@ func (s *Store) UpsertMeetingTx(ctx context.Context, tx pgx.Tx, in MeetingInput)
 func upsertMeeting(ctx context.Context, q querier, in MeetingInput) (Meeting, bool, error) {
 	var created bool
 	m, err := scanMeeting(q.QueryRow(ctx, `
-INSERT INTO meetings (agency_id, title, starts_at, status, source_url, source_id)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO meetings (agency_id, title, starts_at, status, source_url, source_id, cancelled_at)
+VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $4 = 'cancelled' THEN clock_timestamp() END)
 ON CONFLICT (agency_id, source_id) DO UPDATE SET
     title = EXCLUDED.title,
     starts_at = EXCLUDED.starts_at,
     status = CASE WHEN meetings.status = 'held' THEN meetings.status ELSE EXCLUDED.status END,
+    cancelled_at = CASE
+        WHEN meetings.status = 'held' THEN meetings.cancelled_at
+        WHEN EXCLUDED.status <> 'cancelled' THEN NULL
+        WHEN meetings.status = 'cancelled' THEN meetings.cancelled_at
+        ELSE clock_timestamp()
+    END,
     source_url = EXCLUDED.source_url,
     updated_at = clock_timestamp()
 RETURNING `+meetingColumns+`, (xmax = 0)`,
