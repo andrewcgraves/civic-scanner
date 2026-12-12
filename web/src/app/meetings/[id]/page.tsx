@@ -17,6 +17,8 @@ import { isFlagEnabled, requireFlag } from "@/lib/flags/server";
 import { routes } from "@/lib/routes";
 
 import { AgendaSection } from "./_components/agenda-section";
+import { meetingOutline } from "./_components/meeting-outline";
+import { OutlineDisclosure, OutlineRail } from "./_components/outline-rail";
 import { TranscriptSection } from "./_components/transcript-section";
 
 const AGENCIES_CRUMB: BreadcrumbItem = {
@@ -84,9 +86,10 @@ function breadcrumbFor(
 export default async function MeetingPage({ params }: MeetingPageProps) {
   await requireFlag("meeting-pages");
   const { id } = await params;
-  const [meeting, agencyPagesOn] = await Promise.all([
+  const [meeting, agencyPagesOn, transcriptsOn] = await Promise.all([
     loadMeeting(id),
     isFlagEnabled("agency-pages"),
+    isFlagEnabled("meeting-transcripts"),
   ]);
 
   if (!meeting.ok) {
@@ -103,6 +106,8 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
 
   const data = meeting.data;
   const display = meetingDisplay(data.status, data.startsAt, new Date());
+  const outline = meetingOutline(data, display.kind, transcriptsOn);
+  const showOutline = outline.length > 1;
   return (
     <>
       <PageHeader
@@ -134,12 +139,32 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
           </Notice>
         </div>
       ) : null}
-      <AgendaSection
-        agenda={data.agenda}
-        agencyName={data.agency.name}
-        status={data.status}
-      />
-      <TranscriptSection meeting={data} display={display.kind} />
+      {showOutline ? (
+        <div className="lg:hidden">
+          <OutlineDisclosure entries={outline} />
+        </div>
+      ) : null}
+      <div
+        className={
+          showOutline
+            ? "lg:grid lg:grid-cols-[minmax(0,1fr)_13rem] lg:gap-12"
+            : undefined
+        }
+      >
+        <div className="min-w-0">
+          <AgendaSection
+            agenda={data.agenda}
+            agencyName={data.agency.name}
+            status={data.status}
+          />
+          <TranscriptSection meeting={data} display={display.kind} />
+        </div>
+        {showOutline ? (
+          <div className="hidden lg:block">
+            <OutlineRail entries={outline} />
+          </div>
+        ) : null}
+      </div>
     </>
   );
 }

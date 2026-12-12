@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import type { Agenda, MeetingStatus } from "@/lib/api/client";
 
-import { AGENDA_SECTION_ID, AgendaSection } from "./agenda-section";
+import { AgendaSection } from "./agenda-section";
+import {
+  AGENDA_CHANGES_ID,
+  AGENDA_SECTION_ID,
+  AGENDA_SUMMARY_ID,
+} from "./meeting-sections";
 
 const AGENDA: Agenda = {
   version: 1,
@@ -71,6 +76,7 @@ describe("AgendaSection", () => {
     );
     expect(within(section).queryByText(/Revised agenda/)).toBeNull();
     const summary = screen.getByRole("region", { name: "Summary" });
+    expect(summary).toHaveAttribute("id", AGENDA_SUMMARY_ID);
     expect(
       within(summary).getByText("The board will vote on the budget."),
     ).toBeInTheDocument();
@@ -126,6 +132,7 @@ describe("AgendaSection", () => {
     const changes = screen.getByRole("region", {
       name: "What changed in version 3",
     });
+    expect(changes).toHaveAttribute("id", AGENDA_CHANGES_ID);
     expect(within(changes).getByText("Item 14 was added.")).toBeInTheDocument();
     expect(
       within(changes).getByText(/Written automatically, usually by AI/),
@@ -143,6 +150,7 @@ describe("AgendaSection", () => {
     const changes = screen.getByRole("region", {
       name: "What changed in version 2",
     });
+    expect(changes).toHaveAttribute("id", AGENDA_CHANGES_ID);
     expect(changes).toHaveTextContent(
       "The agency revised this agenda. No description of what changed from version 1 is available; the original agenda shows the current version in full.",
     );
