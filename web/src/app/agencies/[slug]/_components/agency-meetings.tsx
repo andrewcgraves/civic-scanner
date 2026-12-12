@@ -1,6 +1,6 @@
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import Link from "next/link";
 
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";

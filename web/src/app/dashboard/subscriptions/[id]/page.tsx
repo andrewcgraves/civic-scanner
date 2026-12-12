@@ -1,12 +1,10 @@
 import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
-import {
-  PROSE_LINK_CLASS,
-  STANDALONE_LINK_CLASS,
-} from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { MeetingTime } from "@/components/ui/date-time";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -113,6 +111,7 @@ function LogBody({
       <Notice tone="error" title="That page of the log cannot be shown">
         <Link href={routes.subscription(id)} className={STANDALONE_LINK_CLASS}>
           Show the newest deliveries
+          <LinkArrow />
         </Link>
       </Notice>
     );
@@ -120,8 +119,9 @@ function LogBody({
   return (
     <Notice tone="error">
       The delivery log is unavailable right now. Please try again later.{" "}
-      <Link href={routes.subscription(id)} className={PROSE_LINK_CLASS}>
+      <Link href={routes.subscription(id)} className={STANDALONE_LINK_CLASS}>
         Try again
+        <LinkArrow />
       </Link>
     </Notice>
   );
@@ -200,9 +200,10 @@ export default async function SubscriptionPage({
           <Link
             href={routes.editSubscription(id)}
             aria-label={`Edit ${name}`}
-            className={PROSE_LINK_CLASS}
+            className={STANDALONE_LINK_CLASS}
           >
             Edit
+            <LinkArrow />
           </Link>
         </span>
       </PageHeader>
@@ -232,6 +233,7 @@ export default async function SubscriptionPage({
               className={STANDALONE_LINK_CLASS}
             >
               Edit prompt
+              <LinkArrow />
             </Link>
           }
         >

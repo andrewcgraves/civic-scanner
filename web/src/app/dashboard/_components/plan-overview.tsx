@@ -1,13 +1,14 @@
 "use client";
 
 import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
-import {
-  PROSE_LINK_CLASS,
-  STANDALONE_LINK_CLASS,
-} from "@/components/ui/link-styles";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import {
+  SENTENCE_LINK_CLASS,
+  STANDALONE_LINK_CLASS,
+} from "@/components/ui/link-styles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";
@@ -60,7 +61,7 @@ function PlanBody({
         <Notice title="You are signed out">
           <a
             href={routes.signIn(routes.dashboard)}
-            className={PROSE_LINK_CLASS}
+            className={SENTENCE_LINK_CLASS}
           >
             Sign in again
           </a>{" "}
@@ -88,6 +89,7 @@ function SubscriptionsSummary({ paid }: { paid: boolean }) {
       <p className="mt-3">
         <Link href={routes.subscriptions} className={STANDALONE_LINK_CLASS}>
           {paid ? "Manage your subscriptions" : "See what subscriptions do"}
+          <LinkArrow />
         </Link>
       </p>
     </div>

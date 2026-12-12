@@ -1,9 +1,13 @@
 "use client";
 
-import { PROSE_LINK_CLASS } from "@/components/ui/link-styles";
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import {
+  SENTENCE_LINK_CLASS,
+  STANDALONE_LINK_CLASS,
+} from "@/components/ui/link-styles";
 import { Button, buttonClass } from "@/components/ui/button";
 import { FIELD_CLASS, Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
@@ -53,7 +57,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
               {(Object.keys(state.errors) as SubscriptionField[]).map(
                 (field) => (
                   <li key={field}>
-                    <a href={`#${field}`} className={PROSE_LINK_CLASS}>
+                    <a href={`#${field}`} className={SENTENCE_LINK_CLASS}>
                       {FIELD_LABELS[field]}
                     </a>
                     : {state.errors[field]}
@@ -80,7 +84,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
       return (
         <Notice tone="error" title="Subscriptions need the paid plan">
           Your plan has changed. Start the paid plan again from your{" "}
-          <Link href={routes.dashboard} className={PROSE_LINK_CLASS}>
+          <Link href={routes.dashboard} className={SENTENCE_LINK_CLASS}>
             dashboard
           </Link>{" "}
           to use subscriptions.
@@ -92,7 +96,8 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           {mode.kind === "create"
             ? "Subscriptions are not available to your account right now."
             : "This subscription no longer exists."}{" "}
-          <Link href={routes.subscriptions} className={PROSE_LINK_CLASS}>
+          <Link href={routes.subscriptions} className={STANDALONE_LINK_CLASS}>
+            <LinkArrow direction="back" />
             Back to subscriptions
           </Link>
         </Notice>

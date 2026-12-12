@@ -1,6 +1,7 @@
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -96,6 +97,7 @@ export default async function AgencyPage({
                 className={STANDALONE_LINK_CLASS}
               >
                 RSS feed
+                <LinkArrow />
               </a>
             ) : null}
           </>

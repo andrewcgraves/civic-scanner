@@ -1,12 +1,13 @@
 "use client";
 
-import {
-  PROSE_LINK_CLASS,
-  STANDALONE_LINK_CLASS,
-} from "@/components/ui/link-styles";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import {
+  SENTENCE_LINK_CLASS,
+  STANDALONE_LINK_CLASS,
+} from "@/components/ui/link-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
@@ -58,7 +59,7 @@ function StatusNotice({ state }: { state: SubmissionState }) {
             <ul className="list-disc pl-5">
               {(Object.keys(state.errors) as SubmissionField[]).map((field) => (
                 <li key={field}>
-                  <a href={`#${field}`} className={PROSE_LINK_CLASS}>
+                  <a href={`#${field}`} className={SENTENCE_LINK_CLASS}>
                     {FIELD_LABELS[field]}
                   </a>
                   : {state.errors[field]}
@@ -154,6 +155,7 @@ function SubmittedNotice({
           className={STANDALONE_LINK_CLASS}
         >
           Suggest another agency
+          <LinkArrow />
         </Link>
       </p>
     </div>

@@ -1,8 +1,9 @@
-import { PROSE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
@@ -93,8 +94,9 @@ function ListBody({
         title="Your subscriptions cannot be loaded right now"
       >
         Please try again later. Nothing about your subscriptions has changed.{" "}
-        <Link href={routes.subscriptions} className={PROSE_LINK_CLASS}>
+        <Link href={routes.subscriptions} className={STANDALONE_LINK_CLASS}>
           Try again
+          <LinkArrow />
         </Link>
       </Notice>
     );

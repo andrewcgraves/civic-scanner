@@ -2,7 +2,7 @@ import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { TITLE_LINK_HOVER_CLASS } from "./link-styles";
+import { TITLE_HOVER_UNDERLINE_CLASS } from "./link-styles";
 
 const ROW = "block px-4 py-4 sm:px-5";
 
@@ -86,7 +86,7 @@ export function LinkListItem({
       >
         <RowContent
           title={title}
-          titleClassName={`t-title text-ink ${TITLE_LINK_HOVER_CLASS} group-hover:underline`}
+          titleClassName={`t-title text-ink ${TITLE_HOVER_UNDERLINE_CLASS}`}
           meta={meta}
           aside={aside}
           description={description}

@@ -19,7 +19,7 @@ describe("ExternalLink", () => {
     expect(link).not.toHaveAttribute("target");
   });
 
-  it("underlines a link in a sentence and leaves a standalone link plain", () => {
+  it("keeps a sentence link black and a standalone link grey, neither underlined", () => {
     render(
       <>
         <ExternalLink href="https://example.com/a">In a sentence</ExternalLink>
@@ -30,12 +30,15 @@ describe("ExternalLink", () => {
     );
 
     expect(screen.getByRole("link", { name: /In a sentence/ })).toHaveClass(
-      "underline",
-      "decoration-ink-faint",
+      "text-ink",
+      "font-medium",
     );
-    expect(screen.getByRole("link", { name: /On its own/ })).not.toHaveClass(
-      "underline",
+    expect(screen.getByRole("link", { name: /On its own/ })).toHaveClass(
+      "text-ink-muted",
     );
+    for (const link of screen.getAllByRole("link")) {
+      expect(link).not.toHaveClass("underline");
+    }
   });
 
   it.each([

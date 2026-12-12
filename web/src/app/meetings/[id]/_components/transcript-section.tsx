@@ -1,6 +1,6 @@
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { ReactNode } from "react";
 
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { AiSummary } from "@/components/ui/ai-summary";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";

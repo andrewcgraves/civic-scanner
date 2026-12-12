@@ -1,7 +1,8 @@
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { AgencyList } from "@/components/agency-list";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -39,6 +40,7 @@ export default async function AgenciesPage() {
         {canSuggest ? (
           <Link href={routes.submitAgency} className={STANDALONE_LINK_CLASS}>
             Suggest an agency
+            <LinkArrow />
           </Link>
         ) : undefined}
       </PageHeader>

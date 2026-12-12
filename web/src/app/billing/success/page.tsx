@@ -1,7 +1,8 @@
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireBilling } from "@/lib/billing/server";
@@ -26,6 +27,7 @@ export default async function BillingSuccessPage() {
         </Notice>
         <p>
           <Link href={routes.billing} className={STANDALONE_LINK_CLASS}>
+            <LinkArrow direction="back" />
             Back to billing
           </Link>
         </p>

@@ -1,5 +1,6 @@
-import { buttonClass } from "@/components/ui/button";
+import { LinkArrow } from "@/components/ui/link-arrow";
 import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
+import { buttonClass } from "@/components/ui/button";
 import Link from "next/link";
 
 import { Section } from "@/components/ui/section";
@@ -25,6 +26,7 @@ export function TemplateSummary({
           className={STANDALONE_LINK_CLASS}
         >
           Edit the template
+          <LinkArrow />
         </Link>
       }
     >

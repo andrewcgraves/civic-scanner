@@ -1,7 +1,8 @@
 import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
-import { PROSE_LINK_CLASS } from "@/components/ui/link-styles";
 import Link from "next/link";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import { Button, buttonClass } from "@/components/ui/button";
 import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -113,8 +114,9 @@ export function SubscriptionList({
       <EmptyState title="You have no subscriptions yet">
         Add one to get a webhook each time an agency posts a meeting or an
         agenda.{" "}
-        <Link href={routes.newSubscription} className={PROSE_LINK_CLASS}>
+        <Link href={routes.newSubscription} className={STANDALONE_LINK_CLASS}>
           Add a subscription
+          <LinkArrow />
         </Link>
       </EmptyState>
     );
