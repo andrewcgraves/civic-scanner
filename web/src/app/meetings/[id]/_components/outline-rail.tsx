@@ -188,9 +188,19 @@ export function OutlineDisclosure({
   entries: readonly OutlineEntry[];
 }) {
   return (
-    <details className={`${CARD_CLASS} mb-10`}>
-      <summary className="flex min-h-11 cursor-pointer items-center px-4 t-action text-ink">
+    <details className={`${CARD_CLASS} group mb-10`}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-4 t-action text-ink [&::-webkit-details-marker]:hidden">
         {OUTLINE_LABEL}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 12 12"
+          className="size-3 text-ink-muted transition-transform duration-200 ease-(--ease-smooth) group-open:rotate-180"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <path d="M3 4.5l3 3 3-3" />
+        </svg>
       </summary>
       <nav
         aria-label={OUTLINE_LABEL}

@@ -139,6 +139,11 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
           </Notice>
         </div>
       ) : null}
+      {showOutline ? (
+        <div className="lg:hidden">
+          <OutlineDisclosure entries={outline} />
+        </div>
+      ) : null}
       <div
         className={
           showOutline
@@ -147,11 +152,6 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
         }
       >
         <div className="min-w-0">
-          {showOutline ? (
-            <div className="lg:hidden">
-              <OutlineDisclosure entries={outline} />
-            </div>
-          ) : null}
           <AgendaSection
             agenda={data.agenda}
             agencyName={data.agency.name}
