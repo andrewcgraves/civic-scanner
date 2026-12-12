@@ -8,6 +8,7 @@ An agency's page shows its upcoming meetings and past meetings, with links to th
 - `agency-past` lists earlier meetings under "Past meetings".
 - `agency-empty` shows "Meetings for this agency are not tracked yet." for an agency with no meetings.
 - `agency-links` shows "Agency website" (an external link) and "RSS feed" (`type="application/rss+xml"`).
+- `agency-logo` shows the agency's one-tone logo (`data-agency-logo="<slug>"`) to the right of the title, or a monogram of its initials when it has none. The rows on `/agencies` show the same mark before each name.
 - `agency-not-found` returns 404 for an unknown slug.
 
 ## How to get to it (user POV)

@@ -35,4 +35,28 @@ describe("PageHeader", () => {
     expect(screen.getByText("The regular monthly meeting.")).toBeVisible();
     expect(screen.getByText("Held")).toBeVisible();
   });
+
+  it("puts a mark beside a smaller title with the links under it", () => {
+    render(
+      <PageHeader title="LA Metro" mark={<span>logo</span>}>
+        <span>Agency website</span>
+      </PageHeader>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 1, name: "LA Metro" });
+    expect(heading.className).toMatch(/text-\[length:clamp/);
+    const row = heading.parentElement?.parentElement;
+    expect(row).toContainElement(screen.getByText("logo"));
+    expect(heading.parentElement).toContainElement(
+      screen.getByText("Agency website"),
+    );
+  });
+
+  it("keeps the full-size title without a mark", () => {
+    render(<PageHeader title="Agencies" />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Agencies" }).className,
+    ).not.toMatch(/clamp/);
+  });
 });
