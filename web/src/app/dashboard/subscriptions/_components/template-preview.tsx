@@ -211,7 +211,7 @@ export function TemplatePreview({
         <Status view={view} agencyName={agencyName} />
       </p>
       {view.kind === "unavailable" ? (
-        <Button type="button" onClick={preview.retry} className="t-small">
+        <Button type="button" onClick={preview.retry}>
           Try again
         </Button>
       ) : null}

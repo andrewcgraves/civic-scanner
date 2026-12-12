@@ -50,7 +50,7 @@ function Attempts({ delivery }: { delivery: Delivery }) {
   }
   return (
     <details className="t-small">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-ink underline decoration-coral underline-offset-4">
+      <summary className={buttonClass("row")}>
         Attempts ({String(delivery.attempts.length)})
       </summary>
       <div className="mt-1 overflow-x-auto">

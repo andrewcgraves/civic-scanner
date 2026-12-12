@@ -1,9 +1,14 @@
+import { FIELD_INPUT_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { ComponentProps } from "react";
 
-const FIELD =
-  "block min-h-11 w-full rounded-md border border-border px-3 py-2 text-ink aria-invalid:border-error-ink";
+import { TOUCH_HEIGHT_CLASS } from "./button";
 
-export const FIELD_CLASS = `${FIELD} bg-white`;
+const FIELD_STATES =
+  "block w-full aria-invalid:border-error pointer-coarse:text-[16px]";
+
+export const FIELD_CLASS = `${FIELD_INPUT_CLASS} ${TOUCH_HEIGHT_CLASS} ${FIELD_STATES}`;
+
+export const TEXTAREA_CLASS = `${FIELD_INPUT_CLASS.replace("h-8 ", "")} ${FIELD_STATES} py-1.5`;
 
 export function Input({
   type = "text",
@@ -30,7 +35,11 @@ export function Input({
       {...props}
       type={type}
       readOnly={readOnly}
-      className={[FIELD, readOnly ? "bg-surface-muted" : "bg-white", className]
+      className={[
+        FIELD_CLASS,
+        readOnly ? "read-only:bg-surface" : undefined,
+        className,
+      ]
         .filter(Boolean)
         .join(" ")}
     />

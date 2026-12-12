@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 export interface BreadcrumbItem {
@@ -24,7 +25,10 @@ export function Breadcrumb({ items }: { items: readonly BreadcrumbItem[] }) {
                   {item.label}
                 </span>
               ) : (
-                <Link href={item.href} className="link min-w-0 wrap-anywhere">
+                <Link
+                  href={item.href}
+                  className={`${INLINE_LINK_CLASS} min-w-0 wrap-anywhere`}
+                >
                   {item.label}
                 </Link>
               )}

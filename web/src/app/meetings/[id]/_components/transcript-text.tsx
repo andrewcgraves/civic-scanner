@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { Offset } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
 import type { TranscriptSegment } from "@/lib/api/client";
@@ -33,7 +34,7 @@ export function TranscriptText({
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {jumps.map((jump) => (
               <li key={jump.id}>
-                <a href={`#${jump.id}`} className="link">
+                <a href={`#${jump.id}`} className={INLINE_LINK_CLASS}>
                   <Offset ms={jump.startMs} />
                 </a>
               </li>
@@ -50,7 +51,7 @@ export function TranscriptText({
           >
             <a
               href={`#${block.id}`}
-              className="link self-start t-small text-ink-muted"
+              className={`${INLINE_LINK_CLASS} self-start t-small text-ink-muted`}
             >
               <span className="sr-only">Link to </span>
               <Offset ms={block.startMs} />

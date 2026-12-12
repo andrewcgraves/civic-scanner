@@ -1,5 +1,6 @@
 "use client";
 
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { useActionState } from "react";
 
@@ -52,7 +53,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
               {(Object.keys(state.errors) as SubscriptionField[]).map(
                 (field) => (
                   <li key={field}>
-                    <a href={`#${field}`} className="underline">
+                    <a href={`#${field}`} className={INLINE_LINK_CLASS}>
                       {FIELD_LABELS[field]}
                     </a>
                     : {state.errors[field]}
@@ -79,7 +80,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
       return (
         <Notice tone="error" title="Subscriptions need the paid plan">
           Your plan has changed. Start the paid plan again from your{" "}
-          <Link href={routes.dashboard} className="underline">
+          <Link href={routes.dashboard} className={INLINE_LINK_CLASS}>
             dashboard
           </Link>{" "}
           to use subscriptions.
@@ -91,7 +92,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           {mode.kind === "create"
             ? "Subscriptions are not available to your account right now."
             : "This subscription no longer exists."}{" "}
-          <Link href={routes.subscriptions} className="underline">
+          <Link href={routes.subscriptions} className={INLINE_LINK_CLASS}>
             Back to subscriptions
           </Link>
         </Notice>
@@ -295,7 +296,7 @@ export function SubscriptionForm({
           </Button>
           <Link
             href={routes.subscriptions}
-            className="inline-flex min-h-11 items-center justify-center t-small text-ink underline decoration-coral underline-offset-4"
+            className={buttonClass("row", "justify-center")}
           >
             Cancel
           </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
@@ -140,7 +141,7 @@ function SignInLinkWithQuery() {
   return (
     <a
       href={routes.signIn(query === "" ? pathname : `${pathname}?${query}`)}
-      className="underline"
+      className={INLINE_LINK_CLASS}
     >
       Sign in
     </a>
@@ -152,7 +153,7 @@ function SignInLink() {
   return (
     <Suspense
       fallback={
-        <a href={routes.signIn(pathname)} className="underline">
+        <a href={routes.signIn(pathname)} className={INLINE_LINK_CLASS}>
           Sign in
         </a>
       }

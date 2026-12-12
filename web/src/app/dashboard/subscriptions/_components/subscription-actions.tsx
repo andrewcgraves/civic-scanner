@@ -63,7 +63,7 @@ export function SubscriptionActions({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-0">
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
         <Link
           href={routes.subscription(id)}
           aria-label={`Deliveries and tests for ${agencyName}`}

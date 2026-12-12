@@ -149,7 +149,7 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
         </form>
         <form action={reject}>
           <input type="hidden" name="id" value={submission.id} />
-          <Button type="submit" disabled={busy} variant="danger-outline">
+          <Button type="submit" disabled={busy} variant="danger">
             {rejecting ? "Rejecting…" : "Reject"}
           </Button>
         </form>

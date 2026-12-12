@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -92,7 +93,7 @@ function ListBody({
         title="Your subscriptions cannot be loaded right now"
       >
         Please try again later. Nothing about your subscriptions has changed.{" "}
-        <Link href={routes.subscriptions} className="underline">
+        <Link href={routes.subscriptions} className={INLINE_LINK_CLASS}>
           Try again
         </Link>
       </Notice>

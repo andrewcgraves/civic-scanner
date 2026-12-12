@@ -1,5 +1,6 @@
 "use client";
 
+import { CHECKBOX_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Notice } from "@/components/ui/notice";
@@ -24,9 +25,9 @@ export interface AgencyName {
 }
 
 const CHOICE =
-  "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white";
-const CHOSEN = `${CHOICE} border-2 border-coral bg-coral/8 px-[15px] py-[11px]`;
-const UNCHOSEN = `${CHOICE} border border-border px-4 py-3 hover:bg-surface-muted`;
+  "flex min-h-11 cursor-pointer items-start gap-3 rounded-(--radius-card) border px-4 py-3";
+const CHOSEN = `${CHOICE} border-coral bg-coral/8`;
+const UNCHOSEN = `${CHOICE} border-border bg-white hover:bg-surface`;
 
 function useAgency(
   anchor: RefObject<HTMLFieldSetElement | null>,
@@ -120,7 +121,7 @@ export function FormatField({
                 onChange={() => {
                   choose(option);
                 }}
-                className="mt-0.5 size-[18px] shrink-0 accent-ink"
+                className={`${CHECKBOX_CLASS} mt-0.5 shrink-0`}
               />
               <span className="flex flex-col gap-0.5">
                 <span className="t-subhead">{FORMAT_LABELS[option]}</span>{" "}

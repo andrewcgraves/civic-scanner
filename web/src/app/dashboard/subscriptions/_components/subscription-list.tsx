@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { Button, buttonClass } from "@/components/ui/button";
@@ -111,7 +112,7 @@ export function SubscriptionList({
       <EmptyState title="You have no subscriptions yet">
         Add one to get a webhook each time an agency posts a meeting or an
         agenda.{" "}
-        <Link href={routes.newSubscription} className="link">
+        <Link href={routes.newSubscription} className={INLINE_LINK_CLASS}>
           Add a subscription
         </Link>
       </EmptyState>

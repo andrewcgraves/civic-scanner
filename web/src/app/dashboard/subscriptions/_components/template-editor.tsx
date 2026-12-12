@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { FIELD_CLASS } from "@/components/ui/input";
+import { TEXTAREA_CLASS } from "@/components/ui/input";
 
 import { FIELD_LABELS } from "../state";
 import {
@@ -18,7 +18,7 @@ import {
 } from "../custom-template";
 
 const TAG =
-  "inline-flex h-7 items-center rounded-md bg-surface-muted px-2 font-mono t-label text-ink hover:bg-coral/8";
+  "t-label inline-flex h-7 cursor-pointer items-center rounded-(--radius-field) border border-border bg-white px-2 font-mono text-ink hover:border-coral hover:bg-coral/8";
 
 interface Selection {
   start: number;
@@ -55,7 +55,6 @@ function ProblemDetail({
             {suggestion === undefined ? null : (
               <Button
                 type="button"
-                className="t-small"
                 onClick={() => {
                   onReplace(placeholder, suggestion);
                 }}
@@ -65,7 +64,6 @@ function ProblemDetail({
             )}
             <Button
               type="button"
-              className="t-small"
               onClick={() => {
                 onSelect({ start: found, end: found + placeholder.length });
               }}
@@ -99,7 +97,6 @@ function ProblemDetail({
       <div className="mt-2">
         <Button
           type="button"
-          className="t-small"
           onClick={() => {
             onSelect({
               start: index,
@@ -188,7 +185,7 @@ export function TemplateEditor({
         autoCorrect="off"
         aria-invalid={problem === undefined ? undefined : true}
         aria-describedby={describedBy}
-        className={`${FIELD_CLASS} mt-2 resize-y t-small font-mono leading-relaxed`}
+        className={`${TEXTAREA_CLASS} mt-2 resize-y font-mono`}
       />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div

@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { ReactNode } from "react";
 
 import { AiSummary } from "@/components/ui/ai-summary";
@@ -106,7 +107,10 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-small">
           {recordings.map((_recording, index) => (
             <li key={index}>
-              <a href={`#${recordingId(index + 1)}`} className="link">
+              <a
+                href={`#${recordingId(index + 1)}`}
+                className={INLINE_LINK_CLASS}
+              >
                 Recording {index + 1}
               </a>
             </li>

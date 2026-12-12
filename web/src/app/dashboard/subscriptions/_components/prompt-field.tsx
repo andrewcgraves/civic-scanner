@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { FIELD_CLASS } from "@/components/ui/input";
+import { TEXTAREA_CLASS } from "@/components/ui/input";
 
 import {
   FIELD_LABELS,
@@ -11,9 +11,6 @@ import {
   PROMPT_MAX_LENGTH,
   promptLength,
 } from "../state";
-
-const CHIP =
-  "inline-flex min-h-11 items-center rounded-md border border-border bg-white px-3 py-1.5 t-small text-ink hover:bg-surface-muted";
 
 export function PromptField({
   defaultValue,
@@ -69,7 +66,7 @@ export function PromptField({
         placeholder="For example: fare changes, or anything about the Blue Line"
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={describedBy}
-        className={`${FIELD_CLASS} mt-1 resize-y leading-relaxed`}
+        className={`${TEXTAREA_CLASS} mt-1 resize-y`}
       />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         {error === undefined ? null : (
@@ -89,8 +86,6 @@ export function PromptField({
                 onClick={() => {
                   fillWith(example.text);
                 }}
-                variant="unstyled"
-                className={CHIP}
               >
                 {example.label}
               </Button>
