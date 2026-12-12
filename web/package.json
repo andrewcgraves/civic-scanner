@@ -31,6 +31,7 @@
     ]
   },
   "dependencies": {
+    "@andrewcgraves/a-theme": "github:andrewcgraves/a-theme#v0.2.0",
     "@openfeature/core": "^1.12.0",
     "@openfeature/server-sdk": "^1.23.0",
     "@workos-inc/authkit-nextjs": "4.6.4",

@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { Offset } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
 import type { TranscriptSegment } from "@/lib/api/client";
@@ -27,13 +28,13 @@ export function TranscriptText({
       {jumps.length === 0 ? null : (
         <nav
           aria-label={`Jump to a time in ${recordingLabel}`}
-          className="mb-4 text-sm"
+          className="mb-4 t-small"
         >
           <p className="mb-1 text-ink-muted">Jump to</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {jumps.map((jump) => (
               <li key={jump.id}>
-                <a href={`#${jump.id}`} className="link">
+                <a href={`#${jump.id}`} className={INLINE_LINK_CLASS}>
                   <Offset ms={jump.startMs} />
                 </a>
               </li>
@@ -41,17 +42,14 @@ export function TranscriptText({
           </ul>
         </nav>
       )}
-      <div className="divide-y divide-line border-y border-line">
+      <div className="divide-y divide-border border-y border-border [&_a]:self-start [&_a]:text-ink-muted [&_a]:underline [&_a]:decoration-coral">
         {blocks.map((block) => (
           <div
             key={block.id}
             id={block.id}
             className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[5.5rem_1fr]"
           >
-            <a
-              href={`#${block.id}`}
-              className="link self-start text-sm text-ink-muted"
-            >
+            <a href={`#${block.id}`} className="t-small">
               <span className="sr-only">Link to </span>
               <Offset ms={block.startMs} />
             </a>
@@ -63,7 +61,7 @@ export function TranscriptText({
             id={untimed.id}
             className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[5.5rem_1fr]"
           >
-            <p className="text-sm text-ink-muted">No usable time</p>
+            <p className="t-small text-ink-muted">No usable time</p>
             <p className="max-w-[70ch] leading-7 wrap-anywhere">
               {untimed.text}
             </p>

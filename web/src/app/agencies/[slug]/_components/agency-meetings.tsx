@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,17 +25,20 @@ function MeetingPagination({
   return (
     <nav
       aria-label="Meeting pages"
-      className="mt-6 flex flex-wrap justify-between gap-4 text-sm"
+      className="mt-6 flex flex-wrap justify-between gap-4 t-small"
     >
       {laterPage ? (
-        <Link href={agencyPageHref(slug)} className="link">
+        <Link href={agencyPageHref(slug)} className={INLINE_LINK_CLASS}>
           <span aria-hidden="true">← </span>Newest meetings
         </Link>
       ) : (
         <span />
       )}
       {nextCursor === null ? null : (
-        <Link href={agencyPageHref(slug, nextCursor)} className="link">
+        <Link
+          href={agencyPageHref(slug, nextCursor)}
+          className={INLINE_LINK_CLASS}
+        >
           Older meetings<span aria-hidden="true"> →</span>
         </Link>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -49,17 +50,17 @@ export function SecretPanel({
       ref={panel}
       role="status"
       tabIndex={-1}
-      className="space-y-4 rounded-lg border border-line bg-surface px-5 py-5 sm:px-6"
+      className={`${CARD_CLASS} space-y-4 px-5 py-5 sm:px-6`}
     >
       <div className="space-y-1">
-        <p className="text-xl font-semibold">{title}</p>
+        <p className="t-title">{title}</p>
         <div className="text-ink-muted">{children}</div>
       </div>
       <div>
-        <label htmlFor={inputId} className="font-medium">
+        <label htmlFor={inputId} className="t-label text-ink">
           Signing secret
         </label>
-        <p id={hintId} className="text-sm text-ink-muted">
+        <p id={hintId} className="t-small text-ink-muted">
           Your receiver uses it to check that each webhook came from Civic
           Scanner.
         </p>
@@ -74,7 +75,7 @@ export function SecretPanel({
               event.currentTarget.select();
             }}
             aria-describedby={`${hintId} ${warningId}`}
-            className="min-w-0 font-mono text-sm sm:flex-1"
+            className="min-w-0 t-small font-mono sm:flex-1"
           />
           <Button type="button" onClick={() => void copySecret()}>
             {copy === "copied" ? "Copied" : "Copy secret"}
@@ -82,17 +83,17 @@ export function SecretPanel({
         </div>
         <p
           aria-live="polite"
-          className={`mt-1 min-h-5 text-sm ${copy === "failed" ? "text-error-ink" : "text-held-ink"}`}
+          className={`mt-1 min-h-5 t-small ${copy === "failed" ? "text-error-ink" : "text-ink-muted"}`}
         >
           {COPY_NOTES[copy]}
         </p>
       </div>
       <div
         id={warningId}
-        className="rounded-lg border border-error-line bg-error-surface px-4 py-3 text-error-ink"
+        className="rounded-(--radius-card) border border-error-line bg-error-surface px-4 py-3 text-error-ink"
       >
-        <p className="font-medium">This is the only time the secret is shown</p>
-        <p className="mt-1 text-sm">
+        <p className="t-subhead">This is the only time the secret is shown</p>
+        <p className="mt-1 t-small">
           Copy it now and store it where your receiver can read it. If it is
           lost, rotate the secret to get a new one.
         </p>

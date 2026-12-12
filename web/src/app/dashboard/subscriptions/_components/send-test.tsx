@@ -46,12 +46,12 @@ function Sent({ attempt }: { attempt: DeliveryAttempt }) {
   }
   const why = problem(attempt.error);
   return (
-    <div className="rounded-lg border border-error-line bg-error-surface px-4 py-3 text-error-ink">
-      <p className="flex items-center gap-2 font-medium">
-        <Badge tone="cancelled">Failed</Badge>
+    <div className="rounded-(--radius-card) border border-error-line bg-error-surface px-4 py-3 text-error-ink">
+      <p className="flex items-center gap-2 t-subhead">
+        <Badge tone="error">Failed</Badge>
         Test not delivered
       </p>
-      <p className="mt-1 text-sm">
+      <p className="mt-1 t-small">
         {attempt.statusCode === null ? (
           <>
             {why === undefined ? "There was no answer" : `No answer: ${why}`}.
@@ -179,7 +179,7 @@ export function SendTest({ id }: { id: string }) {
       <form action={send} className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="id" value={id} />
         <div>
-          <label htmlFor={selectId} className="text-sm font-medium">
+          <label htmlFor={selectId} className="t-label">
             Event
           </label>
           <select

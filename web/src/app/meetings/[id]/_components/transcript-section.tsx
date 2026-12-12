@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { ReactNode } from "react";
 
 import { AiSummary } from "@/components/ui/ai-summary";
@@ -103,10 +104,13 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
     <>
       <nav aria-label="Recordings of this meeting">
         <p>This meeting has {total} recordings.</p>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-small">
           {recordings.map((_recording, index) => (
             <li key={index}>
-              <a href={`#${recordingId(index + 1)}`} className="link">
+              <a
+                href={`#${recordingId(index + 1)}`}
+                className={INLINE_LINK_CLASS}
+              >
                 Recording {index + 1}
               </a>
             </li>
@@ -116,7 +120,7 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
       {recordings.map((recording, index) => {
         const label = `Recording ${index + 1} of ${total}`;
         return (
-          <div key={index} className="mt-10 border-t-2 border-line-strong pt-6">
+          <div key={index} className="mt-10 border-t-2 border-border pt-6">
             <Section level={3} id={recordingId(index + 1)} title={label}>
               <RecordingBody
                 recording={recording}

@@ -88,13 +88,13 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="space-y-4 rounded-lg border border-line px-5 py-4"
+      className="space-y-4 rounded-(--radius-card) border border-border px-5 py-4"
     >
       <div className="space-y-1">
-        <h2 id={headingId} className="text-xl font-semibold">
+        <h2 id={headingId} className="t-title">
           {submission.name}
         </h2>
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 t-small">
           <dt className="text-ink-muted">Website</dt>
           <dd className="font-mono break-all">{submission.website}</dd>
           <dt className="text-ink-muted">Submitted by</dt>
@@ -116,10 +116,10 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
         <form action={approve} className="space-y-2">
           <input type="hidden" name="id" value={submission.id} />
           <div>
-            <label htmlFor={slugId} className="font-medium">
+            <label htmlFor={slugId} className="t-label text-ink">
               Slug
             </label>
-            <p id={hintId} className="text-sm text-ink-muted">
+            <p id={hintId} className="t-small text-ink-muted">
               {SLUG_RULE} It becomes the address /agencies/slug and the key of
               its source adapter.
             </p>
@@ -138,7 +138,7 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
               className="mt-1 max-w-sm font-mono"
             />
             {error === null ? null : (
-              <p id={errorId} className="mt-1 text-sm text-error-ink">
+              <p id={errorId} className="mt-1 t-small text-error-ink">
                 {error}
               </p>
             )}
@@ -149,7 +149,7 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
         </form>
         <form action={reject}>
           <input type="hidden" name="id" value={submission.id} />
-          <Button type="submit" disabled={busy} variant="danger-outline">
+          <Button type="submit" disabled={busy} variant="danger">
             {rejecting ? "Rejecting…" : "Reject"}
           </Button>
         </form>

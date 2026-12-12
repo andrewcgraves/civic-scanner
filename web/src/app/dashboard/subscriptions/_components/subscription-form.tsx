@@ -1,5 +1,6 @@
 "use client";
 
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { useActionState } from "react";
 
@@ -52,7 +53,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
               {(Object.keys(state.errors) as SubscriptionField[]).map(
                 (field) => (
                   <li key={field}>
-                    <a href={`#${field}`} className="underline">
+                    <a href={`#${field}`} className={INLINE_LINK_CLASS}>
                       {FIELD_LABELS[field]}
                     </a>
                     : {state.errors[field]}
@@ -79,7 +80,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
       return (
         <Notice tone="error" title="Subscriptions need the paid plan">
           Your plan has changed. Start the paid plan again from your{" "}
-          <Link href={routes.dashboard} className="underline">
+          <Link href={routes.dashboard} className={INLINE_LINK_CLASS}>
             dashboard
           </Link>{" "}
           to use subscriptions.
@@ -91,7 +92,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           {mode.kind === "create"
             ? "Subscriptions are not available to your account right now."
             : "This subscription no longer exists."}{" "}
-          <Link href={routes.subscriptions} className="underline">
+          <Link href={routes.subscriptions} className={INLINE_LINK_CLASS}>
             Back to subscriptions
           </Link>
         </Notice>
@@ -121,7 +122,7 @@ function FieldError({
 }) {
   const error = errors[field];
   return error === undefined ? null : (
-    <p id={`${field}-error`} className="mt-1 text-sm text-error-ink">
+    <p id={`${field}-error`} className="mt-1 t-small text-error-ink">
       {error}
     </p>
   );
@@ -146,7 +147,7 @@ function CreatedPanel({
           >
             Back to subscriptions
           </Link>
-          <p className="text-sm text-ink-muted">
+          <p className="t-small text-ink-muted">
             Leaving this page hides the secret for good.
           </p>
         </div>
@@ -204,10 +205,10 @@ export function SubscriptionForm({
       >
         {mode.kind === "create" ? (
           <div>
-            <label htmlFor="agency" className="font-medium">
+            <label htmlFor="agency" className="t-label text-ink">
               {FIELD_LABELS.agency}
             </label>
-            <p id="agency-hint" className="text-sm text-ink-muted">
+            <p id="agency-hint" className="t-small text-ink-muted">
               You get a webhook each time this agency posts a meeting or an
               agenda.
             </p>
@@ -236,19 +237,19 @@ export function SubscriptionForm({
           <div>
             <input type="hidden" name="id" value={mode.id} />
             <input type="hidden" name="agency" value={mode.agency} />
-            <p className="font-medium">{FIELD_LABELS.agency}</p>
+            <p className="t-label text-ink">{FIELD_LABELS.agency}</p>
             <p className="mt-1">{mode.agencyName}</p>
-            <p className="text-sm text-ink-muted">
+            <p className="t-small text-ink-muted">
               The agency cannot be changed. To follow another one, add a new
               subscription.
             </p>
           </div>
         )}
         <div>
-          <label htmlFor="url" className="font-medium">
+          <label htmlFor="url" className="t-label text-ink">
             {FIELD_LABELS.url}
           </label>
-          <p id="url-hint" className="text-sm text-ink-muted">
+          <p id="url-hint" className="t-small text-ink-muted">
             {URL_HINT}
           </p>
           <Input
@@ -295,12 +296,12 @@ export function SubscriptionForm({
           </Button>
           <Link
             href={routes.subscriptions}
-            className="inline-flex min-h-11 items-center justify-center text-sm text-accent underline underline-offset-4"
+            className={buttonClass("row", "justify-center")}
           >
             Cancel
           </Link>
         </div>
-        <p className="text-sm text-ink-muted">
+        <p className="t-small text-ink-muted">
           {mode.kind === "create"
             ? "Its signing secret is shown once, right after you add it."
             : "Changing the URL keeps the same signing secret."}

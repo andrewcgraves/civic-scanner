@@ -1,5 +1,6 @@
 "use client";
 
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
@@ -54,7 +55,7 @@ function StatusNotice({ state }: { state: SubmissionState }) {
             <ul className="list-disc pl-5">
               {(Object.keys(state.errors) as SubmissionField[]).map((field) => (
                 <li key={field}>
-                  <a href={`#${field}`} className="link">
+                  <a href={`#${field}`} className={INLINE_LINK_CLASS}>
                     {FIELD_LABELS[field]}
                   </a>
                   : {state.errors[field]}
@@ -92,10 +93,10 @@ function Field({
   const errorId = `${field}-error`;
   return (
     <div>
-      <label htmlFor={field} className="font-medium">
+      <label htmlFor={field} className="t-label text-ink">
         {FIELD_LABELS[field]}
       </label>
-      <p id={hintId} className="text-sm text-ink-muted">
+      <p id={hintId} className="t-small text-ink-muted">
         {hint}
       </p>
       <Input
@@ -112,7 +113,7 @@ function Field({
         className="mt-1"
       />
       {error === undefined ? null : (
-        <p id={errorId} className="mt-1 text-sm text-error-ink">
+        <p id={errorId} className="mt-1 t-small text-error-ink">
           {error}
         </p>
       )}
@@ -144,7 +145,11 @@ function SubmittedNotice({
         </Notice>
       </div>
       <p>
-        <Link href={routes.submitAgency} onClick={onAnother} className="link">
+        <Link
+          href={routes.submitAgency}
+          onClick={onAnother}
+          className={INLINE_LINK_CLASS}
+        >
           Suggest another agency
         </Link>
       </p>

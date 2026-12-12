@@ -84,14 +84,14 @@ describe("ConfirmDialog", () => {
     expect(
       screen.getByRole("button", { name: "Delete subscription", hidden: true })
         .className,
-    ).toContain("bg-error-ink");
+    ).toContain("text-error");
     unmount();
 
     renderDialog();
     expect(
       screen.getByRole("button", { name: "Delete subscription", hidden: true })
         .className,
-    ).not.toContain("bg-error-ink");
+    ).not.toContain("text-error");
   });
 
   it("shows progress while pending", () => {

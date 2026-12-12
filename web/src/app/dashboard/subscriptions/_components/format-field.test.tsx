@@ -74,8 +74,8 @@ describe("FormatField", () => {
     expect(radio("Slack")).toHaveAccessibleName(
       "Slack A ready-made message for a Slack channel.",
     );
-    expect(radio("Slack").closest("label")).toHaveClass("border-accent");
-    expect(radio("Discord").closest("label")).not.toHaveClass("border-accent");
+    expect(radio("Slack").closest("label")).toHaveClass("border-coral");
+    expect(radio("Discord").closest("label")).not.toHaveClass("border-coral");
   });
 
   it("opens the editor on an example template when custom is chosen", async () => {

@@ -16,7 +16,7 @@ export function StatusBadge({
     return <Badge tone="neutral">Status unknown</Badge>;
   }
   if (subscription.pausedReason === "failed_deliveries") {
-    return <Badge tone="cancelled">Paused: deliveries failing</Badge>;
+    return <Badge tone="error">Paused: deliveries failing</Badge>;
   }
   return <Badge tone="neutral">Paused</Badge>;
 }
@@ -34,7 +34,7 @@ export function FailureStreak({
   const warning = `After ${String(PAUSE_AFTER_FAILED_EVENTS)} in a row, this subscription is paused.`;
   if (compact) {
     return (
-      <p className="text-sm text-error-ink">
+      <p className="t-small text-error-ink">
         {failureStreak(count)}. {warning}
       </p>
     );

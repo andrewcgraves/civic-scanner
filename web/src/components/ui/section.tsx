@@ -3,11 +3,11 @@ import { useId, type ReactNode } from "react";
 const HEADINGS = {
   2: {
     tag: "h2",
-    className: "text-xl font-semibold tracking-tight sm:text-2xl",
+    className: "t-heading",
     spacing: "mt-12",
   },
-  3: { tag: "h3", className: "text-lg font-semibold", spacing: "mt-8" },
-  4: { tag: "h4", className: "text-base font-semibold", spacing: "mt-8" },
+  3: { tag: "h3", className: "t-title", spacing: "mt-8" },
+  4: { tag: "h4", className: "t-subhead", spacing: "mt-8" },
 } as const;
 
 export function Section({
@@ -38,7 +38,7 @@ export function Section({
           {title}
         </Heading>
         {actions === undefined ? null : (
-          <div className="text-sm">{actions}</div>
+          <div className="t-small">{actions}</div>
         )}
       </div>
       {description === undefined ? null : (

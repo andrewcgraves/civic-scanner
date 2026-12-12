@@ -53,13 +53,13 @@ export function ConfirmDialog({
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg bg-surface p-6 text-ink shadow-xl backdrop:bg-black/45 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-(--radius-card) border border-border bg-white p-6 text-ink shadow-(--shadow-panel) backdrop:bg-black/45 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
       >
         <form action={action} className="space-y-4">
           {Object.entries(fields).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
-          <h2 id={titleId} className="text-xl font-semibold">
+          <h2 id={titleId} className="t-title">
             {title}
           </h2>
           <div className="space-y-3 text-ink-muted">{children}</div>
