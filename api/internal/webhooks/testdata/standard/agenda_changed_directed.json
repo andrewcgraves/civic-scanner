@@ -21,6 +21,7 @@
     "text": "Student fares on the A Line drop to *$1* from July 1, approved 9 to 3 \u003c@123\u003e."
   },
   "occurredAt": "2026-11-17T21:00:00Z",
+  "pageUrl": "https://civic.example/meetings/11111111-2222-4333-8444-555555555555",
   "payloadVersion": "v1",
   "type": "agenda_changed"
 }

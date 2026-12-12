@@ -30,6 +30,20 @@
         "text": "The agenda is published (version 1).",
         "emoji": false
       }
+    },
+    {
+      "type": "actions",
+      "elements": [
+        {
+          "type": "button",
+          "text": {
+            "type": "plain_text",
+            "text": "Open the meeting",
+            "emoji": false
+          },
+          "url": "https://metro.example/meetings/1"
+        }
+      ]
     }
   ]
 }

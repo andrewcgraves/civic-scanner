@@ -3,7 +3,7 @@
     {
       "title": "Board of Directors",
       "url": "https://civic.example/meetings/11111111-2222-4333-8444-555555555555",
-      "description": "**Agenda published**\nThe agenda is published (version 1).",
+      "description": "**Agenda published**\nThe agenda is published (version 1).\n\n[Read the full digest on Civic Scanner](https://civic.example/meetings/11111111-2222-4333-8444-555555555555)",
       "color": 3046706,
       "timestamp": "2026-11-17T21:00:00Z",
       "author": {

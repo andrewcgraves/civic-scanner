@@ -253,6 +253,7 @@ func TestDeliverRendersEachFormatWithTheMeetingLink(t *testing.T) {
 		{store.WebhookFormatSlack, nil, "https://civic.example", "https://civic.example/meetings/"},
 		{store.WebhookFormatSlack, nil, "", "https://agency.example/board"},
 		{store.WebhookFormatCustom, &template, "https://civic.example", "https://civic.example/meetings/"},
+		{store.WebhookFormatStandard, nil, "https://civic.example", `"pageUrl":"https://civic.example/meetings/`},
 	} {
 		f := newDeliveryFixture(t)
 		f.setTemplate(tc.format, tc.template)
@@ -675,7 +676,7 @@ func TestTestSendLinksTheAgencyPageAndSamplesTheDirectedMessage(t *testing.T) {
 		if !strings.Contains(string(body), webhooks.SampleMessage) || !strings.HasPrefix(webhooks.SampleMessage, "Sample") {
 			t.Errorf("%s with a prompt: body %s", format, body)
 		}
-		if format == store.WebhookFormatSlack && !strings.Contains(string(body), link) {
+		if !strings.Contains(string(body), link) {
 			t.Errorf("%s with a prompt: no agency link in %s", format, body)
 		}
 	}

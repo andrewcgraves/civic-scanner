@@ -2,7 +2,8 @@
   "embeds": [
     {
       "title": "Board of Directors",
-      "description": "**Agenda published**\nThe agenda is published (version 1).",
+      "url": "https://metro.example/meetings/1",
+      "description": "**Agenda published**\nThe agenda is published (version 1).\n\n[Open the meeting](https://metro.example/meetings/1)",
       "color": 3046706,
       "timestamp": "2026-11-17T21:00:00Z",
       "author": {

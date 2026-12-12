@@ -857,6 +857,11 @@ export interface components {
       /** @description `true` on a test sent with `POST /webhook-subscriptions/{id}/test`, whose event, meeting, agenda and transcript ids are made up and found nowhere in the API. Absent on real deliveries. */
       test?: boolean;
       message?: components["schemas"]["WebhookMessage"];
+      /**
+       * Format: uri
+       * @description The Civic Scanner page with the full digest: the meeting's page, or the agency's page on a test, whose meeting is made up. Absent when the server has no public site address configured.
+       */
+      pageUrl?: string;
     };
     /** @description Present when the subscription has a directed prompt: what the agenda or transcript says about that focus. */
     WebhookMessage: {

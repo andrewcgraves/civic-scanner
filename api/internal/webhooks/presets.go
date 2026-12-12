@@ -22,6 +22,7 @@ const (
 	SlackPlainTextMax     = 3000
 	presetFooter          = "Civic Scanner"
 	openMeeting           = "Open the meeting"
+	openDigest            = "Read the full digest on Civic Scanner"
 	byModel               = "Change described by a language model."
 	byDirectedPrompt      = "Written by a language model for this subscription's prompt."
 	slackDateFallback     = "Monday, January 2, 2006 at 3:04 PM UTC"
@@ -34,8 +35,9 @@ type preset struct {
 	summary string
 	note    string
 	credit  string
-	event   v1.WebhookEventV1
-	link    string
+	event    v1.WebhookEventV1
+	link     string
+	linkText string
 }
 
 func presetFor(e Event) (preset, error) {
@@ -43,7 +45,13 @@ func presetFor(e Event) (preset, error) {
 	if err != nil {
 		return preset{}, err
 	}
-	p := preset{event: ev, link: e.PageURL}
+	p := preset{event: ev}
+	switch {
+	case usableLink(e.PageURL):
+		p.link, p.linkText = e.PageURL, openDigest
+	case usableLink(e.Meeting.SourceURL):
+		p.link, p.linkText = e.Meeting.SourceURL, openMeeting
+	}
 	switch ev.Type {
 	case v1.WebhookAgendaPublished:
 		p.label, p.color = "Agenda published", 0x2E7D32
@@ -141,20 +149,20 @@ func discordBody(e Event) ([]byte, error) {
 	title, _ := fit(p.event.Meeting.Title, DiscordTitleMax, nil)
 	author, _ := fit(p.event.Agency.Name, DiscordAuthorMax, nil)
 	description := "**" + p.label + "**\n" + p.summary
+	more := ""
+	if p.link != "" {
+		more = "\n\n[" + p.linkText + "](" + discordLink(p.link) + ")"
+	}
 	if p.note != "" {
 		credit := ""
 		if p.credit != "" {
 			credit = "\n\n*" + p.credit + "*"
 		}
-		room := DiscordDescriptionMax - textUnits(description) - 2 - textUnits(credit)
-		note, cut := fit(p.note, room, discordEscape)
-		more := ""
-		if cut && p.link != "" {
-			more = "\n[" + openMeeting + "](" + discordLink(p.link) + ")"
-			note, _ = fit(p.note, room-textUnits(more), discordEscape)
-		}
-		description += "\n\n" + note + more + credit
+		room := DiscordDescriptionMax - textUnits(description) - 2 - textUnits(credit) - textUnits(more)
+		note, _ := fit(p.note, room, discordEscape)
+		description += "\n\n" + note + credit
 	}
+	description += more
 	starts := p.event.Meeting.StartsAt.Unix()
 	embed := DiscordEmbed{
 		Title:       title,
@@ -246,7 +254,7 @@ func slackBody(e Event) ([]byte, error) {
 	}
 	if p.link != "" {
 		blocks = append(blocks, SlackBlock{Type: "actions", Elements: []SlackElement{
-			{Type: "button", Text: slackPlain(openMeeting), URL: p.link},
+			{Type: "button", Text: slackPlain(p.linkText), URL: p.link},
 		}})
 	}
 	text, _ := fit(prefix+p.event.Meeting.Title+" ("+p.event.Agency.Name+")", SlackTextMax, slackEscape)

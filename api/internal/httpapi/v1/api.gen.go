@@ -680,6 +680,9 @@ type WebhookEventV1 struct {
 	// OccurredAt When what the event describes happened. For `agenda_changed`, when the change was found, which can be earlier than the delivery of an event sent before it.
 	OccurredAt time.Time `json:"occurredAt"`
 
+	// PageUrl The Civic Scanner page with the full digest: the meeting's page, or the agency's page on a test, whose meeting is made up. Absent when the server has no public site address configured.
+	PageUrl *string `json:"pageUrl,omitempty"`
+
 	// PayloadVersion The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.
 	PayloadVersion WebhookPayloadVersion `json:"payloadVersion"`
 
