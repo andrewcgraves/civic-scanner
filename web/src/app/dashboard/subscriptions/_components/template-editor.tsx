@@ -90,7 +90,7 @@ function ProblemDetail({
       </p>
       <pre
         aria-hidden="true"
-        className="mt-2 overflow-x-auto rounded-md border border-error-line bg-white px-3 py-2 t-small font-mono leading-normal text-ink"
+        className="mt-2 overflow-x-auto rounded-(--radius-field) border border-error-line bg-white px-3 py-2 t-small font-mono leading-normal text-ink"
       >
         {excerpt(location)}
       </pre>

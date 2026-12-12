@@ -52,12 +52,12 @@ describe("AgencyMeetingList", () => {
     assert(passed && upcoming);
     expect(passed).toHaveTextContent("Planning CommitteeDate passed");
     expect(passed).not.toHaveTextContent("Scheduled");
-    expect(within(passed).getByText("Date passed")).toHaveClass(
-      "bg-surface-muted",
+    expect(within(passed).getByText("Date passed")).not.toHaveClass(
+      "before:bg-coral",
     );
     expect(upcoming).toHaveTextContent("Audit CommitteeScheduled");
     expect(within(upcoming).getByText("Scheduled")).toHaveClass(
-      "bg-scheduled-surface",
+      "before:bg-coral",
     );
   });
 

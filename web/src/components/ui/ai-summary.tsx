@@ -22,7 +22,7 @@ export function AiSummary({
   note?: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-ai-line bg-white p-5 sm:p-6">
+    <div className="rounded-(--radius-card) border border-ai-line bg-white p-5 sm:p-6">
       <Badge tone="ai">{AI_LABEL}</Badge>
       <div className="prose mt-4">
         {paragraphsOf(text).map((paragraph, index) => (

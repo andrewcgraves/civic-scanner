@@ -33,7 +33,7 @@ export function TemplateSummary({
           <span className="group-open:hidden">Show the template</span>
           <span className="hidden group-open:inline">Hide the template</span>
         </summary>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-surface-muted p-4 t-small font-mono leading-relaxed">
+        <pre className="mt-2 overflow-x-auto rounded-(--radius-field) border border-border bg-surface p-4 t-small font-mono leading-relaxed">
           {template}
         </pre>
       </details>

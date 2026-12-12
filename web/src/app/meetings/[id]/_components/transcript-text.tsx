@@ -42,17 +42,14 @@ export function TranscriptText({
           </ul>
         </nav>
       )}
-      <div className="divide-y divide-border border-y border-border">
+      <div className="divide-y divide-border border-y border-border [&_a]:self-start [&_a]:text-ink-muted [&_a]:underline [&_a]:decoration-coral">
         {blocks.map((block) => (
           <div
             key={block.id}
             id={block.id}
             className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[5.5rem_1fr]"
           >
-            <a
-              href={`#${block.id}`}
-              className={`${INLINE_LINK_CLASS} self-start t-small text-ink-muted`}
-            >
+            <a href={`#${block.id}`} className="t-small">
               <span className="sr-only">Link to </span>
               <Offset ms={block.startMs} />
             </a>

@@ -7,7 +7,7 @@ describe("Badge", () => {
   it("renders neutral by default", () => {
     render(<Badge>Draft</Badge>);
 
-    expect(screen.getByText("Draft")).toHaveClass("bg-surface-muted");
+    expect(screen.getByText("Draft")).toHaveClass("border-border", "text-ink");
   });
 
   it("uses the tone's colors", () => {

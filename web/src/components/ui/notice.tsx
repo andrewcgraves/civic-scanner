@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 const TONES = {
   error: "border-error-line bg-error-surface text-error-ink",
-  info: "border-border bg-surface-muted text-ink",
+  info: "border-border bg-white text-ink",
 } as const;
 
 export function Notice({
@@ -17,7 +17,7 @@ export function Notice({
   return (
     <div
       role={tone === "error" ? "alert" : undefined}
-      className={`rounded-lg border px-4 py-3 ${TONES[tone]}`}
+      className={`rounded-(--radius-card) border px-4 py-3 ${TONES[tone]}`}
     >
       {title === undefined ? null : <p className="t-subhead">{title}</p>}
       <div className={title === undefined ? undefined : "mt-1 t-small"}>

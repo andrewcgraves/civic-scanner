@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -13,7 +14,7 @@ export function LinkList({
   return (
     <ul
       aria-label={label}
-      className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white"
+      className={`${CARD_CLASS} divide-y divide-border overflow-hidden`}
     >
       {children}
     </ul>
@@ -79,7 +80,7 @@ export function LinkListItem({
     <li>
       <Link
         href={href}
-        className={`group ${ROW} hover:bg-surface-muted focus-visible:-outline-offset-2`}
+        className={`group ${ROW} hover:bg-surface focus-visible:-outline-offset-2`}
       >
         <RowContent
           title={title}

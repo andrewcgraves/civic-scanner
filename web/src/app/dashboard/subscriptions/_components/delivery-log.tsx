@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { buttonClass } from "@/components/ui/button";
@@ -120,7 +121,7 @@ export function DeliveryLog({
   }
   return (
     <div className="space-y-4">
-      <ul className="divide-y divide-border rounded-lg border border-border bg-white">
+      <ul className={`${CARD_CLASS} divide-y divide-border`}>
         {deliveries.map((delivery) => (
           <li key={delivery.eventId} className="space-y-1 px-4 py-4 sm:px-6">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">

@@ -4,14 +4,6 @@
 @import "@andrewcgraves/a-theme/base.css";
 
 @theme {
-  --color-surface-muted: #eff1f0;
-  --color-scheduled-surface: #e6eff8;
-  --color-scheduled-ink: #1b4a77;
-  --color-held-surface: #e5f2e9;
-  --color-held-ink: #1d6036;
-  --color-cancelled-surface: #f8e8e8;
-  --color-cancelled-ink: #8f2828;
-
   --color-ai-surface: #f5f2fb;
   --color-ai-line: #dcd3f0;
   --color-ai-ink: #48388a;
@@ -25,17 +17,9 @@
   :root {
     --color-surface: #111417;
     --color-white: #181c20;
-    --color-surface-muted: #20252a;
     --color-ink: #e7e9ec;
     --color-ink-muted: #a4adb8;
     --color-border: #2d343b;
-
-    --color-scheduled-surface: #172f47;
-    --color-scheduled-ink: #b7d7f4;
-    --color-held-surface: #163522;
-    --color-held-ink: #b1e0c1;
-    --color-cancelled-surface: #451c1c;
-    --color-cancelled-ink: #f3c0c0;
 
     --color-ai-surface: #221d33;
     --color-ai-line: #3d3460;

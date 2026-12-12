@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -231,7 +232,7 @@ export default async function SubscriptionPage({
             </Link>
           }
         >
-          <div className="rounded-lg border border-border bg-white px-5 py-4">
+          <div className={`${CARD_CLASS} px-5 py-4`}>
             <p className="max-w-[70ch] leading-relaxed whitespace-pre-wrap">
               {prompt}
             </p>

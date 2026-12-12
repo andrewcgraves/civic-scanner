@@ -46,7 +46,7 @@ function Sent({ attempt }: { attempt: DeliveryAttempt }) {
   }
   const why = problem(attempt.error);
   return (
-    <div className="rounded-lg border border-error-line bg-error-surface px-4 py-3 text-error-ink">
+    <div className="rounded-(--radius-card) border border-error-line bg-error-surface px-4 py-3 text-error-ink">
       <p className="flex items-center gap-2 t-subhead">
         <Badge tone="cancelled">Failed</Badge>
         Test not delivered

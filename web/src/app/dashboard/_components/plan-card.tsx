@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { ActionButton } from "@/app/billing/_components/action-button";
 import { Badge } from "@/components/ui/badge";
 import type { UserPlan } from "@/lib/auth/session-state";
@@ -54,7 +55,7 @@ export function PlanCard({
   const { title, tone, description, liveDescription, action, label, hint } =
     PLANS[plan];
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
+    <div className={`${CARD_CLASS} space-y-4 px-5 py-5 sm:px-6`}>
       <div className="flex flex-wrap items-center gap-3">
         <p className="t-title">{title}</p>
         <Badge tone={tone}>Current</Badge>
@@ -76,16 +77,16 @@ export function PlanCardLoading() {
   return (
     <div
       aria-busy="true"
-      className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6"
+      className={`${CARD_CLASS} space-y-4 px-5 py-5 sm:px-6`}
     >
       <p className="t-small text-ink-muted">Loading your plan…</p>
       <div aria-hidden="true" className="space-y-4">
-        <div className="h-6 w-36 rounded bg-surface-muted" />
+        <div className="h-6 w-36 rounded-(--radius-field) bg-border" />
         <div className="space-y-2">
-          <div className="h-3.5 w-full rounded bg-surface-muted" />
-          <div className="h-3.5 w-5/6 rounded bg-surface-muted" />
+          <div className="h-3.5 w-full rounded-(--radius-field) bg-border" />
+          <div className="h-3.5 w-5/6 rounded-(--radius-field) bg-border" />
         </div>
-        <div className="h-10 w-44 rounded-md bg-surface-muted" />
+        <div className="h-10 w-44 rounded-(--radius-field) bg-border" />
       </div>
     </div>
   );

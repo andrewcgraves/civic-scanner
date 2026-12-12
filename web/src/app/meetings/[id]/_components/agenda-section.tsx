@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { AiSummary } from "@/components/ui/ai-summary";
 import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,7 +17,7 @@ function OriginalAgendaLink({
   agencyName: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-5 py-4">
+    <div className={`${CARD_CLASS} px-5 py-4`}>
       {isWebUrl(agenda.documentUrl) ? (
         <p className="t-title">
           <ExternalLink href={agenda.documentUrl}>

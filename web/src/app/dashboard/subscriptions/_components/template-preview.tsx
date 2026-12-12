@@ -1,5 +1,6 @@
 "use client";
 
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -170,7 +171,7 @@ export function TemplatePreview({
   return (
     <section
       aria-labelledby={headingId}
-      className="space-y-3 rounded-lg border border-border bg-white px-5 py-4"
+      className={`${CARD_CLASS} space-y-3 px-5 py-4`}
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -218,7 +219,7 @@ export function TemplatePreview({
       {body === undefined ? null : (
         <pre
           aria-label="Rendered body"
-          className={`overflow-x-auto rounded-md bg-surface-muted p-4 t-small font-mono leading-relaxed ${view.kind === "checking" ? "opacity-60" : ""}`}
+          className={`overflow-x-auto rounded-(--radius-field) border border-border bg-surface p-4 t-small font-mono leading-relaxed ${view.kind === "checking" ? "opacity-60" : ""}`}
         >
           {prettyBody(body)}
         </pre>

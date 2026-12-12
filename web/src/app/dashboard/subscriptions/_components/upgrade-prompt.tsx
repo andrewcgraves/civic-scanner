@@ -1,10 +1,11 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { ActionButton } from "@/app/billing/_components/action-button";
 import { Badge } from "@/components/ui/badge";
 import { startCheckoutAction } from "@/lib/billing/actions";
 
 export function UpgradePrompt({ billing }: { billing: boolean }) {
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
+    <div className={`${CARD_CLASS} space-y-4 px-5 py-5 sm:px-6`}>
       <div className="flex flex-wrap items-center gap-3">
         <p className="t-title">Subscriptions come with the paid plan</p>
         <Badge tone="scheduled">Paid</Badge>

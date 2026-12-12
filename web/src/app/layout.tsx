@@ -51,7 +51,7 @@ export default async function RootLayout({
               </Link>
               <SiteNav />
               {signIn ? (
-                <div className="ml-auto flex items-center">
+                <div className="ml-auto flex h-7 items-center">
                   <AccountMenu />
                 </div>
               ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -75,7 +76,7 @@ function PlanBody({
 
 function SubscriptionsSummary({ paid }: { paid: boolean }) {
   return (
-    <div className="rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
+    <div className={`${CARD_CLASS} px-5 py-5 sm:px-6`}>
       <p className="max-w-[62ch] text-ink-muted">
         {paid
           ? "Choose agencies and get a webhook call when they post a meeting or agenda."
