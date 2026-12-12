@@ -121,3 +121,23 @@ func TestCheckedHandsTheBodyOnUnread(t *testing.T) {
 		t.Errorf("handler read %q, want %q", got, sent)
 	}
 }
+
+func TestAnExclusionCoversOnlyItsOwnPath(t *testing.T) {
+	log := &errorLog{TB: t}
+	handler := answering(http.StatusTeapot, "text/plain", "anything")
+	path := "/v1/meetings/" + uuid.NewString()
+	Checked(log, handler, "/v1/me").ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	if len(log.errors) != 1 || !strings.Contains(log.errors[0], path) {
+		t.Errorf("errors = %q, want one about %s", log.errors, path)
+	}
+}
+
+func TestAnExclusionOfTheWholeAPIIsRefused(t *testing.T) {
+	for _, exclusion := range []string{"/", "/v1", "/v1/"} {
+		log := &errorLog{TB: t}
+		Checked(log, answering(http.StatusOK, "text/plain", "ok"), exclusion)
+		if len(log.errors) != 1 || !strings.Contains(log.errors[0], exclusion) {
+			t.Errorf("excluding %q: errors = %q, want it refused", exclusion, log.errors)
+		}
+	}
+}

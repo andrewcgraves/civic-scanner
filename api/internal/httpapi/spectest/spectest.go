@@ -96,6 +96,11 @@ func Checked(t testing.TB, next http.Handler, outsideTheSpec ...string) http.Han
 	if err != nil {
 		t.Fatalf("load %s: %v", specFile, err)
 	}
+	for _, exclusion := range outsideTheSpec {
+		if strings.Count(strings.Trim(exclusion, "/"), "/") == 0 {
+			t.Errorf("excluding %q would leave the whole API unchecked; name one path, or a subtree ending in a slash", exclusion)
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, readErr := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -104,7 +109,7 @@ func Checked(t testing.TB, next http.Handler, outsideTheSpec ...string) http.Han
 		}
 		rec := httptest.NewRecorder()
 		next.ServeHTTP(rec, r)
-		if readErr == nil && !hasAnyPrefix(r.URL.Path, outsideTheSpec) {
+		if readErr == nil && !excluded(r.URL.Path, outsideTheSpec) {
 			if err := mismatch(router, r, body, rec); err != nil {
 				t.Errorf("%s %s does not match %s: %v", r.Method, r.URL.RequestURI(), specFile, err)
 			}
@@ -163,8 +168,13 @@ func notFound(rec *httptest.ResponseRecorder) error {
 	return nil
 }
 
-func hasAnyPrefix(path string, prefixes []string) bool {
-	return slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(path, prefix) })
+func excluded(path string, exclusions []string) bool {
+	return slices.ContainsFunc(exclusions, func(exclusion string) bool {
+		if strings.HasSuffix(exclusion, "/") {
+			return strings.HasPrefix(path, exclusion)
+		}
+		return path == exclusion
+	})
 }
 
 func validateResponse(r *http.Request, route *routers.Route, params map[string]string, rec *httptest.ResponseRecorder) error {
