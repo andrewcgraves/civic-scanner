@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AgencyList } from "@/components/agency-list";
-import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";
@@ -54,7 +53,6 @@ interface Point {
   icon: IconName;
   title: string;
   text: string;
-  soon?: boolean;
 }
 
 const WHAT_IT_DOES: readonly Point[] = [
@@ -81,8 +79,7 @@ const WHAT_IT_DOES: readonly Point[] = [
   {
     icon: "transcript",
     title: "Meeting transcripts",
-    text: "Transcripts of meeting recordings are on the way.",
-    soon: true,
+    text: "Transcribes each meeting's recording and summarizes what was said, so you can read a meeting instead of watching it.",
   },
 ];
 
@@ -133,12 +130,7 @@ function PointIcon({ name }: { name: IconName }) {
 }
 
 function PointTitle({ point }: { point: Point }) {
-  return (
-    <h3 className="flex flex-wrap items-center gap-2 t-title text-ink">
-      {point.title}
-      {point.soon === true ? <Badge>Soon</Badge> : null}
-    </h3>
-  );
+  return <h3 className="t-title text-ink">{point.title}</h3>;
 }
 
 function FeatureGrid({ points }: { points: readonly Point[] }) {
@@ -191,13 +183,6 @@ export default async function HomePage() {
   return (
     <>
       <header className="mb-14 space-y-5 sm:mb-20 sm:pt-6">
-        <p className="flex items-center gap-2 t-label text-ink-muted">
-          <span
-            aria-hidden="true"
-            className="size-1.5 rounded-(--radius-pill) bg-coral"
-          />
-          Southern California transportation agencies
-        </p>
         <h1 className="max-w-[20ch] t-display text-balance text-ink">
           Follow your transportation agency&apos;s board meetings
         </h1>

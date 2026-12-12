@@ -80,7 +80,11 @@ describe("HomePage", () => {
     expect(whatItDoes).toHaveTextContent(/agenda/);
     expect(whatItDoes).toHaveTextContent(/summary of each agenda with AI/);
     expect(whatItDoes).toHaveTextContent(/what changed/);
-    expect(whatItDoes).toHaveTextContent(/Transcripts/);
+    expect(whatItDoes).toHaveTextContent(/Transcribes each meeting/);
+    expect(whatItDoes).not.toHaveTextContent(/Soon/);
+    expect(
+      screen.queryByText("Southern California transportation agencies"),
+    ).not.toBeInTheDocument();
     const goodToKnow = screen.getByRole("region", { name: "Good to know" });
     expect(goodToKnow).toHaveTextContent(/official record/);
     expect(goodToKnow).toHaveTextContent(/can be wrong/);
