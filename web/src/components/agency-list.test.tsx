@@ -36,6 +36,20 @@ describe("AgencyList", () => {
       expect(within(list).getAllByRole("link")).toHaveLength(2);
     });
 
+    it("puts each agency's mark before its name", () => {
+      render(<AgencyList agencies={[laMetro, metrolink]} linkToAgencyPages />);
+
+      const link = screen.getByRole("link", { name: /LA Metro/ });
+      expect(
+        link.querySelector("[data-agency-logo='la-metro']"),
+      ).not.toBeNull();
+      expect(
+        screen
+          .getByRole("link", { name: /Metrolink/ })
+          .querySelector("[data-agency-logo='metrolink']"),
+      ).not.toBeNull();
+    });
+
     it("encodes the slug in the link", () => {
       render(
         <AgencyList

@@ -24,20 +24,41 @@ export function LinkList({
 }
 
 function RowContent({
-  title,
-  titleClassName,
-  meta,
-  aside,
-  description,
-  arrow = false,
-}: {
+  leading,
+  ...content
+}: RowContentProps & { leading?: ReactNode }) {
+  if (leading === undefined) {
+    return <RowText {...content} />;
+  }
+  return (
+    <span className="flex items-center gap-4">
+      <span className="flex size-10 shrink-0 items-center justify-center text-ink">
+        {leading}
+      </span>
+      <span className="block min-w-0 flex-1">
+        <RowText {...content} />
+      </span>
+    </span>
+  );
+}
+
+interface RowContentProps {
   title: ReactNode;
   titleClassName: string;
   arrow?: boolean;
   meta?: ReactNode;
   aside?: ReactNode;
   description?: ReactNode;
-}) {
+}
+
+function RowText({
+  title,
+  titleClassName,
+  meta,
+  aside,
+  description,
+  arrow = false,
+}: RowContentProps) {
   return (
     <>
       <span className="flex items-start justify-between gap-4">
@@ -65,12 +86,14 @@ function RowContent({
 
 export function LinkListItem({
   href,
+  leading,
   title,
   meta,
   aside,
   description,
 }: {
   href?: string | undefined;
+  leading?: ReactNode;
   title: ReactNode;
   meta?: ReactNode;
   aside?: ReactNode;
@@ -80,6 +103,7 @@ export function LinkListItem({
     return (
       <li className={ROW}>
         <RowContent
+          leading={leading}
           title={title}
           titleClassName="t-title"
           meta={meta}
@@ -96,6 +120,7 @@ export function LinkListItem({
         className={`group ${ROW} hover:bg-surface focus-visible:-outline-offset-2`}
       >
         <RowContent
+          leading={leading}
           title={title}
           titleClassName="t-title text-ink"
           arrow
