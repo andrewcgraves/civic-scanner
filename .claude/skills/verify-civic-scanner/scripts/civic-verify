@@ -257,7 +257,7 @@ same_checkout() { [ "$CHECKOUT" = "$ROOT" ]; }
 pg_running() { grep -qx true <<<"$(docker inspect -f '{{.State.Running}}' "$PG_CONTAINER")"; }
 api_version() { grep -q "\"version\":\"$VERSION\"" <<<"$(curl -fsS "http://127.0.0.1:$API_PORT/v1/healthz")"; }
 seed_present() {
-  [ "$(docker exec "$PG_CONTAINER" psql -U civic -d civic -tAc "select count(*) from meetings where source_id like 'verify-seed-%'")" = 2 ]
+  [ "$(docker exec "$PG_CONTAINER" psql -U civic -d civic -tAc "select count(*) from meetings where source_id like 'verify-seed-%'")" = 3 ]
 }
 
 cmd_doctor() {
@@ -272,7 +272,7 @@ cmd_doctor() {
   check "web process $WEB_PID alive" alive "$WEB_PID"
   check "web port $WEB_PORT owned by this run" port_owned_by "$WEB_PORT" "$WEB_PID"
   check "web home page renders the agency list" web_ready
-  check "both seed meetings present" seed_present
+  check "all three seed meetings present" seed_present
   if [ -n "${WORKER_PID:-}" ]; then
     check "worker process $WORKER_PID alive" alive "$WORKER_PID"
     check "worker logged that it started" worker_ready
