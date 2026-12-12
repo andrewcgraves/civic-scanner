@@ -46,7 +46,7 @@ free_port() {
   local p
   for _ in $(seq 1 50); do
     p=$(( (RANDOM % 20000) + 20000 ))
-    if ! lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
+    if [ -z "$(port_pids "$p")" ]; then
       echo "$p"
       return
     fi
@@ -221,7 +221,14 @@ tree() {
   done
 }
 
-port_pids() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true; }
+port_pids() {
+  {
+    lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true
+    if command -v ss >/dev/null 2>&1; then
+      ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || true
+    fi
+  } | sort -u
+}
 
 port_owned_by() {
   local port="$1" root="$2" pid owners
