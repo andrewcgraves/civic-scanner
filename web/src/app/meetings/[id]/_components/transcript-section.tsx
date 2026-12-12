@@ -10,10 +10,16 @@ import { Section } from "@/components/ui/section";
 import type { MeetingDetail, Recording } from "@/lib/api/client";
 import { isFlagEnabled } from "@/lib/flags/server";
 
+import {
+  RECORDING_SECTION_ID,
+  hasRecordingSection,
+  recordingId,
+  recordingSectionTitle,
+  recordingSummaryId,
+  recordingTranscriptId,
+} from "./meeting-sections";
 import { transcriptAnchorPrefix } from "./transcript-blocks";
 import { TranscriptText } from "./transcript-text";
-
-const TRANSCRIPT_SECTION_ID = "transcript";
 
 export const COPY = {
   scheduledTitle: "No recording yet",
@@ -70,7 +76,11 @@ function RecordingBody({
         </div>
       ) : (
         <>
-          <Section level={headingLevel} title="Summary">
+          <Section
+            level={headingLevel}
+            id={recordingSummaryId(recordingNumber)}
+            title="Summary"
+          >
             {transcript.summary === null || transcript.summary.trim() === "" ? (
               <Notice>{COPY.summaryNotReady}</Notice>
             ) : (
@@ -79,6 +89,7 @@ function RecordingBody({
           </Section>
           <Section
             level={headingLevel}
+            id={recordingTranscriptId(recordingNumber)}
             title="Transcript"
             description={COPY.transcriptNote}
           >
@@ -92,10 +103,6 @@ function RecordingBody({
       )}
     </>
   );
-}
-
-function recordingId(recordingNumber: number): string {
-  return `recording-${recordingNumber}`;
 }
 
 function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
@@ -134,9 +141,6 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
 }
 
 function noRecording(display: MeetingDisplayKind): ReactNode {
-  if (display === "cancelled") {
-    return null;
-  }
   if (display === "scheduled") {
     return (
       <EmptyState title={COPY.scheduledTitle}>{COPY.scheduledBody}</EmptyState>
@@ -183,20 +187,12 @@ export async function TranscriptSection({
   if (!(await isFlagEnabled("meeting-transcripts"))) {
     return null;
   }
-  const body = content(meeting, display);
-  if (body === null) {
+  if (!hasRecordingSection(meeting, display)) {
     return null;
   }
   return (
-    <Section
-      id={TRANSCRIPT_SECTION_ID}
-      title={
-        meeting.recordings.length > 1
-          ? "Recordings and transcripts"
-          : "Recording and transcript"
-      }
-    >
-      {body}
+    <Section id={RECORDING_SECTION_ID} title={recordingSectionTitle(meeting)}>
+      {content(meeting, display)}
     </Section>
   );
 }

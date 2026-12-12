@@ -359,7 +359,7 @@ cmd_logs() {
 stop_tree() {
   local name="$1" pids pid left
   shift
-  pids="$(for pid in "$@"; do alive "$pid" && tree "$pid"; done | sort -u)"
+  pids="$(for pid in "$@"; do if alive "$pid"; then tree "$pid"; fi; done | sort -u)"
   [ -n "$pids" ] || return 0
   say "stopping $name: ${pids//$'\n'/ }"
   xargs kill -TERM <<<"$pids" 2>/dev/null || true

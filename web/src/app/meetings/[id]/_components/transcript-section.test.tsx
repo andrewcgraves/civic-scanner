@@ -140,6 +140,14 @@ describe("TranscriptSection", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "Summary" }),
     ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Summary" })).toHaveAttribute(
+      "id",
+      "recording-1-summary",
+    );
+    expect(screen.getByRole("region", { name: "Transcript" })).toHaveAttribute(
+      "id",
+      "recording-1-transcript",
+    );
     expect(screen.getByText(COPY.summaryNotReady)).toBeVisible();
     expect(
       screen.getByRole("heading", { level: 3, name: "Transcript" }),
@@ -221,6 +229,9 @@ describe("TranscriptSection", () => {
     expect(
       within(first).getByRole("heading", { level: 4, name: "Summary" }),
     ).toBeVisible();
+    expect(
+      within(first).getByRole("region", { name: "Summary" }),
+    ).toHaveAttribute("id", "recording-1-summary");
     expect(within(first).getByText("Part one summary.")).toBeVisible();
     expect(
       within(first).getByRole("link", { name: /Watch or listen/ }),

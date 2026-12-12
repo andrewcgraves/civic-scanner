@@ -20,6 +20,29 @@ VALUES (
 )
 ON CONFLICT (meeting_id, version) DO NOTHING;
 
+INSERT INTO recordings (id, meeting_id, source_url)
+VALUES (
+    '55555555-5555-4555-8555-555555555555',
+    '22222222-2222-4222-8222-222222222222',
+    'https://metro.granicus.com/player/clip/verify-seed'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO transcripts (recording_id, full_text, segments, summary)
+SELECT
+    '55555555-5555-4555-8555-555555555555',
+    string_agg(spoken.text, ' ' ORDER BY spoken.minute),
+    jsonb_agg(
+        jsonb_build_object('start_ms', spoken.minute * 60000, 'end_ms', spoken.minute * 60000 + 45000, 'text', spoken.text)
+        ORDER BY spoken.minute
+    ),
+    'Verify seed transcript summary: the committee approved the fare capping pilot and continued bus lane enforcement.'
+FROM (
+    SELECT minute, format('Verify seed transcript at minute %s. The committee discussed the fare capping pilot, bus lane enforcement and public comment on the items before it.', minute) AS text
+    FROM generate_series(0, 149) AS minute
+) AS spoken
+ON CONFLICT (recording_id) DO NOTHING;
+
 INSERT INTO meeting_events (type, meeting_id, payload)
 SELECT 'agenda_published', '11111111-1111-4111-8111-111111111111', '{"agenda_version_id": "33333333-3333-4333-8333-333333333333"}'::jsonb
 WHERE NOT EXISTS (

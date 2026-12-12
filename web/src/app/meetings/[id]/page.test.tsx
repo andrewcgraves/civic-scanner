@@ -258,6 +258,43 @@ describe("MeetingPage", () => {
     ).toBeTruthy();
   });
 
+  it("adds an outline of the sections when transcripts are on", async () => {
+    await renderPage(respondWith(MEETING), `${ALL_FLAGS},meeting-transcripts`);
+
+    const outlines = screen.getAllByRole("navigation", {
+      name: "On this page",
+    });
+    expect(outlines).toHaveLength(2);
+    for (const outline of outlines) {
+      expect(
+        within(outline)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href"))
+          .slice(0, 3),
+      ).toEqual(["#agenda", "#agenda-summary", "#transcript"]);
+    }
+    const agenda = screen.getByRole("region", { name: "Agenda" });
+    expect(
+      outlines.map((outline) => [
+        outline.closest(".lg\\:hidden") !== null,
+        outline.closest(".lg\\:block") !== null,
+        outline.compareDocumentPosition(agenda) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ]),
+    ).toEqual([
+      [true, false, Node.DOCUMENT_POSITION_FOLLOWING],
+      [false, true, 0],
+    ]);
+  });
+
+  it("has no outline with only the agenda to show", async () => {
+    await renderPage();
+
+    expect(
+      screen.queryByRole("navigation", { name: "On this page" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows the no-agenda state when no agenda is published", async () => {
     await renderPage(respondWith({ ...MEETING, agenda: null }));
 
