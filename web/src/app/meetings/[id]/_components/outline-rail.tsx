@@ -17,7 +17,7 @@ const OUTLINE_LABEL = "On this page";
 export const READING_LINE_PX = 96;
 
 const RAIL_LINK_CLASS =
-  "t-action -ml-px block border-l border-transparent py-1 pr-2 transition-colors duration-200 ease-(--ease-smooth) hover:text-ink aria-[current=location]:border-coral aria-[current=location]:text-ink";
+  "t-action -ml-px block border-l border-transparent py-1 pr-2 transition-colors duration-200 ease-(--ease-smooth) hover:text-ink aria-[current=location]:border-ink aria-[current=location]:text-ink";
 
 const TIME_LINK_CLASS =
   "inline-flex h-6 items-center rounded-(--radius-field) px-1.5 font-mono text-xs text-ink-muted transition-colors duration-200 ease-(--ease-smooth) hover:text-ink aria-[current=location]:bg-white aria-[current=location]:text-ink aria-[current=location]:inset-ring aria-[current=location]:inset-ring-border";
