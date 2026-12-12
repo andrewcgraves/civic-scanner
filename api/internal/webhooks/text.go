@@ -76,9 +76,6 @@ func MeetingPage(webURL string, m store.Meeting) string {
 			return link
 		}
 	}
-	if usableLink(m.SourceURL) {
-		return m.SourceURL
-	}
 	return ""
 }
 

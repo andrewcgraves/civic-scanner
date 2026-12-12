@@ -2278,6 +2278,13 @@ components:
             Absent on real deliveries.
         message:
           $ref: "#/components/schemas/WebhookMessage"
+        pageUrl:
+          type: string
+          format: uri
+          description: >-
+            The Civic Scanner page with the full digest: the meeting's page, or
+            the agency's page on a test, whose meeting is made up. Absent when
+            the server has no public site address configured.
     WebhookMessage:
       type: object
       description: >-

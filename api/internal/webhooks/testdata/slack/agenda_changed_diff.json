@@ -38,7 +38,7 @@
           "type": "button",
           "text": {
             "type": "plain_text",
-            "text": "Open the meeting",
+            "text": "Read the full digest on Civic Scanner",
             "emoji": false
           },
           "url": "https://civic.example/meetings/11111111-2222-4333-8444-555555555555"

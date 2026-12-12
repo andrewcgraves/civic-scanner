@@ -73,6 +73,9 @@ func eventV1(e Event) (v1.WebhookEventV1, error) {
 	if e.Meeting.SourceURL != "" {
 		body.Meeting.SourceUrl = &e.Meeting.SourceURL
 	}
+	if usableLink(e.PageURL) {
+		body.PageUrl = &e.PageURL
+	}
 	if e.Test {
 		test := true
 		body.Test = &test
