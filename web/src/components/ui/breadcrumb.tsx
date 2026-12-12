@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { QUIET_LINK_CLASS } from "./link-styles";
+import { BREADCRUMB_LINK_CLASS } from "./link-styles";
 
 export interface BreadcrumbItem {
   label: string;
@@ -28,7 +28,7 @@ export function Breadcrumb({ items }: { items: readonly BreadcrumbItem[] }) {
               ) : (
                 <Link
                   href={item.href}
-                  className={`${QUIET_LINK_CLASS} min-w-0 wrap-anywhere`}
+                  className={`${BREADCRUMB_LINK_CLASS} min-w-0 wrap-anywhere`}
                 >
                   {item.label}
                 </Link>

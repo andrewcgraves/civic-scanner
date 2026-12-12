@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { AiSummary } from "@/components/ui/ai-summary";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
@@ -44,9 +44,7 @@ function RecordingLink({ href }: { href: string }) {
   }
   return (
     <p>
-      <ExternalLink href={href} kind="standalone">
-        {COPY.recordingLink}
-      </ExternalLink>
+      <ExternalLink href={href}>{COPY.recordingLink}</ExternalLink>
     </p>
   );
 }
@@ -109,10 +107,7 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 t-small">
           {recordings.map((_recording, index) => (
             <li key={index}>
-              <a
-                href={`#${recordingId(index + 1)}`}
-                className={STANDALONE_LINK_CLASS}
-              >
+              <a href={`#${recordingId(index + 1)}`} className={LINK_CLASS}>
                 Recording {index + 1}
               </a>
             </li>

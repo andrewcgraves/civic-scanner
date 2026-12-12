@@ -5,10 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { LinkArrow } from "@/components/ui/link-arrow";
-import {
-  SENTENCE_LINK_CLASS,
-  STANDALONE_LINK_CLASS,
-} from "@/components/ui/link-styles";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";
@@ -59,10 +56,7 @@ function PlanBody({
     case "signed-out":
       return (
         <Notice title="You are signed out">
-          <a
-            href={routes.signIn(routes.dashboard)}
-            className={SENTENCE_LINK_CLASS}
-          >
+          <a href={routes.signIn(routes.dashboard)} className={LINK_CLASS}>
             Sign in again
           </a>{" "}
           to see your plan.
@@ -87,7 +81,7 @@ function SubscriptionsSummary({ paid }: { paid: boolean }) {
           : "Webhook subscriptions are part of the paid plan."}
       </p>
       <p className="mt-3">
-        <Link href={routes.subscriptions} className={STANDALONE_LINK_CLASS}>
+        <Link href={routes.subscriptions} className={LINK_CLASS}>
           {paid ? "Manage your subscriptions" : "See what subscriptions do"}
           <LinkArrow />
         </Link>

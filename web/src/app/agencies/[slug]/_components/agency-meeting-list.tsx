@@ -34,7 +34,7 @@ export function AgencyMeetingList({
           }
           description={
             linkToMeetings || !isWebUrl(meeting.sourceUrl) ? undefined : (
-              <ExternalLink href={meeting.sourceUrl} kind="standalone">
+              <ExternalLink href={meeting.sourceUrl}>
                 Meeting page on the agency&apos;s site
               </ExternalLink>
             )

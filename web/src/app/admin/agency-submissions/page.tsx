@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { SENTENCE_LINK_CLASS } from "@/components/ui/link-styles";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -27,10 +27,7 @@ function OutcomeNotice({ outcome }: { outcome: ReviewOutcome }) {
       {outcome.kind === "approved" ? (
         <Notice title="The agency is live">
           It is listed on the site at{" "}
-          <Link
-            href={routes.agency(outcome.slug)}
-            className={SENTENCE_LINK_CLASS}
-          >
+          <Link href={routes.agency(outcome.slug)} className={LINK_CLASS}>
             /agencies/{outcome.slug}
           </Link>
           . Its meetings appear once a source adapter is registered for this

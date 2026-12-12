@@ -78,7 +78,7 @@ describe("AgencyMeetingList", () => {
       "/meetings/22222222-2222-4222-8222-222222222222",
     ]);
     expect(links[0]).toHaveTextContent(
-      "Board of DirectorsCancelledWednesday, January 20, 2027 at 9:00 AM PST",
+      "Board of DirectorsCancelled→Wednesday, January 20, 2027 at 9:00 AM PST",
     );
     expect(links[0]?.querySelector("time")).toHaveAttribute(
       "dateTime",

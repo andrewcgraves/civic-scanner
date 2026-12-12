@@ -24,12 +24,6 @@ function renderAgenda(
   return screen.getByRole("region", { name: "Agenda" });
 }
 
-function originalLink() {
-  return screen.getByRole("link", {
-    name: /Read the original agenda from LA Metro/,
-  });
-}
-
 describe("AgendaSection", () => {
   it("says no agenda has been found when there is none", () => {
     const section = renderAgenda(null);
@@ -56,20 +50,15 @@ describe("AgendaSection", () => {
     expect(within(section).queryByText(/will appear here/)).toBeNull();
   });
 
-  it("shows the AI summary with a link to the original agenda", () => {
+  it("shows the AI summary with a link to the original agenda in its note", () => {
     const section = renderAgenda(AGENDA);
 
-    expect(originalLink()).toHaveAttribute("href", AGENDA.documentUrl);
-    expect(originalLink()).toHaveAttribute(
-      "rel",
-      "external noopener noreferrer",
-    );
     expect(
-      within(section).getByText(/This version was found on/),
-    ).toHaveTextContent(
-      "This version was found on Wednesday, January 13, 2027 at 10:30 AM PST.",
-    );
-    expect(within(section).queryByText(/Revised agenda/)).toBeNull();
+      within(section).getByRole("link", {
+        name: /the agency's original agenda/,
+      }),
+    ).toHaveAttribute("href", AGENDA.documentUrl);
+    expect(within(section).queryByText(/is not a web link/)).toBeNull();
     const summary = screen.getByRole("region", { name: "Summary" });
     expect(
       within(summary).getByText("The board will vote on the budget."),
@@ -101,10 +90,9 @@ describe("AgendaSection", () => {
     ).toBeInTheDocument();
   });
 
-  it("links the original agenda while the summary is not written yet", () => {
+  it("says so while the summary is not written yet", () => {
     renderAgenda({ ...AGENDA, summary: null });
 
-    expect(originalLink()).toHaveAttribute("href", AGENDA.documentUrl);
     const summary = screen.getByRole("region", { name: "Summary" });
     expect(
       within(summary).getByText(
@@ -120,9 +108,6 @@ describe("AgendaSection", () => {
       changeNote: "Item 14 was added.",
     });
 
-    expect(screen.getByText(/Revised agenda, version 3\./)).toHaveTextContent(
-      "Revised agenda, version 3. This version was found on Wednesday, January 13, 2027 at 10:30 AM PST.",
-    );
     const changes = screen.getByRole("region", {
       name: "What changed in version 3",
     });

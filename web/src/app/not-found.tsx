@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LinkArrow } from "@/components/ui/link-arrow";
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/lib/routes";
 
@@ -16,11 +16,11 @@ export default function NotFound() {
         description="There is nothing at this address. It may have moved, or the link may be wrong."
       />
       <p className="flex flex-wrap gap-x-6 gap-y-2">
-        <Link href="/" className={STANDALONE_LINK_CLASS}>
+        <Link href="/" className={LINK_CLASS}>
           Go to the home page
           <LinkArrow />
         </Link>
-        <Link href={routes.agencies} className={STANDALONE_LINK_CLASS}>
+        <Link href={routes.agencies} className={LINK_CLASS}>
           Browse agencies
           <LinkArrow />
         </Link>

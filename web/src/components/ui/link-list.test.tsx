@@ -23,7 +23,7 @@ describe("LinkList", () => {
     const link = screen.getByRole("link", { name: /Board meeting/ });
     expect(link).toHaveAttribute("href", "/meetings/1");
     expect(link).toHaveTextContent(
-      "Board meetingHeldWed, Jan 20, 2027Agenda posted",
+      "Board meetingHeld→Wed, Jan 20, 2027Agenda posted",
     );
     expect(screen.getByRole("link", { name: "Committee" })).toHaveAttribute(
       "href",

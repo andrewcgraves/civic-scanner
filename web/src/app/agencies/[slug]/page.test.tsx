@@ -152,7 +152,7 @@ describe("AgencyPage", () => {
       "/meetings/00000000-0000-4000-8000-000000000003",
     );
     expect(soon).toHaveTextContent(
-      "Meeting 3ScheduledWednesday, January 20, 2027 at 9:00 AM PST",
+      "Meeting 3Scheduled→Wednesday, January 20, 2027 at 9:00 AM PST",
     );
     expect(screen.getByRole("link", { name: /Meeting 2/ })).toHaveTextContent(
       "Cancelled",

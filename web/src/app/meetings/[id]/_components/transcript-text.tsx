@@ -1,4 +1,4 @@
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { Offset } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
 import type { TranscriptSegment } from "@/lib/api/client";
@@ -34,7 +34,7 @@ export function TranscriptText({
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {jumps.map((jump) => (
               <li key={jump.id}>
-                <a href={`#${jump.id}`} className={STANDALONE_LINK_CLASS}>
+                <a href={`#${jump.id}`} className={LINK_CLASS}>
                   <Offset ms={jump.startMs} />
                 </a>
               </li>
@@ -42,7 +42,7 @@ export function TranscriptText({
           </ul>
         </nav>
       )}
-      <div className="divide-y divide-border border-y border-border [&_a]:self-start [&_a]:text-ink-muted [&_a]:transition-colors [&_a:hover]:text-ink">
+      <div className="divide-y divide-border border-y border-border [&_a]:self-start [&_a]:text-ink [&_a:hover]:underline">
         {blocks.map((block) => (
           <div
             key={block.id}

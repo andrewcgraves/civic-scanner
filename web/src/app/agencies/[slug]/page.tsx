@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { LinkArrow } from "@/components/ui/link-arrow";
-import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -86,15 +86,13 @@ export default async function AgencyPage({
         {website !== undefined || feedOn ? (
           <>
             {website === undefined ? null : (
-              <ExternalLink href={website} kind="standalone">
-                Agency website
-              </ExternalLink>
+              <ExternalLink href={website}>Agency website</ExternalLink>
             )}
             {feedOn ? (
               <a
                 href={routes.agencyFeed(slug)}
                 type={RSS_TYPE}
-                className={STANDALONE_LINK_CLASS}
+                className={LINK_CLASS}
               >
                 RSS feed
                 <LinkArrow />

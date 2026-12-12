@@ -2,7 +2,7 @@ import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { TITLE_HOVER_UNDERLINE_CLASS } from "./link-styles";
+import { LinkArrow } from "./link-arrow";
 
 const ROW = "block px-4 py-4 sm:px-5";
 
@@ -29,9 +29,11 @@ function RowContent({
   meta,
   aside,
   description,
+  arrow = false,
 }: {
   title: ReactNode;
   titleClassName: string;
+  arrow?: boolean;
   meta?: ReactNode;
   aside?: ReactNode;
   description?: ReactNode;
@@ -40,7 +42,16 @@ function RowContent({
     <>
       <span className="flex items-start justify-between gap-4">
         <span className={`min-w-0 ${titleClassName}`}>{title}</span>
-        {aside === undefined ? null : <span className="shrink-0">{aside}</span>}
+        {aside === undefined && !arrow ? null : (
+          <span className="flex shrink-0 items-center gap-3">
+            {aside}
+            {arrow ? (
+              <span className="text-ink-muted transition-colors duration-200 ease-(--ease-smooth) group-hover:text-ink">
+                <LinkArrow />
+              </span>
+            ) : null}
+          </span>
+        )}
       </span>
       {meta === undefined ? null : (
         <span className="mt-1 block t-small text-ink-muted">{meta}</span>
@@ -86,7 +97,8 @@ export function LinkListItem({
       >
         <RowContent
           title={title}
-          titleClassName={`t-title text-ink ${TITLE_HOVER_UNDERLINE_CLASS}`}
+          titleClassName="t-title text-ink"
+          arrow
           meta={meta}
           aside={aside}
           description={description}
