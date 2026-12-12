@@ -19,6 +19,25 @@ describe("ExternalLink", () => {
     expect(link).not.toHaveAttribute("target");
   });
 
+  it("underlines a link in a sentence and leaves a standalone link plain", () => {
+    render(
+      <>
+        <ExternalLink href="https://example.com/a">In a sentence</ExternalLink>
+        <ExternalLink href="https://example.com/b" kind="standalone">
+          On its own
+        </ExternalLink>
+      </>,
+    );
+
+    expect(screen.getByRole("link", { name: /In a sentence/ })).toHaveClass(
+      "underline",
+      "decoration-ink-faint",
+    );
+    expect(screen.getByRole("link", { name: /On its own/ })).not.toHaveClass(
+      "underline",
+    );
+  });
+
   it.each([
     "javascript:alert(1)",
     "data:text/html,x",

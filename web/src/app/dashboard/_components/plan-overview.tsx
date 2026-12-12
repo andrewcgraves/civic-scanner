@@ -1,7 +1,10 @@
 "use client";
 
 import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import {
+  PROSE_LINK_CLASS,
+  STANDALONE_LINK_CLASS,
+} from "@/components/ui/link-styles";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -57,7 +60,7 @@ function PlanBody({
         <Notice title="You are signed out">
           <a
             href={routes.signIn(routes.dashboard)}
-            className={INLINE_LINK_CLASS}
+            className={PROSE_LINK_CLASS}
           >
             Sign in again
           </a>{" "}
@@ -83,7 +86,7 @@ function SubscriptionsSummary({ paid }: { paid: boolean }) {
           : "Webhook subscriptions are part of the paid plan."}
       </p>
       <p className="mt-3">
-        <Link href={routes.subscriptions} className={INLINE_LINK_CLASS}>
+        <Link href={routes.subscriptions} className={STANDALONE_LINK_CLASS}>
           {paid ? "Manage your subscriptions" : "See what subscriptions do"}
         </Link>
       </p>

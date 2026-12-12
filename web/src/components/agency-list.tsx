@@ -51,7 +51,9 @@ function AgencyRows({
             aside={aside}
             meta={
               hostname === null ? undefined : (
-                <ExternalLink href={agency.website}>{hostname}</ExternalLink>
+                <ExternalLink href={agency.website} kind="standalone">
+                  {hostname}
+                </ExternalLink>
               )
             }
           />

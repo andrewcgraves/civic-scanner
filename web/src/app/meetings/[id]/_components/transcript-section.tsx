@@ -1,4 +1,4 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { ReactNode } from "react";
 
 import { AiSummary } from "@/components/ui/ai-summary";
@@ -44,7 +44,9 @@ function RecordingLink({ href }: { href: string }) {
   }
   return (
     <p>
-      <ExternalLink href={href}>{COPY.recordingLink}</ExternalLink>
+      <ExternalLink href={href} kind="standalone">
+        {COPY.recordingLink}
+      </ExternalLink>
     </p>
   );
 }
@@ -109,7 +111,7 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
             <li key={index}>
               <a
                 href={`#${recordingId(index + 1)}`}
-                className={INLINE_LINK_CLASS}
+                className={STANDALONE_LINK_CLASS}
               >
                 Recording {index + 1}
               </a>

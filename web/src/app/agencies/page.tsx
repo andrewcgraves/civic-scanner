@@ -1,4 +1,4 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -37,7 +37,7 @@ export default async function AgenciesPage() {
         description="The transportation agencies whose board meetings Civic Scanner follows."
       >
         {canSuggest ? (
-          <Link href={routes.submitAgency} className={INLINE_LINK_CLASS}>
+          <Link href={routes.submitAgency} className={STANDALONE_LINK_CLASS}>
             Suggest an agency
           </Link>
         ) : undefined}

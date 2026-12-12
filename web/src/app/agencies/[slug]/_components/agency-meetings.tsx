@@ -1,4 +1,4 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/ui/empty-state";
@@ -28,7 +28,7 @@ function MeetingPagination({
       className="mt-6 flex flex-wrap justify-between gap-4 t-small"
     >
       {laterPage ? (
-        <Link href={agencyPageHref(slug)} className={INLINE_LINK_CLASS}>
+        <Link href={agencyPageHref(slug)} className={STANDALONE_LINK_CLASS}>
           <span aria-hidden="true">← </span>Newest meetings
         </Link>
       ) : (
@@ -37,7 +37,7 @@ function MeetingPagination({
       {nextCursor === null ? null : (
         <Link
           href={agencyPageHref(slug, nextCursor)}
-          className={INLINE_LINK_CLASS}
+          className={STANDALONE_LINK_CLASS}
         >
           Older meetings<span aria-hidden="true"> →</span>
         </Link>

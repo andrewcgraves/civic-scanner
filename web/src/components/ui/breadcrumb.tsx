@@ -1,5 +1,6 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
+
+import { QUIET_LINK_CLASS } from "./link-styles";
 
 export interface BreadcrumbItem {
   label: string;
@@ -27,7 +28,7 @@ export function Breadcrumb({ items }: { items: readonly BreadcrumbItem[] }) {
               ) : (
                 <Link
                   href={item.href}
-                  className={`${INLINE_LINK_CLASS} min-w-0 wrap-anywhere`}
+                  className={`${QUIET_LINK_CLASS} min-w-0 wrap-anywhere`}
                 >
                   {item.label}
                 </Link>

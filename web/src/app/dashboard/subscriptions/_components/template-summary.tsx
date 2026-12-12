@@ -1,5 +1,5 @@
 import { buttonClass } from "@/components/ui/button";
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import Link from "next/link";
 
 import { Section } from "@/components/ui/section";
@@ -22,7 +22,7 @@ export function TemplateSummary({
         <Link
           href={`${routes.editSubscription(id)}#template`}
           aria-label={`Edit the template for ${agencyName}`}
-          className={INLINE_LINK_CLASS}
+          className={STANDALONE_LINK_CLASS}
         >
           Edit the template
         </Link>

@@ -20,7 +20,7 @@ function OriginalAgendaLink({
     <div className={`${CARD_CLASS} px-5 py-4`}>
       {isWebUrl(agenda.documentUrl) ? (
         <p className="t-title">
-          <ExternalLink href={agenda.documentUrl}>
+          <ExternalLink href={agenda.documentUrl} kind="title">
             Read the original agenda from {agencyName}
           </ExternalLink>
         </p>

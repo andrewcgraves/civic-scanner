@@ -113,7 +113,7 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
         <MeetingStatusBadge display={display} />
         <MeetingTime value={data.startsAt} />
         {!isWebUrl(data.sourceUrl) ? null : (
-          <ExternalLink href={data.sourceUrl}>
+          <ExternalLink href={data.sourceUrl} kind="standalone">
             This meeting on {data.agency.name}&apos;s site
           </ExternalLink>
         )}

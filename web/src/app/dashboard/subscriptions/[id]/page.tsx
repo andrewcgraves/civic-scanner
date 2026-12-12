@@ -1,5 +1,8 @@
 import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import {
+  PROSE_LINK_CLASS,
+  STANDALONE_LINK_CLASS,
+} from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -108,7 +111,7 @@ function LogBody({
   if (log.status === "rejected") {
     return (
       <Notice tone="error" title="That page of the log cannot be shown">
-        <Link href={routes.subscription(id)} className={INLINE_LINK_CLASS}>
+        <Link href={routes.subscription(id)} className={STANDALONE_LINK_CLASS}>
           Show the newest deliveries
         </Link>
       </Notice>
@@ -117,7 +120,7 @@ function LogBody({
   return (
     <Notice tone="error">
       The delivery log is unavailable right now. Please try again later.{" "}
-      <Link href={routes.subscription(id)} className={INLINE_LINK_CLASS}>
+      <Link href={routes.subscription(id)} className={PROSE_LINK_CLASS}>
         Try again
       </Link>
     </Notice>
@@ -197,7 +200,7 @@ export default async function SubscriptionPage({
           <Link
             href={routes.editSubscription(id)}
             aria-label={`Edit ${name}`}
-            className={INLINE_LINK_CLASS}
+            className={PROSE_LINK_CLASS}
           >
             Edit
           </Link>
@@ -226,7 +229,7 @@ export default async function SubscriptionPage({
             <Link
               href={routes.editSubscription(id)}
               aria-label={`Edit the prompt for ${name}`}
-              className={INLINE_LINK_CLASS}
+              className={STANDALONE_LINK_CLASS}
             >
               Edit prompt
             </Link>
@@ -249,7 +252,10 @@ export default async function SubscriptionPage({
         title="Recent deliveries"
         description="Newest first. A failed attempt is retried for about a day. A test is sent once and never retried."
         actions={
-          <Link href={routes.subscription(id)} className={INLINE_LINK_CLASS}>
+          <Link
+            href={routes.subscription(id)}
+            className={STANDALONE_LINK_CLASS}
+          >
             {cursor === undefined ? "Refresh" : "Back to the newest"}
           </Link>
         }

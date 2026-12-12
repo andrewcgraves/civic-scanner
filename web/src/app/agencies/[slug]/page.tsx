@@ -1,4 +1,4 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import { STANDALONE_LINK_CLASS } from "@/components/ui/link-styles";
 import type { Metadata } from "next";
 
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
@@ -85,13 +85,15 @@ export default async function AgencyPage({
         {website !== undefined || feedOn ? (
           <>
             {website === undefined ? null : (
-              <ExternalLink href={website}>Agency website</ExternalLink>
+              <ExternalLink href={website} kind="standalone">
+                Agency website
+              </ExternalLink>
             )}
             {feedOn ? (
               <a
                 href={routes.agencyFeed(slug)}
                 type={RSS_TYPE}
-                className={INLINE_LINK_CLASS}
+                className={STANDALONE_LINK_CLASS}
               >
                 RSS feed
               </a>

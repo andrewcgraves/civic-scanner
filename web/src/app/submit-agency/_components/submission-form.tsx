@@ -1,6 +1,9 @@
 "use client";
 
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import {
+  PROSE_LINK_CLASS,
+  STANDALONE_LINK_CLASS,
+} from "@/components/ui/link-styles";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
@@ -55,7 +58,7 @@ function StatusNotice({ state }: { state: SubmissionState }) {
             <ul className="list-disc pl-5">
               {(Object.keys(state.errors) as SubmissionField[]).map((field) => (
                 <li key={field}>
-                  <a href={`#${field}`} className={INLINE_LINK_CLASS}>
+                  <a href={`#${field}`} className={PROSE_LINK_CLASS}>
                     {FIELD_LABELS[field]}
                   </a>
                   : {state.errors[field]}
@@ -148,7 +151,7 @@ function SubmittedNotice({
         <Link
           href={routes.submitAgency}
           onClick={onAnother}
-          className={INLINE_LINK_CLASS}
+          className={STANDALONE_LINK_CLASS}
         >
           Suggest another agency
         </Link>
