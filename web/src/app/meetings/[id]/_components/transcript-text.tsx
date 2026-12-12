@@ -41,7 +41,7 @@ export function TranscriptText({
           </ul>
         </nav>
       )}
-      <div className="divide-y divide-line border-y border-line">
+      <div className="divide-y divide-border border-y border-border">
         {blocks.map((block) => (
           <div
             key={block.id}

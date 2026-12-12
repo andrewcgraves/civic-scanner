@@ -24,9 +24,9 @@ export interface AgencyName {
 }
 
 const CHOICE =
-  "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface";
+  "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-white";
 const CHOSEN = `${CHOICE} border-2 border-accent bg-scheduled-surface px-[15px] py-[11px]`;
-const UNCHOSEN = `${CHOICE} border border-line-strong px-4 py-3 hover:bg-surface-muted`;
+const UNCHOSEN = `${CHOICE} border border-border px-4 py-3 hover:bg-surface-muted`;
 
 function useAgency(
   anchor: RefObject<HTMLFieldSetElement | null>,

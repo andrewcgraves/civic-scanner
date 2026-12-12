@@ -16,7 +16,7 @@ function OriginalAgendaLink({
   agencyName: string;
 }) {
   return (
-    <div className="rounded-lg border border-line-strong bg-surface px-5 py-4">
+    <div className="rounded-lg border border-border bg-white px-5 py-4">
       {isWebUrl(agenda.documentUrl) ? (
         <p className="text-lg font-medium">
           <ExternalLink href={agenda.documentUrl}>

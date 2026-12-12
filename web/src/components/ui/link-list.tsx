@@ -13,7 +13,7 @@ export function LinkList({
   return (
     <ul
       aria-label={label}
-      className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface"
+      className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white"
     >
       {children}
     </ul>

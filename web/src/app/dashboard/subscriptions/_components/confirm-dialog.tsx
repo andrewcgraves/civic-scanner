@@ -53,7 +53,7 @@ export function ConfirmDialog({
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg bg-surface p-6 text-ink shadow-xl backdrop:bg-black/45 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+        className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg bg-white p-6 text-ink shadow-xl backdrop:bg-black/45 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
       >
         <form action={action} className="space-y-4">
           {Object.entries(fields).map(([name, value]) => (

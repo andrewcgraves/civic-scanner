@@ -71,7 +71,7 @@ function PlanBody({
 
 function SubscriptionsSummary({ paid }: { paid: boolean }) {
   return (
-    <div className="rounded-lg border border-line bg-surface px-5 py-5 sm:px-6">
+    <div className="rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
       <p className="max-w-[62ch] text-ink-muted">
         {paid
           ? "Choose agencies and get a webhook call when they post a meeting or agenda."

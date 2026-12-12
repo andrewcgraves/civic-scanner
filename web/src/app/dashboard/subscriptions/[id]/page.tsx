@@ -230,7 +230,7 @@ export default async function SubscriptionPage({
             </Link>
           }
         >
-          <div className="rounded-lg border border-line bg-surface px-5 py-4">
+          <div className="rounded-lg border border-border bg-white px-5 py-4">
             <p className="max-w-[70ch] leading-relaxed whitespace-pre-wrap">
               {prompt}
             </p>

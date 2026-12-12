@@ -21,11 +21,11 @@ export default function SubscriptionsLoading() {
       <Section title="Webhook subscriptions">
         <div
           aria-busy="true"
-          className="space-y-5 rounded-lg border border-line bg-surface px-5 py-5 sm:px-6"
+          className="space-y-5 rounded-lg border border-border bg-white px-5 py-5 sm:px-6"
         >
           <p className="text-sm text-ink-muted">Loading your subscriptions…</p>
           <SkeletonRow />
-          <div className="border-t border-line pt-5">
+          <div className="border-t border-border pt-5">
             <SkeletonRow />
           </div>
         </div>

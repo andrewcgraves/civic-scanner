@@ -7,12 +7,12 @@ const ROW =
   "border px-3 text-sm sm:border-0 sm:bg-transparent sm:px-0.5 sm:underline sm:underline-offset-4";
 
 const VARIANTS = {
-  secondary: `${BASE} border border-line-strong bg-surface px-4 py-2 text-ink hover:bg-surface-muted`,
-  primary: `${BASE} bg-accent px-4 py-2 text-canvas hover:bg-accent-strong`,
-  danger: `${BASE} border border-error-ink bg-error-ink px-4 py-2 text-surface hover:opacity-90`,
+  secondary: `${BASE} border border-border bg-white px-4 py-2 text-ink hover:bg-surface-muted`,
+  primary: `${BASE} bg-accent px-4 py-2 text-surface hover:bg-accent-strong`,
+  danger: `${BASE} border border-error-ink bg-error-ink px-4 py-2 text-white hover:opacity-90`,
   "danger-outline": `${BASE} border border-error-line px-4 py-2 text-error-ink hover:bg-error-surface`,
-  row: `${BASE} ${ROW} border-line-strong bg-surface text-ink sm:text-accent sm:hover:text-accent-strong`,
-  "row-danger": `${BASE} ${ROW} border-error-line bg-surface text-error-ink`,
+  row: `${BASE} ${ROW} border-border bg-white text-ink sm:text-accent sm:hover:text-accent-strong`,
+  "row-danger": `${BASE} ${ROW} border-error-line bg-white text-error-ink`,
   unstyled: "",
 } as const;
 

@@ -13,7 +13,7 @@ import {
 } from "../state";
 
 const CHIP =
-  "inline-flex min-h-11 items-center rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink hover:bg-surface-muted";
+  "inline-flex min-h-11 items-center rounded-md border border-border bg-white px-3 py-1.5 text-sm text-ink hover:bg-surface-muted";
 
 export function PromptField({
   defaultValue,

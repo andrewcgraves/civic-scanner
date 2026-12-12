@@ -54,7 +54,7 @@ export function PlanCard({
   const { title, tone, description, liveDescription, action, label, hint } =
     PLANS[plan];
   return (
-    <div className="space-y-4 rounded-lg border border-line bg-surface px-5 py-5 sm:px-6">
+    <div className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-xl font-semibold">{title}</p>
         <Badge tone={tone}>Current</Badge>
@@ -76,7 +76,7 @@ export function PlanCardLoading() {
   return (
     <div
       aria-busy="true"
-      className="space-y-4 rounded-lg border border-line bg-surface px-5 py-5 sm:px-6"
+      className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6"
     >
       <p className="text-sm text-ink-muted">Loading your plan…</p>
       <div aria-hidden="true" className="space-y-4">

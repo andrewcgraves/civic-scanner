@@ -34,15 +34,15 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className="flex min-h-dvh flex-col bg-canvas font-sans text-ink antialiased">
+      <body className="flex min-h-dvh flex-col bg-surface font-sans text-ink antialiased">
         <a
           href="#main"
-          className="sr-only rounded-md bg-surface px-4 py-2 font-medium text-accent shadow focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+          className="sr-only rounded-md bg-white px-4 py-2 font-medium text-accent shadow focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
         >
           Skip to main content
         </a>
         <FlagsProvider on={flagsOn}>
-          <header className="border-b border-line bg-surface">
+          <header className="border-b border-border bg-white">
             <div
               className={`${CONTAINER} flex flex-wrap items-center gap-x-8 gap-y-2 py-4`}
             >
@@ -67,7 +67,7 @@ export default async function RootLayout({
           >
             {children}
           </main>
-          <footer className="border-t border-line bg-surface">
+          <footer className="border-t border-border bg-white">
             <div
               className={`${CONTAINER} space-y-2 py-8 text-sm text-ink-muted`}
             >

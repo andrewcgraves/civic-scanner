@@ -122,7 +122,7 @@ export function SubscriptionList({
       <p id="subscription-limit" className="max-w-[65ch] text-ink-muted">
         {usage(subscriptions.length)}
       </p>
-      <ul className="space-y-3 sm:space-y-0 sm:divide-y sm:divide-line sm:rounded-lg sm:border sm:border-line sm:bg-surface">
+      <ul className="space-y-3 sm:space-y-0 sm:divide-y sm:divide-border sm:rounded-lg sm:border sm:border-border sm:bg-white">
         {subscriptions.map((subscription) => {
           const name = agencyName(names, subscription.agency);
           const paused = subscription.status === "paused";
@@ -131,7 +131,7 @@ export function SubscriptionList({
           return (
             <li
               key={subscription.id}
-              className="space-y-1.5 rounded-lg border border-line bg-surface px-4 py-4 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:py-5"
+              className="space-y-1.5 rounded-lg border border-border bg-white px-4 py-4 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:py-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
                 <h3 className="text-lg font-semibold">{name}</h3>

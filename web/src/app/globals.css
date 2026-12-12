@@ -5,13 +5,11 @@
 @theme {
   --font-sans: var(--font-body);
 
-  --color-canvas: #f7f7f5;
-  --color-surface: #ffffff;
+  --color-surface: #f7f7f5;
   --color-surface-muted: #eff1f0;
   --color-ink: #1a1d21;
   --color-ink-muted: #4b535e;
-  --color-line: #dbdee2;
-  --color-line-strong: #b5bcc5;
+  --color-border: #dbdee2;
   --color-accent: #1d5a92;
   --color-accent-strong: #144675;
   --color-focus: #1d5a92;
@@ -34,13 +32,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-canvas: #111417;
-    --color-surface: #181c20;
+    --color-surface: #111417;
+    --color-white: #181c20;
     --color-surface-muted: #20252a;
     --color-ink: #e7e9ec;
     --color-ink-muted: #a4adb8;
-    --color-line: #2d343b;
-    --color-line-strong: #46505a;
+    --color-border: #2d343b;
     --color-accent: #8dc3f2;
     --color-accent-strong: #b5d8f7;
     --color-focus: #8dc3f2;
@@ -69,7 +66,7 @@
   }
 
   body {
-    background-color: var(--color-canvas);
+    background-color: var(--color-surface);
     color: var(--color-ink);
     overflow-wrap: break-word;
   }

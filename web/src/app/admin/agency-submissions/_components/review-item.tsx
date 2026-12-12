@@ -88,7 +88,7 @@ export function ReviewItem({ submission }: { submission: PendingSubmission }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="space-y-4 rounded-lg border border-line px-5 py-4"
+      className="space-y-4 rounded-lg border border-border px-5 py-4"
     >
       <div className="space-y-1">
         <h2 id={headingId} className="text-xl font-semibold">

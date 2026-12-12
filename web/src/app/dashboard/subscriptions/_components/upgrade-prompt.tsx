@@ -4,7 +4,7 @@ import { startCheckoutAction } from "@/lib/billing/actions";
 
 export function UpgradePrompt({ billing }: { billing: boolean }) {
   return (
-    <div className="space-y-4 rounded-lg border border-line bg-surface px-5 py-5 sm:px-6">
+    <div className="space-y-4 rounded-lg border border-border bg-white px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-xl font-semibold">
           Subscriptions come with the paid plan

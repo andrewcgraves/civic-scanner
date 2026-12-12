@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 const TONES = {
   error: "border-error-line bg-error-surface text-error-ink",
-  info: "border-line bg-surface-muted text-ink",
+  info: "border-border bg-surface-muted text-ink",
 } as const;
 
 export function Notice({

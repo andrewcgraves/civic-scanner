@@ -116,7 +116,7 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
       {recordings.map((recording, index) => {
         const label = `Recording ${index + 1} of ${total}`;
         return (
-          <div key={index} className="mt-10 border-t-2 border-line-strong pt-6">
+          <div key={index} className="mt-10 border-t-2 border-border pt-6">
             <Section level={3} id={recordingId(index + 1)} title={label}>
               <RecordingBody
                 recording={recording}

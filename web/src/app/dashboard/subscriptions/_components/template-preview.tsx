@@ -170,7 +170,7 @@ export function TemplatePreview({
   return (
     <section
       aria-labelledby={headingId}
-      className="space-y-3 rounded-lg border border-line bg-surface px-5 py-4"
+      className="space-y-3 rounded-lg border border-border bg-white px-5 py-4"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>

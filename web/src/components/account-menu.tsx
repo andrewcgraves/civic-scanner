@@ -93,7 +93,7 @@ function SignedInMenu({
       <div
         id={menuId}
         hidden={!open}
-        className="absolute right-0 z-20 mt-3 w-56 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-surface py-1 shadow-lg"
+        className="absolute right-0 z-20 mt-3 w-56 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-white py-1 shadow-lg"
       >
         <Link
           ref={dashboardRef}
@@ -117,7 +117,7 @@ function SignedInMenu({
             Review agencies
           </Link>
         ) : null}
-        <form action={signOutAction} className="mt-1 border-t border-line pt-1">
+        <form action={signOutAction} className="mt-1 border-t border-border pt-1">
           <Button
             type="submit"
             variant="unstyled"
