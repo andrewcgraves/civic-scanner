@@ -27,7 +27,7 @@ export function TemplateSummary({
       }
     >
       <details open className="group">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink underline decoration-coral underline-offset-4">
           <span className="group-open:hidden">Show the template</span>
           <span className="hidden group-open:inline">Hide the template</span>
         </summary>

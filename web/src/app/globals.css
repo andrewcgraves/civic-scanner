@@ -1,19 +1,10 @@
 @import "tailwindcss";
 @import "@andrewcgraves/a-theme/fonts.css";
 @import "@andrewcgraves/a-theme/theme.css";
+@import "@andrewcgraves/a-theme/base.css";
 
 @theme {
-  --font-sans: var(--font-body);
-
-  --color-surface: #f7f7f5;
   --color-surface-muted: #eff1f0;
-  --color-ink: #1a1d21;
-  --color-ink-muted: #4b535e;
-  --color-border: #dbdee2;
-  --color-accent: #1d5a92;
-  --color-accent-strong: #144675;
-  --color-focus: #1d5a92;
-
   --color-scheduled-surface: #e6eff8;
   --color-scheduled-ink: #1b4a77;
   --color-held-surface: #e5f2e9;
@@ -38,9 +29,6 @@
     --color-ink: #e7e9ec;
     --color-ink-muted: #a4adb8;
     --color-border: #2d343b;
-    --color-accent: #8dc3f2;
-    --color-accent-strong: #b5d8f7;
-    --color-focus: #8dc3f2;
 
     --color-scheduled-surface: #172f47;
     --color-scheduled-ink: #b7d7f4;
@@ -61,20 +49,11 @@
 
 @layer base {
   html {
-    color-scheme: light dark;
     -webkit-text-size-adjust: 100%;
   }
 
   body {
-    background-color: var(--color-surface);
-    color: var(--color-ink);
     overflow-wrap: break-word;
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-    border-radius: 2px;
   }
 
   h1,
@@ -95,13 +74,13 @@
 
 @layer components {
   .link {
-    color: var(--color-accent);
+    color: var(--color-ink);
     text-decoration-line: underline;
+    text-decoration-color: var(--color-coral);
     text-decoration-thickness: 1px;
   }
 
   .link:hover {
-    color: var(--color-accent-strong);
     text-decoration-thickness: 2px;
   }
 

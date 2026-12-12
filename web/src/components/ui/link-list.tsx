@@ -83,7 +83,7 @@ export function LinkListItem({
       >
         <RowContent
           title={title}
-          titleClassName="font-medium text-accent group-hover:underline"
+          titleClassName="font-medium text-ink decoration-coral decoration-1 underline-offset-3 group-hover:underline"
           meta={meta}
           aside={aside}
           description={description}

@@ -34,10 +34,10 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className="flex min-h-dvh flex-col bg-surface font-sans text-ink antialiased">
+      <body className="flex min-h-dvh flex-col bg-surface text-ink">
         <a
           href="#main"
-          className="sr-only rounded-md bg-white px-4 py-2 font-medium text-accent shadow focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+          className="sr-only rounded-md bg-white px-4 py-2 font-medium text-ink shadow focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
         >
           Skip to main content
         </a>

@@ -18,7 +18,7 @@ import {
 } from "../custom-template";
 
 const TAG =
-  "inline-flex h-7 items-center rounded-md bg-surface-muted px-2 font-mono text-xs text-accent hover:bg-scheduled-surface hover:text-accent-strong";
+  "inline-flex h-7 items-center rounded-md bg-surface-muted px-2 font-mono text-xs text-ink hover:bg-coral/8";
 
 interface Selection {
   start: number;

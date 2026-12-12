@@ -295,7 +295,7 @@ export function SubscriptionForm({
           </Button>
           <Link
             href={routes.subscriptions}
-            className="inline-flex min-h-11 items-center justify-center text-sm text-accent underline underline-offset-4"
+            className="inline-flex min-h-11 items-center justify-center text-sm text-ink underline decoration-coral underline-offset-4"
           >
             Cancel
           </Link>

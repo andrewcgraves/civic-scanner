@@ -8,10 +8,10 @@ const ROW =
 
 const VARIANTS = {
   secondary: `${BASE} border border-border bg-white px-4 py-2 text-ink hover:bg-surface-muted`,
-  primary: `${BASE} bg-accent px-4 py-2 text-surface hover:bg-accent-strong`,
+  primary: `${BASE} border border-primary bg-primary px-4 py-2 text-white hover:border-ink-muted hover:bg-ink-muted`,
   danger: `${BASE} border border-error-ink bg-error-ink px-4 py-2 text-white hover:opacity-90`,
   "danger-outline": `${BASE} border border-error-line px-4 py-2 text-error-ink hover:bg-error-surface`,
-  row: `${BASE} ${ROW} border-border bg-white text-ink sm:text-accent sm:hover:text-accent-strong`,
+  row: `${BASE} ${ROW} border-border bg-white text-ink sm:decoration-coral`,
   "row-danger": `${BASE} ${ROW} border-error-line bg-white text-error-ink`,
   unstyled: "",
 } as const;
