@@ -102,7 +102,7 @@ describe("AgencyMeetings", () => {
 
     expect(
       screen.getByText(
-        "Soonest first among those shown. More upcoming meetings, including sooner ones, continue on the next page.",
+        "More upcoming meetings, including sooner ones, continue on the next page.",
       ),
     ).toBeVisible();
     expect(screen.queryByText("Soonest first.")).not.toBeInTheDocument();

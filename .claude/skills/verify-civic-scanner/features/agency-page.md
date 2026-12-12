@@ -1,6 +1,6 @@
 # Agency page
 
-An agency's page shows its upcoming meetings (soonest first) and past meetings (most recent first), with links to the agency's website and its RSS feed. An agency with no meetings shows an empty state, and an unknown slug is a 404.
+An agency's page shows its upcoming meetings and past meetings, with links to the agency's website and its RSS feed. An agency with no meetings shows an empty state, and an unknown slug is a 404.
 
 ## Sub-features
 

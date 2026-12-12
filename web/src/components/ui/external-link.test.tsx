@@ -19,6 +19,14 @@ describe("ExternalLink", () => {
     expect(link).not.toHaveAttribute("target");
   });
 
+  it("is black and underlined only on hover", () => {
+    render(<ExternalLink href="https://example.com/a">Agenda</ExternalLink>);
+
+    const link = screen.getByRole("link", { name: /Agenda/ });
+    expect(link).toHaveClass("text-ink", "hover:underline");
+    expect(link).not.toHaveClass("underline");
+  });
+
   it.each([
     "javascript:alert(1)",
     "data:text/html,x",

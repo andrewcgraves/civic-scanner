@@ -1,6 +1,7 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -91,9 +92,10 @@ export default async function AgencyPage({
               <a
                 href={routes.agencyFeed(slug)}
                 type={RSS_TYPE}
-                className={INLINE_LINK_CLASS}
+                className={LINK_CLASS}
               >
                 RSS feed
+                <LinkArrow />
               </a>
             ) : null}
           </>

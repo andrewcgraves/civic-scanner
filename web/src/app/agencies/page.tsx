@@ -1,7 +1,8 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { AgencyList } from "@/components/agency-list";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -37,8 +38,9 @@ export default async function AgenciesPage() {
         description="The transportation agencies whose board meetings Civic Scanner follows."
       >
         {canSuggest ? (
-          <Link href={routes.submitAgency} className={INLINE_LINK_CLASS}>
+          <Link href={routes.submitAgency} className={LINK_CLASS}>
             Suggest an agency
+            <LinkArrow />
           </Link>
         ) : undefined}
       </PageHeader>

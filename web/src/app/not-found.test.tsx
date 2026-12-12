@@ -18,7 +18,7 @@ describe("NotFound", () => {
       screen.getByRole("link", { name: "Go to the home page" }),
     ).toHaveAttribute("href", "/");
     expect(
-      screen.getByRole("link", { name: "browse agencies" }),
+      screen.getByRole("link", { name: "Browse agencies" }),
     ).toHaveAttribute("href", "/agencies");
   });
 });

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 
 import type { BreadcrumbItem } from "@/components/ui/breadcrumb";
 import { MeetingTime } from "@/components/ui/date-time";
-import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import {
   type MeetingDisplayKind,
   MeetingStatusBadge,
@@ -16,6 +15,7 @@ import { formatMeetingDate } from "@/lib/datetime";
 import { isFlagEnabled, requireFlag } from "@/lib/flags/server";
 import { routes } from "@/lib/routes";
 
+import { MeetingLinks } from "./_components/meeting-links";
 import { AgendaSection } from "./_components/agenda-section";
 import { meetingOutline } from "./_components/meeting-outline";
 import { OutlineDisclosure, OutlineRail } from "./_components/outline-rail";
@@ -117,12 +117,8 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
       >
         <MeetingStatusBadge display={display} />
         <MeetingTime value={data.startsAt} />
-        {!isWebUrl(data.sourceUrl) ? null : (
-          <ExternalLink href={data.sourceUrl}>
-            This meeting on {data.agency.name}&apos;s site
-          </ExternalLink>
-        )}
       </PageHeader>
+      <MeetingLinks meeting={data} />
       {display.kind === "cancelled" ? (
         <div className="mb-10">
           <Notice title="This meeting has been cancelled">

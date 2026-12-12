@@ -112,7 +112,9 @@ describe("MeetingPage", () => {
       screen.getByText("Wednesday, January 20, 2027 at 9:00 AM PST"),
     ).toHaveAttribute("dateTime", "2027-01-20T17:00:00Z");
     expect(
-      screen.getByRole("link", { name: /This meeting on LA Metro's site/ }),
+      screen.getByRole("link", {
+        name: /View this meeting on LA Metro's site/,
+      }),
     ).toHaveAttribute("href", MEETING.sourceUrl);
     expect(screen.queryByText(/has been cancelled/)).not.toBeInTheDocument();
     const [request] = fetchMock.mock.calls[0] ?? [];

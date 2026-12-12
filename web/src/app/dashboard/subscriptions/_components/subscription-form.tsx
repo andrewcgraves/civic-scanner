@@ -1,9 +1,10 @@
 "use client";
 
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { LinkArrow } from "@/components/ui/link-arrow";
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { Button, buttonClass } from "@/components/ui/button";
 import { FIELD_CLASS, Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
@@ -53,7 +54,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
               {(Object.keys(state.errors) as SubscriptionField[]).map(
                 (field) => (
                   <li key={field}>
-                    <a href={`#${field}`} className={INLINE_LINK_CLASS}>
+                    <a href={`#${field}`} className={LINK_CLASS}>
                       {FIELD_LABELS[field]}
                     </a>
                     : {state.errors[field]}
@@ -80,7 +81,7 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
       return (
         <Notice tone="error" title="Subscriptions need the paid plan">
           Your plan has changed. Start the paid plan again from your{" "}
-          <Link href={routes.dashboard} className={INLINE_LINK_CLASS}>
+          <Link href={routes.dashboard} className={LINK_CLASS}>
             dashboard
           </Link>{" "}
           to use subscriptions.
@@ -92,7 +93,8 @@ function Problem({ state, mode }: { state: FormState; mode: FormMode }) {
           {mode.kind === "create"
             ? "Subscriptions are not available to your account right now."
             : "This subscription no longer exists."}{" "}
-          <Link href={routes.subscriptions} className={INLINE_LINK_CLASS}>
+          <Link href={routes.subscriptions} className={LINK_CLASS}>
+            <LinkArrow direction="back" />
             Back to subscriptions
           </Link>
         </Notice>

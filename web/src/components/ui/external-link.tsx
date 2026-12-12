@@ -1,7 +1,9 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { ReactNode } from "react";
 
-const EXTERNAL_LINK_NOTE = "(leaves Civic Scanner)";
+import { LinkArrow } from "./link-arrow";
+import { LINK_CLASS } from "./link-styles";
+
+export const EXTERNAL_LINK_NOTE = "(leaves Civic Scanner)";
 
 export function isWebUrl(href: unknown): href is string {
   if (typeof href !== "string") {
@@ -26,12 +28,9 @@ export function ExternalLink({
     return <span>{children}</span>;
   }
   return (
-    <a
-      href={href}
-      rel="external noopener noreferrer"
-      className={INLINE_LINK_CLASS}
-    >
-      {children} <span aria-hidden="true">{"↗"}</span>
+    <a href={href} rel="external noopener noreferrer" className={LINK_CLASS}>
+      {children}
+      <LinkArrow direction="out" />{" "}
       <span className="sr-only">{EXTERNAL_LINK_NOTE}</span>
     </a>
   );

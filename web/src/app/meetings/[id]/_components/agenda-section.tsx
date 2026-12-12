@@ -1,6 +1,4 @@
-import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { AiSummary } from "@/components/ui/ai-summary";
-import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { Notice } from "@/components/ui/notice";
@@ -14,34 +12,12 @@ import {
   hasChangeSection,
 } from "./meeting-sections";
 
-function OriginalAgendaLink({
-  agenda,
-  agencyName,
-}: {
-  agenda: Agenda;
-  agencyName: string;
-}) {
+function UnopenableAgendaNotice({ agencyName }: { agencyName: string }) {
   return (
-    <div className={`${CARD_CLASS} px-5 py-4`}>
-      {isWebUrl(agenda.documentUrl) ? (
-        <p className="t-title">
-          <ExternalLink href={agenda.documentUrl}>
-            Read the original agenda from {agencyName}
-          </ExternalLink>
-        </p>
-      ) : (
-        <p className="t-title">
-          The address {agencyName} gave for the original agenda is not a web
-          link, so it cannot be opened from here.
-        </p>
-      )}
-      <p className="mt-1 t-small text-ink-muted">
-        {agenda.version > 1
-          ? `Revised agenda, version ${String(agenda.version)}. `
-          : null}
-        This version was found on <MeetingTime value={agenda.foundAt} />.
-      </p>
-    </div>
+    <Notice>
+      The address {agencyName} gave for the original agenda is not a web link,
+      so it cannot be opened from here.
+    </Notice>
   );
 }
 
@@ -103,7 +79,7 @@ function Summary({ agenda }: { agenda: Agenda }) {
       {agenda.summary === null ? (
         <Notice>
           The AI summary of this agenda has not been written yet. Until it is,
-          the original agenda above is the place to read what the meeting
+          the original agenda linked above is the place to read what the meeting
           covers.
         </Notice>
       ) : (
@@ -148,7 +124,9 @@ export function AgendaSection({
         <NoAgenda status={status} />
       ) : (
         <div>
-          <OriginalAgendaLink agenda={agenda} agencyName={agencyName} />
+          {isWebUrl(agenda.documentUrl) ? null : (
+            <UnopenableAgendaNotice agencyName={agencyName} />
+          )}
           <WhatChanged agenda={agenda} />
           <Summary agenda={agenda} />
         </div>

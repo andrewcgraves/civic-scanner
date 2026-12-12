@@ -60,7 +60,7 @@ describe("AgencyList", () => {
 
       const link = screen.getByRole("link", { name: "LA Metro" });
       expect(link).toHaveAttribute("href", "/agencies/la-metro");
-      expect(link).toHaveTextContent(/^LA Metro$/);
+      expect(link).toHaveTextContent(/^LA Metro→$/);
     });
   });
 

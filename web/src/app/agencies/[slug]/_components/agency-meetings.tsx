@@ -1,6 +1,6 @@
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
+import { LINK_CLASS } from "@/components/ui/link-styles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, UnavailableNotice } from "@/components/ui/notice";
 import { Section } from "@/components/ui/section";
@@ -28,17 +28,14 @@ function MeetingPagination({
       className="mt-6 flex flex-wrap justify-between gap-4 t-small"
     >
       {laterPage ? (
-        <Link href={agencyPageHref(slug)} className={INLINE_LINK_CLASS}>
+        <Link href={agencyPageHref(slug)} className={LINK_CLASS}>
           <span aria-hidden="true">← </span>Newest meetings
         </Link>
       ) : (
         <span />
       )}
       {nextCursor === null ? null : (
-        <Link
-          href={agencyPageHref(slug, nextCursor)}
-          className={INLINE_LINK_CLASS}
-        >
+        <Link href={agencyPageHref(slug, nextCursor)} className={LINK_CLASS}>
           Older meetings<span aria-hidden="true"> →</span>
         </Link>
       )}
@@ -48,9 +45,9 @@ function MeetingPagination({
 
 function upcomingDescription(laterPage: boolean, moreUpcoming: boolean) {
   if (moreUpcoming) {
-    return "Soonest first among those shown. More upcoming meetings, including sooner ones, continue on the next page.";
+    return "More upcoming meetings, including sooner ones, continue on the next page.";
   }
-  return laterPage ? "Continued from the newer pages." : "Soonest first.";
+  return laterPage ? "Continued from the newer pages." : undefined;
 }
 
 export function AgencyMeetings({
@@ -119,7 +116,7 @@ export function AgencyMeetings({
         </Section>
       )}
       {past.length === 0 && nextCursor !== null ? null : (
-        <Section title={pastTitle} description="Most recent first.">
+        <Section title={pastTitle}>
           {past.length === 0 ? (
             <EmptyState
               title={
