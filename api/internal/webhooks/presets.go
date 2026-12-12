@@ -30,11 +30,11 @@ const (
 )
 
 type preset struct {
-	label   string
-	color   int
-	summary string
-	note    string
-	credit  string
+	label    string
+	color    int
+	summary  string
+	note     string
+	credit   string
 	event    v1.WebhookEventV1
 	link     string
 	linkText string
