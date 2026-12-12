@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
@@ -90,7 +91,7 @@ export default async function AgencyPage({
               <a
                 href={routes.agencyFeed(slug)}
                 type={RSS_TYPE}
-                className="link"
+                className={INLINE_LINK_CLASS}
               >
                 RSS feed
               </a>

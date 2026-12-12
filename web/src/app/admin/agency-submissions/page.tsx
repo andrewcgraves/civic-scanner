@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -26,7 +27,10 @@ function OutcomeNotice({ outcome }: { outcome: ReviewOutcome }) {
       {outcome.kind === "approved" ? (
         <Notice title="The agency is live">
           It is listed on the site at{" "}
-          <Link href={routes.agency(outcome.slug)} className="link">
+          <Link
+            href={routes.agency(outcome.slug)}
+            className={INLINE_LINK_CLASS}
+          >
             /agencies/{outcome.slug}
           </Link>
           . Its meetings appear once a source adapter is registered for this

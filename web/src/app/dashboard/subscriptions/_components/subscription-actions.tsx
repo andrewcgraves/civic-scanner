@@ -63,7 +63,7 @@ export function SubscriptionActions({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-0">
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
         <Link
           href={routes.subscription(id)}
           aria-label={`Deliveries and tests for ${agencyName}`}
@@ -134,7 +134,7 @@ export function SubscriptionActions({
             undone; to follow {agencyName} again you would add a new
             subscription with a new secret.
           </p>
-          <p className="font-mono text-sm break-all text-ink">{url}</p>
+          <p className="t-small font-mono break-all text-ink">{url}</p>
         </ConfirmDialog>
       </div>
       <ActionProblem state={statusState} />

@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { buttonClass } from "@/components/ui/button";
@@ -49,14 +50,14 @@ function Attempts({ delivery }: { delivery: Delivery }) {
     return null;
   }
   return (
-    <details className="text-sm">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-accent underline underline-offset-4">
+    <details className="t-small">
+      <summary className={buttonClass("row")}>
         Attempts ({String(delivery.attempts.length)})
       </summary>
       <div className="mt-1 overflow-x-auto">
         <table className="w-full min-w-[28rem] text-left">
           <thead className="text-ink-muted">
-            <tr className="border-b border-line">
+            <tr className="border-b border-border">
               <th scope="col" className="py-1.5 pr-3 font-medium">
                 #
               </th>
@@ -75,7 +76,7 @@ function Attempts({ delivery }: { delivery: Delivery }) {
             {delivery.attempts.map((attempt) => (
               <tr
                 key={attempt.attempt}
-                className="border-b border-line last:border-0"
+                className="border-b border-border last:border-0"
               >
                 <td className="py-2 pr-3 align-top tabular-nums">
                   {String(attempt.attempt)}
@@ -120,11 +121,11 @@ export function DeliveryLog({
   }
   return (
     <div className="space-y-4">
-      <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+      <ul className={`${CARD_CLASS} divide-y divide-border`}>
         {deliveries.map((delivery) => (
           <li key={delivery.eventId} className="space-y-1 px-4 py-4 sm:px-6">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Badge tone={delivery.succeeded ? "held" : "cancelled"}>
+              <Badge tone={delivery.succeeded ? "held" : "error"}>
                 {delivery.succeeded ? "Delivered" : "Failed"}
               </Badge>{" "}
               {delivery.test ? (
@@ -141,7 +142,7 @@ export function DeliveryLog({
                 />
               </span>
             </p>
-            <p className="text-sm text-ink-muted">
+            <p className="t-small text-ink-muted">
               <Summary delivery={delivery} />
             </p>
             <Attempts delivery={delivery} />

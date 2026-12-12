@@ -13,7 +13,7 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body className="flex min-h-dvh flex-col bg-canvas font-sans text-ink antialiased">
+      <body className="flex min-h-dvh flex-col bg-surface text-ink">
         <title>Something went wrong | Civic Scanner</title>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
           <ErrorScreen error={error} retry={retry} />

@@ -106,7 +106,7 @@ describe("MeetingPage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Regular Board Meeting" }),
     ).toBeVisible();
-    expect(screen.getByText("Scheduled")).toHaveClass("bg-scheduled-surface");
+    expect(screen.getByText("Scheduled")).toHaveClass("before:bg-coral");
     expect(screen.queryByText("Date passed")).not.toBeInTheDocument();
     expect(
       screen.getByText("Wednesday, January 20, 2027 at 9:00 AM PST"),
@@ -179,14 +179,14 @@ describe("MeetingPage", () => {
   it("shows an unknown status neutrally and does not call it cancelled", async () => {
     await renderPage(respondWith({ ...MEETING, status: "postponed" }));
 
-    expect(screen.getByText("Postponed")).toHaveClass("bg-surface-muted");
+    expect(screen.getByText("Postponed")).not.toHaveClass("line-through");
     expect(screen.queryByText(/has been cancelled/)).not.toBeInTheDocument();
   });
 
   it("shows a scheduled meeting whose date has passed as date passed, without calling it upcoming or held", async () => {
     await renderPage(respondWith(PASSED));
 
-    expect(screen.getByText("Date passed")).toHaveClass("bg-surface-muted");
+    expect(screen.getByText("Date passed")).not.toHaveClass("before:bg-coral");
     expect(screen.queryByText("Scheduled")).not.toBeInTheDocument();
     expect(screen.queryByText("Held")).not.toBeInTheDocument();
     expect(
@@ -209,14 +209,14 @@ describe("MeetingPage", () => {
   });
 
   it.each([
-    ["held", "Held"],
-    ["cancelled", "Cancelled"],
+    ["held", "Held", "bg-surface"],
+    ["cancelled", "Cancelled", "line-through"],
   ] as const)(
     "keeps a past %s meeting's badge and does not say its date passed",
-    async (status, label) => {
+    async (status, label, mark) => {
       await renderPage(respondWith({ ...PASSED, status }));
 
-      expect(screen.getByText(label)).toHaveClass(`bg-${status}-surface`);
+      expect(screen.getByText(label)).toHaveClass(mark);
       expect(screen.queryByText("Date passed")).not.toBeInTheDocument();
       expect(screen.queryByText(/date of this meeting has passed/)).toBeNull();
       expect(next.transcriptSection.mock.calls[0]?.[0]).toMatchObject({

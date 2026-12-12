@@ -1,9 +1,14 @@
+import {
+  HIT_AREA_CLASS,
+  TAB_CLASS,
+  TAB_LIST_CLASS,
+} from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { routes } from "@/lib/routes";
 
-const TAB = "-mb-px border-b-2 pb-3";
+const TAB = `${TAB_CLASS} ${HIT_AREA_CLASS}`;
 
 export type DashboardTab = "overview" | "subscriptions";
 
@@ -17,15 +22,11 @@ function Tab({
   current: boolean;
 }) {
   return (
-    <li className={`${TAB} ${current ? "border-ink" : "border-transparent"}`}>
+    <li>
       <Link
         href={href}
         aria-current={current ? "page" : undefined}
-        className={
-          current
-            ? "text-ink"
-            : "text-ink-muted hover:text-ink hover:underline hover:underline-offset-4"
-        }
+        className={TAB}
       >
         {label}
       </Link>
@@ -43,8 +44,8 @@ export function DashboardNav({
   current?: DashboardTab;
 }) {
   return (
-    <nav aria-label="Dashboard" className="mb-10 border-b border-line">
-      <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium sm:gap-x-7">
+    <nav aria-label="Dashboard" className="mb-10 border-b border-border pb-3">
+      <ul className={`${TAB_LIST_CLASS} flex-wrap items-center`}>
         <Tab
           href={routes.dashboard}
           label="Overview"
@@ -57,18 +58,13 @@ export function DashboardNav({
             current={current === "subscriptions"}
           />
         ) : (
-          <li
-            className={`${TAB} flex items-center gap-2 border-transparent text-ink-muted`}
-          >
+          <li className="flex h-7 items-center gap-2 px-2.5 t-action text-ink-faint">
             Subscriptions <Badge>Soon</Badge>
           </li>
         )}
         {billing ? (
-          <li className={`${TAB} border-transparent`}>
-            <Link
-              href={routes.billing}
-              className="text-ink-muted hover:text-ink hover:underline hover:underline-offset-4"
-            >
+          <li>
+            <Link href={routes.billing} className={TAB}>
               Billing
             </Link>
           </li>

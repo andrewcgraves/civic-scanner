@@ -82,11 +82,11 @@ describe("meetingDisplay", () => {
 
 describe("MeetingStatusBadge", () => {
   it.each([
-    ["scheduled", FUTURE, "Scheduled", "bg-scheduled-surface"],
-    ["scheduled", PAST, "Date passed", "bg-surface-muted"],
-    ["held", PAST, "Held", "bg-held-surface"],
-    ["cancelled", FUTURE, "Cancelled", "bg-cancelled-surface"],
-    ["postponed", FUTURE, "Postponed", "bg-surface-muted"],
+    ["scheduled", FUTURE, "Scheduled", "before:bg-coral"],
+    ["scheduled", PAST, "Date passed", "text-ink"],
+    ["held", PAST, "Held", "bg-surface"],
+    ["cancelled", FUTURE, "Cancelled", "line-through"],
+    ["postponed", FUTURE, "Postponed", "text-ink"],
   ])(
     "shows a %s meeting starting %s as %j",
     (status, startsAt, label, surface) => {

@@ -21,7 +21,7 @@ describe("Notice", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Something went wrong");
     expect(alert).toHaveTextContent("Details");
-    expect(alert).toHaveClass("bg-error-surface");
+    expect(alert).toHaveClass("bg-error/8");
   });
 });
 

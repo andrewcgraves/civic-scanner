@@ -1,3 +1,5 @@
+import { buttonClass } from "@/components/ui/button";
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { Section } from "@/components/ui/section";
@@ -20,18 +22,18 @@ export function TemplateSummary({
         <Link
           href={`${routes.editSubscription(id)}#template`}
           aria-label={`Edit the template for ${agencyName}`}
-          className="link"
+          className={INLINE_LINK_CLASS}
         >
           Edit the template
         </Link>
       }
     >
       <details open className="group">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent">
+        <summary className={buttonClass("row")}>
           <span className="group-open:hidden">Show the template</span>
           <span className="hidden group-open:inline">Hide the template</span>
         </summary>
-        <pre className="mt-2 overflow-x-auto rounded-md bg-surface-muted p-4 font-mono text-[13px] leading-relaxed">
+        <pre className="mt-2 overflow-x-auto rounded-(--radius-field) border border-border bg-surface p-4 t-small font-mono leading-relaxed">
           {template}
         </pre>
       </details>

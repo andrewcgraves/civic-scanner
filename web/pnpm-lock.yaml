@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@andrewcgraves/a-theme':
+        specifier: github:andrewcgraves/a-theme#v0.2.0
+        version: https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba
       '@openfeature/core':
         specifier: ^1.12.0
         version: 1.12.0
@@ -123,6 +126,11 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@andrewcgraves/a-theme@https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba':
+    resolution: {tarball: https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba}
+    version: 0.2.0
+    engines: {node: '>=20'}
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -488,6 +496,12 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/inter@5.3.1':
+    resolution: {integrity: sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==}
+
+  '@fontsource-variable/open-sans@5.3.1':
+    resolution: {integrity: sha512-RUh85+SXmZSgMMB6oNyjmGtJPPaaYOlgvgMGtty+W8XDvJ/Pq9b5Pdt2sdEkEP65kkRiaIFS/P49hHs4TQgj8w==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3784,6 +3798,11 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
+  '@andrewcgraves/a-theme@https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba':
+    dependencies:
+      '@fontsource-variable/inter': 5.3.1
+      '@fontsource-variable/open-sans': 5.3.1
+
   '@babel/code-frame@7.29.17':
     dependencies:
       '@babel/helper-validator-identifier': 7.29.17
@@ -4239,6 +4258,10 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/inter@5.3.1': {}
+
+  '@fontsource-variable/open-sans@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

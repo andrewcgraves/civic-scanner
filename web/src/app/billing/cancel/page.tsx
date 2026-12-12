@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -18,7 +19,7 @@ export default async function BillingCancelPage() {
         description="You have not been charged and nothing has changed."
       />
       <p>
-        <Link href={routes.billing} className="link">
+        <Link href={routes.billing} className={INLINE_LINK_CLASS}>
           Back to billing
         </Link>
       </p>

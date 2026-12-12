@@ -1,3 +1,4 @@
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import type { ReactNode } from "react";
 
 const EXTERNAL_LINK_NOTE = "(leaves Civic Scanner)";
@@ -25,7 +26,11 @@ export function ExternalLink({
     return <span>{children}</span>;
   }
   return (
-    <a href={href} rel="external noopener noreferrer" className="link">
+    <a
+      href={href}
+      rel="external noopener noreferrer"
+      className={INLINE_LINK_CLASS}
+    >
       {children} <span aria-hidden="true">{"↗"}</span>
       <span className="sr-only">{EXTERNAL_LINK_NOTE}</span>
     </a>

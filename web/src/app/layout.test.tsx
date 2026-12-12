@@ -209,7 +209,7 @@ describe("RootLayout", () => {
       });
 
       const classes = doc.querySelector("header b")?.parentElement?.classList;
-      expect(classes?.contains("h-6")).toBe(true);
+      expect(classes?.contains("h-7")).toBe(true);
       expect(classes?.contains("items-center")).toBe(true);
     });
 

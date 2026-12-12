@@ -1,3 +1,5 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
+import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 
 import { Button, buttonClass } from "@/components/ui/button";
@@ -78,7 +80,7 @@ function RowStatus({
     return null;
   }
   return (
-    <p className="text-sm text-ink-muted">
+    <p className="t-small text-ink-muted">
       You paused it on{" "}
       <MeetingTime value={subscription.pausedAt} format="short-date" />.
     </p>
@@ -90,7 +92,7 @@ function PromptLine({ prompt }: { prompt: string | undefined }) {
     return null;
   }
   return (
-    <p className="line-clamp-2 max-w-[65ch] text-sm">
+    <p className="line-clamp-2 max-w-[65ch] t-small">
       <span className="font-medium">Directed prompt:</span>{" "}
       <span className="text-ink-muted">{prompt}</span>
     </p>
@@ -111,7 +113,7 @@ export function SubscriptionList({
       <EmptyState title="You have no subscriptions yet">
         Add one to get a webhook each time an agency posts a meeting or an
         agenda.{" "}
-        <Link href={routes.newSubscription} className="link">
+        <Link href={routes.newSubscription} className={INLINE_LINK_CLASS}>
           Add a subscription
         </Link>
       </EmptyState>
@@ -122,7 +124,7 @@ export function SubscriptionList({
       <p id="subscription-limit" className="max-w-[65ch] text-ink-muted">
         {usage(subscriptions.length)}
       </p>
-      <ul className="space-y-3 sm:space-y-0 sm:divide-y sm:divide-line sm:rounded-lg sm:border sm:border-line sm:bg-surface">
+      <ul className="space-y-3 sm:space-y-0 sm:divide-y sm:divide-border sm:rounded-(--radius-card) sm:border sm:border-border sm:bg-white">
         {subscriptions.map((subscription) => {
           const name = agencyName(names, subscription.agency);
           const paused = subscription.status === "paused";
@@ -131,18 +133,18 @@ export function SubscriptionList({
           return (
             <li
               key={subscription.id}
-              className="space-y-1.5 rounded-lg border border-line bg-surface px-4 py-4 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:py-5"
+              className={`${CARD_CLASS} space-y-1.5 px-4 py-4 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-6 sm:py-5`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
-                <h3 className="text-lg font-semibold">{name}</h3>
+                <h3 className="t-title">{name}</h3>
                 <StatusBadge subscription={subscription} />
               </div>
               <p
-                className={`font-mono text-sm break-all ${paused ? "text-ink-muted" : "text-ink"}`}
+                className={`t-small font-mono break-all ${paused ? "text-ink-muted" : "text-ink"}`}
               >
                 {subscription.url}
               </p>
-              <p className="text-sm text-ink-muted">
+              <p className="t-small text-ink-muted">
                 {formatLabel(subscription.format)} · added{" "}
                 <MeetingTime
                   value={subscription.createdAt}
@@ -169,7 +171,7 @@ export function SubscriptionList({
           );
         })}
       </ul>
-      <p className="text-sm text-ink-muted">
+      <p className="t-small text-ink-muted">
         Pausing and resuming take effect at once. To move a subscription to
         another agency, delete it and add a new one.
       </p>

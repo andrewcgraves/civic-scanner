@@ -1,3 +1,4 @@
+import { CARD_CLASS } from "@andrewcgraves/a-theme/recipes";
 import { AiSummary } from "@/components/ui/ai-summary";
 import { MeetingTime } from "@/components/ui/date-time";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,20 +17,20 @@ function OriginalAgendaLink({
   agencyName: string;
 }) {
   return (
-    <div className="rounded-lg border border-line-strong bg-surface px-5 py-4">
+    <div className={`${CARD_CLASS} px-5 py-4`}>
       {isWebUrl(agenda.documentUrl) ? (
-        <p className="text-lg font-medium">
+        <p className="t-title">
           <ExternalLink href={agenda.documentUrl}>
             Read the original agenda from {agencyName}
           </ExternalLink>
         </p>
       ) : (
-        <p className="font-medium">
+        <p className="t-title">
           The address {agencyName} gave for the original agenda is not a web
           link, so it cannot be opened from here.
         </p>
       )}
-      <p className="mt-1 text-sm text-ink-muted">
+      <p className="mt-1 t-small text-ink-muted">
         {agenda.version > 1
           ? `Revised agenda, version ${String(agenda.version)}. `
           : null}

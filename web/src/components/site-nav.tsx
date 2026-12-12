@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  HIT_AREA_CLASS,
+  TAB_CLASS,
+  TAB_LIST_CLASS,
+} from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { routes } from "@/lib/routes";
@@ -14,7 +19,7 @@ export function SiteNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Primary">
-      <ul className="flex items-center gap-5 text-sm font-medium">
+      <ul className={TAB_LIST_CLASS}>
         {NAV_ITEMS.map((item) => {
           const current = isCurrent(pathname, item.href);
           return (
@@ -22,11 +27,7 @@ export function SiteNav() {
               <Link
                 href={item.href}
                 aria-current={current ? "page" : undefined}
-                className={
-                  current
-                    ? "text-ink underline decoration-2 underline-offset-8"
-                    : "text-ink-muted hover:text-ink hover:underline hover:underline-offset-8"
-                }
+                className={`${TAB_CLASS} ${HIT_AREA_CLASS}`}
               >
                 {item.label}
               </Link>
