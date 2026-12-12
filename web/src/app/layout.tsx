@@ -37,24 +37,21 @@ export default async function RootLayout({
       <body className="flex min-h-dvh flex-col bg-surface text-ink">
         <a
           href="#main"
-          className="sr-only rounded-md bg-white px-4 py-2 font-medium text-ink shadow focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
+          className="sr-only rounded-(--radius-field) border border-border bg-white px-3.5 py-2 t-action text-ink focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"
         >
           Skip to main content
         </a>
         <FlagsProvider on={flagsOn}>
           <header className="border-b border-border bg-white">
             <div
-              className={`${CONTAINER} flex flex-wrap items-center gap-x-8 gap-y-2 py-4`}
+              className={`${CONTAINER} flex flex-wrap items-center gap-x-6 gap-y-2 py-3`}
             >
-              <Link
-                href="/"
-                className="text-lg font-semibold tracking-tight text-ink"
-              >
+              <Link href="/" className="t-subhead text-ink">
                 {SITE_NAME}
               </Link>
               <SiteNav />
               {signIn ? (
-                <div className="ml-auto flex h-6 items-center t-small">
+                <div className="ml-auto flex items-center">
                   <AccountMenu />
                 </div>
               ) : null}

@@ -1,6 +1,10 @@
 "use client";
 
-import { INLINE_LINK_CLASS } from "@andrewcgraves/a-theme/recipes";
+import {
+  CARD_CLASS,
+  HIT_AREA_CLASS,
+  TAB_CLASS,
+} from "@andrewcgraves/a-theme/recipes";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
@@ -12,8 +16,10 @@ import type { SessionState } from "@/lib/auth/session-state";
 import { useFlag } from "@/lib/flags/client";
 import { routes } from "@/lib/routes";
 
+const NAV_ITEM = `${TAB_CLASS} ${HIT_AREA_CLASS}`;
+
 const MENU_ITEM =
-  "block px-4 py-2.5 text-ink hover:bg-surface-muted focus-visible:bg-surface-muted";
+  "t-action block px-3.5 py-2 text-ink hover:bg-surface focus-visible:bg-surface pointer-coarse:py-3";
 
 function SignedInMenu({
   email,
@@ -77,7 +83,7 @@ function SignedInMenu({
           setOpen((wasOpen) => !wasOpen);
         }}
         variant="unstyled"
-        className="-my-3 inline-flex items-center gap-1 py-3 font-medium text-ink-muted hover:text-ink aria-expanded:text-ink"
+        className={`${NAV_ITEM} gap-1 aria-expanded:bg-surface aria-expanded:text-ink`}
       >
         <span className="max-w-48 truncate sm:max-w-xs">
           {email ?? "Account"}
@@ -94,7 +100,7 @@ function SignedInMenu({
       <div
         id={menuId}
         hidden={!open}
-        className="absolute right-0 z-20 mt-3 w-56 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-white py-1 shadow-lg"
+        className={`${CARD_CLASS} absolute right-0 z-20 mt-2 w-56 max-w-[calc(100vw-2rem)] overflow-hidden py-1 shadow-(--shadow-panel)`}
       >
         <Link
           ref={dashboardRef}
@@ -141,7 +147,7 @@ function SignInLinkWithQuery() {
   return (
     <a
       href={routes.signIn(query === "" ? pathname : `${pathname}?${query}`)}
-      className={INLINE_LINK_CLASS}
+      className={NAV_ITEM}
     >
       Sign in
     </a>
@@ -153,7 +159,7 @@ function SignInLink() {
   return (
     <Suspense
       fallback={
-        <a href={routes.signIn(pathname)} className={INLINE_LINK_CLASS}>
+        <a href={routes.signIn(pathname)} className={NAV_ITEM}>
           Sign in
         </a>
       }
