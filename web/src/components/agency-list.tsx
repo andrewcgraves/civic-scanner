@@ -1,3 +1,4 @@
+import { AgencyMark } from "@/components/agency-logo/agency-mark";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
@@ -33,10 +34,14 @@ function AgencyRows({
         const aside = comingSoon.has(agency.id) ? (
           <Badge>{COMING_SOON_LABEL}</Badge>
         ) : undefined;
+        const leading = (
+          <AgencyMark slug={agency.slug} name={agency.name} size="row" />
+        );
         if (linkToAgencyPages) {
           return (
             <LinkListItem
               key={agency.id}
+              leading={leading}
               href={routes.agency(agency.slug)}
               title={agency.name}
               meta={hostname ?? undefined}
@@ -47,6 +52,7 @@ function AgencyRows({
         return (
           <LinkListItem
             key={agency.id}
+            leading={leading}
             title={agency.name}
             aside={aside}
             meta={

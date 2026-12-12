@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { LinkArrow } from "@/components/ui/link-arrow";
 import { LINK_CLASS } from "@/components/ui/link-styles";
+import { AgencyMark } from "@/components/agency-logo/agency-mark";
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import { UnavailableNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -78,6 +79,11 @@ export default async function AgencyPage({
     <>
       <PageHeader
         title={name}
+        mark={
+          agency.ok ? (
+            <AgencyMark slug={slug} name={name} size="header" />
+          ) : undefined
+        }
         breadcrumb={[
           { label: "Agencies", href: routes.agencies },
           { label: name },
