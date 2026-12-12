@@ -49,7 +49,8 @@ page /agencies/la-metro 200 '>LA Metro<' '>Verify Seed Board Meeting<' '>Verify 
 page /agencies/metrolink 200 '>Meetings for this agency are not tracked yet.<'
 page "/meetings/$upcoming" 200 '>Verify Seed Board Meeting<' 'href="https://www.metro.net/about/board/verify-seed-agenda.pdf"' \
   'Verify seed summary: the board will vote on a fare capping pilot and bus lane enforcement.'
-page "/meetings/$past" 200 '>Verify Seed Past Committee Meeting<' '>No agenda yet<'
+page "/meetings/$past" 200 '>Verify Seed Past Committee Meeting<' '>What happened<' \
+  'Verify seed transcript summary: the committee approved the fare capping pilot and continued bus lane enforcement.'
 page /agencies/la-metro/feed.xml 200 '<title>LA Metro meetings</title>' 'Agenda posted: Verify Seed Board Meeting' \
   "/meetings/$upcoming</link>"
 page /agencies/no-such-agency 404
