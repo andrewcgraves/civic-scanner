@@ -45,7 +45,7 @@ export function DashboardNav({
 }) {
   return (
     <nav aria-label="Dashboard" className="mb-10 border-b border-border pb-3">
-      <ul className={`${TAB_LIST_CLASS} flex-wrap items-center`}>
+      <ul className={TAB_LIST_CLASS}>
         <Tab
           href={routes.dashboard}
           label="Overview"

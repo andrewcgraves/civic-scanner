@@ -44,14 +44,14 @@ export default async function RootLayout({
         <FlagsProvider on={flagsOn}>
           <header className="border-b border-border bg-white">
             <div
-              className={`${CONTAINER} flex flex-wrap items-center gap-x-6 gap-y-2 py-3`}
+              className={`${CONTAINER} flex items-center gap-x-4 py-3 sm:gap-x-6`}
             >
               <Link href="/" className="t-subhead text-ink">
                 {SITE_NAME}
               </Link>
               <SiteNav />
               {signIn ? (
-                <div className="ml-auto flex h-7 items-center">
+                <div className="ml-auto flex h-7 min-w-0 items-center">
                   <AccountMenu />
                 </div>
               ) : null}
