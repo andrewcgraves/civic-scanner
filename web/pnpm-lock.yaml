@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@andrewcgraves/a-theme':
-        specifier: github:andrewcgraves/a-theme#v0.2.0
-        version: https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba
+        specifier: github:andrewcgraves/a-theme#v0.2.1
+        version: https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f52cb65e6b51308c0cb6be492eff482e16523062
       '@openfeature/core':
         specifier: ^1.12.0
         version: 1.12.0
@@ -127,9 +127,9 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@andrewcgraves/a-theme@https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba':
-    resolution: {tarball: https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba}
-    version: 0.2.0
+  '@andrewcgraves/a-theme@https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f52cb65e6b51308c0cb6be492eff482e16523062':
+    resolution: {tarball: https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f52cb65e6b51308c0cb6be492eff482e16523062}
+    version: 0.2.1
     engines: {node: '>=20'}
 
   '@babel/code-frame@7.29.17':
@@ -3798,7 +3798,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@andrewcgraves/a-theme@https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f2439974637923ece108228525ee110184af35ba':
+  '@andrewcgraves/a-theme@https://codeload.github.com/andrewcgraves/a-theme/tar.gz/f52cb65e6b51308c0cb6be492eff482e16523062':
     dependencies:
       '@fontsource-variable/inter': 5.3.1
       '@fontsource-variable/open-sans': 5.3.1

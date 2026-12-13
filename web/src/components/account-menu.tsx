@@ -58,7 +58,7 @@ function SignedInMenu({
   return (
     <div
       ref={containerRef}
-      className="relative"
+      className="relative min-w-0"
       onBlur={(event) => {
         const next = event.relatedTarget;
         const focusMovedOut =
@@ -83,9 +83,9 @@ function SignedInMenu({
           setOpen((wasOpen) => !wasOpen);
         }}
         variant="unstyled"
-        className={`${NAV_ITEM} gap-1 aria-expanded:bg-surface aria-expanded:text-ink`}
+        className={`${NAV_ITEM} max-w-full gap-1 aria-expanded:bg-surface aria-expanded:text-ink`}
       >
-        <span className="max-w-48 truncate sm:max-w-xs">
+        <span className="max-w-48 min-w-0 truncate sm:max-w-xs">
           {email ?? "Account"}
         </span>
         <svg
