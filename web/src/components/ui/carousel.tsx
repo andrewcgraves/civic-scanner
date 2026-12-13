@@ -55,15 +55,14 @@ export function Carousel({
   useEffect(() => {
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+    };
   }, [update]);
 
   function step(direction: 1 | -1) {
     const element = track.current;
-    if (element === null) {
-      return;
-    }
-    element.scrollBy({
+    element?.scrollBy({
       left: direction * element.clientWidth * STEP_FRACTION,
       behavior: "smooth",
     });
@@ -81,7 +80,9 @@ export function Carousel({
             aria-label="Scroll back"
             className={STEP_BUTTON_CLASS}
             disabled={edges.atStart}
-            onClick={() => step(-1)}
+            onClick={() => {
+              step(-1);
+            }}
           >
             <span aria-hidden="true">←</span>
           </button>
@@ -90,7 +91,9 @@ export function Carousel({
             aria-label="Scroll forward"
             className={STEP_BUTTON_CLASS}
             disabled={edges.atEnd}
-            onClick={() => step(1)}
+            onClick={() => {
+              step(1);
+            }}
           >
             <span aria-hidden="true">→</span>
           </button>
