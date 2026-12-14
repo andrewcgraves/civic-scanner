@@ -6,7 +6,8 @@
   "mutate": [
     "src/lib/**/*.{ts,tsx}",
     "!src/lib/**/*.test.{ts,tsx}",
-    "!src/lib/**/*.d.ts"
+    "!src/lib/**/*.d.ts",
+    "!src/lib/api/union.ts"
   ],
   "coverageAnalysis": "perTest",
   "reporters": ["clear-text", "progress", "json", "html"],

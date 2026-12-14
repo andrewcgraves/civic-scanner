@@ -154,6 +154,8 @@ jobs:
               echo "| ---: | ---: | ---: | ---: | ---: |"
               jq -r '"| \(.mutants_killed) | \(.mutants_lived) | \(.mutants_not_covered) | \(.test_efficacy * 100 | round / 100)% | \(.mutations_coverage * 100 | round / 100)% |"' "$report"
             } >> "$GITHUB_STEP_SUMMARY"
+          elif grep -q "No mutants in scope" "$RUNNER_TEMP/gremlins.log"; then
+            echo "No code to mutate in this package." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Did not finish." >> "$GITHUB_STEP_SUMMARY"
             tail -n 20 "$RUNNER_TEMP/gremlins.log"

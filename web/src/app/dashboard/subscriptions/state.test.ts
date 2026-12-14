@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
+
+import { readApiSpec } from "@/test-support/openapi";
 
 import {
   FORMATS,
@@ -212,10 +211,7 @@ describe("checkUrl and checkValues", () => {
 
 describe("directed prompts", () => {
   it("uses the length limit the API contract states", () => {
-    const spec = readFileSync(
-      resolve(process.cwd(), "..", "openapi", "v1.yaml"),
-      "utf8",
-    );
+    const spec = readApiSpec();
     const schema =
       /\n {4}WebhookPrompt:\n([\s\S]*?)\n {4}\S/.exec(spec)?.[1] ?? "";
     const stated =
