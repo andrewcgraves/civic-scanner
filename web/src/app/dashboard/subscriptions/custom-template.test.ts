@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
+
+import { readApiSpec } from "@/test-support/openapi";
 
 import {
   PLACEHOLDER_NAMES,
@@ -24,10 +23,7 @@ import {
 } from "./custom-template";
 
 function specSection(name: string): string {
-  const spec = readFileSync(
-    resolve(process.cwd(), "..", "openapi", "v1.yaml"),
-    "utf8",
-  );
+  const spec = readApiSpec();
   const start = spec.indexOf(`    ${name}:\n`);
   const end = spec.indexOf("\n    WebhookTemplatePreviewInput:", start);
   return spec.slice(start, end);
