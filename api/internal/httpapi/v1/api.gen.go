@@ -663,7 +663,7 @@ type WebhookDeliveryList struct {
 // WebhookEventType What happened to the meeting. `agenda_published`: its first agenda was found. `agenda_changed`: a later agenda differs from the one before. `transcript_ready`: a recording's transcript and its summary are ready. New types may be added; receivers must ignore types they do not know.
 type WebhookEventType string
 
-// WebhookEventV1 The body of a webhook delivery with payload version `v1`, sent as `POST` with `Content-Type: application/json` to the subscription's URL. Not a route of this API: Civic Scanner sends it to subscribers. Each request carries the Standard Webhooks headers: `webhook-id` (the event's `id`, the same on every retry and at every subscriber, so a receiver can drop duplicates), `webhook-timestamp` (when this attempt was signed, in Unix seconds) and `webhook-signature` (`v1,` followed by the standard base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the bytes the subscription's `whsec_` secret encodes). Any 2xx answer is a delivery; anything else, a redirect included, is retried. New optional members may be added; receivers must ignore members they do not know.
+// WebhookEventV1 The body of a webhook delivery with payload version `v1`, sent as `POST` with `Content-Type: application/json` to the subscription's URL. Not a route of this API: Agendawire sends it to subscribers. Each request carries the Standard Webhooks headers: `webhook-id` (the event's `id`, the same on every retry and at every subscriber, so a receiver can drop duplicates), `webhook-timestamp` (when this attempt was signed, in Unix seconds) and `webhook-signature` (`v1,` followed by the standard base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the bytes the subscription's `whsec_` secret encodes). Any 2xx answer is a delivery; anything else, a redirect included, is retried. New optional members may be added; receivers must ignore members they do not know.
 type WebhookEventV1 struct {
 	Agency WebhookAgency `json:"agency"`
 
@@ -680,7 +680,7 @@ type WebhookEventV1 struct {
 	// OccurredAt When what the event describes happened. For `agenda_changed`, when the change was found, which can be earlier than the delivery of an event sent before it.
 	OccurredAt time.Time `json:"occurredAt"`
 
-	// PageUrl The Civic Scanner page with the full digest: the meeting's page, or the agency's page on a test, whose meeting is made up. Absent when the server has no public site address configured.
+	// PageUrl The Agendawire page with the full digest: the meeting's page, or the agency's page on a test, whose meeting is made up. Absent when the server has no public site address configured.
 	PageUrl *string `json:"pageUrl,omitempty"`
 
 	// PayloadVersion The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.

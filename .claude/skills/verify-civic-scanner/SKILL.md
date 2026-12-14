@@ -1,11 +1,11 @@
 ---
 name: verify-civic-scanner
-description: Drive the real Civic Scanner stack (Go API + Next.js web on a disposable Postgres) the way a visitor does, and capture proof. Use to prove a change to the public site, the API, migrations or seed-visible data works end to end, not just in unit tests.
+description: Drive the real Agendawire stack (Go API + Next.js web on a disposable Postgres) the way a visitor does, and capture proof. Use to prove a change to the public site, the API, migrations or seed-visible data works end to end, not just in unit tests.
 ---
 
-# Verify Civic Scanner
+# Verify Agendawire
 
-Civic Scanner's user surface is the public website: the home page, `/agencies`, `/agencies/<slug>`, `/meetings/<id>` and `/agencies/<slug>/feed.xml`. The web app renders each page on the server from the Go API (`/v1/...`), which reads Postgres. Signed-in pages (dashboard, subscriptions, billing, suggest an agency, admin) need a WorkOS tenant and cannot be driven locally; see `features/signed-in.md`.
+Agendawire's user surface is the public website: the home page, `/agencies`, `/agencies/<slug>`, `/meetings/<id>` and `/agencies/<slug>/feed.xml`. The web app renders each page on the server from the Go API (`/v1/...`), which reads Postgres. Signed-in pages (dashboard, subscriptions, billing, suggest an agency, admin) need a WorkOS tenant and cannot be driven locally; see `features/signed-in.md`.
 
 Everything below goes through one helper, run from the repo root:
 

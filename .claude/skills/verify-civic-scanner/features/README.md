@@ -1,6 +1,6 @@
-# Civic Scanner verification map
+# Agendawire verification map
 
-This directory is the maintained source for verifying what a visitor to Civic Scanner sees. Read this index before driving the app, then use the matching feature file as the recipe.
+This directory is the maintained source for verifying what a visitor to Agendawire sees. Read this index before driving the app, then use the matching feature file as the recipe.
 
 ## Baseline preconditions
 

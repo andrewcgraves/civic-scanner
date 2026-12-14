@@ -20,9 +20,9 @@ const (
 	SlackHeaderMax        = 150
 	SlackSectionMax       = 3000
 	SlackPlainTextMax     = 3000
-	presetFooter          = "Civic Scanner"
+	presetFooter          = "Agendawire"
 	openMeeting           = "Open the meeting"
-	openDigest            = "Read the full digest on Civic Scanner"
+	openDigest            = "Read the full digest on Agendawire"
 	byModel               = "Change described by a language model."
 	byDirectedPrompt      = "Written by a language model for this subscription's prompt."
 	slackDateFallback     = "Monday, January 2, 2006 at 3:04 PM UTC"

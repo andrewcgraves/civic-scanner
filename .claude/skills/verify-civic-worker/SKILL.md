@@ -1,11 +1,11 @@
 ---
 name: verify-civic-worker
-description: Drive the real Civic Scanner worker (the River job runner in api/cmd/worker and its operator commands check-agency and set-role) on a disposable stack, ingest live agency sources with every paid service off, and capture proof. Use to prove a change to ingestion, source adapters, agenda extraction, the worker CLI or user roles works end to end, not just in unit tests.
+description: Drive the real Agendawire worker (the River job runner in api/cmd/worker and its operator commands check-agency and set-role) on a disposable stack, ingest live agency sources with every paid service off, and capture proof. Use to prove a change to ingestion, source adapters, agenda extraction, the worker CLI or user roles works end to end, not just in unit tests.
 ---
 
-# Verify the Civic Scanner worker
+# Verify the Agendawire worker
 
-The worker is the part of Civic Scanner a visitor never sees directly. It checks each agency's public site, stores meetings, downloads and extracts agendas, and runs the paid steps (summaries, screening, audio, transcripts, webhook delivery). Operators reach it through two commands: `worker check-agency` and `worker set-role`. What the worker stores reaches visitors through the public site, so a worker proof ends on the site.
+The worker is the part of Agendawire a visitor never sees directly. It checks each agency's public site, stores meetings, downloads and extracts agendas, and runs the paid steps (summaries, screening, audio, transcripts, webhook delivery). Operators reach it through two commands: `worker check-agency` and `worker set-role`. What the worker stores reaches visitors through the public site, so a worker proof ends on the site.
 
 This skill builds on the `verify-civic-scanner` stack and its helper. Read `.claude/skills/verify-civic-scanner/SKILL.md` for `up`, `doctor`, `fetch`, `sql`, the browser recipe and the proof standards. Everything below runs from the repo root:
 

@@ -836,7 +836,7 @@ export interface components {
      */
     WebhookEventType:
       "agenda_published" | "agenda_changed" | "transcript_ready";
-    /** @description The body of a webhook delivery with payload version `v1`, sent as `POST` with `Content-Type: application/json` to the subscription's URL. Not a route of this API: Civic Scanner sends it to subscribers. Each request carries the Standard Webhooks headers: `webhook-id` (the event's `id`, the same on every retry and at every subscriber, so a receiver can drop duplicates), `webhook-timestamp` (when this attempt was signed, in Unix seconds) and `webhook-signature` (`v1,` followed by the standard base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the bytes the subscription's `whsec_` secret encodes). Any 2xx answer is a delivery; anything else, a redirect included, is retried. New optional members may be added; receivers must ignore members they do not know. */
+    /** @description The body of a webhook delivery with payload version `v1`, sent as `POST` with `Content-Type: application/json` to the subscription's URL. Not a route of this API: Agendawire sends it to subscribers. Each request carries the Standard Webhooks headers: `webhook-id` (the event's `id`, the same on every retry and at every subscriber, so a receiver can drop duplicates), `webhook-timestamp` (when this attempt was signed, in Unix seconds) and `webhook-signature` (`v1,` followed by the standard base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the bytes the subscription's `whsec_` secret encodes). Any 2xx answer is a delivery; anything else, a redirect included, is retried. New optional members may be added; receivers must ignore members they do not know. */
     WebhookEventV1: {
       /**
        * Format: uuid
@@ -859,7 +859,7 @@ export interface components {
       message?: components["schemas"]["WebhookMessage"];
       /**
        * Format: uri
-       * @description The Civic Scanner page with the full digest: the meeting's page, or the agency's page on a test, whose meeting is made up. Absent when the server has no public site address configured.
+       * @description The Agendawire page with the full digest: the meeting's page, or the agency's page on a test, whose meeting is made up. Absent when the server has no public site address configured.
        */
       pageUrl?: string;
     };

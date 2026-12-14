@@ -12,7 +12,7 @@ import { readPostHogProject } from "@/lib/posthog/config";
 
 import "./globals.css";
 
-const SITE_NAME = "Civic Scanner";
+const SITE_NAME = "Agendawire";
 
 export const metadata: Metadata = {
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },

@@ -63,7 +63,7 @@ describe("HomePage", () => {
       }),
     ).toBeVisible();
     const features = screen.getByRole("region", {
-      name: "What Civic Scanner does",
+      name: "What Agendawire does",
     });
     expect(
       within(features)
@@ -137,7 +137,7 @@ describe("HomePage", () => {
     await renderWithFetch(() => Promise.reject(new TypeError("fetch failed")));
 
     expect(
-      screen.getByRole("region", { name: "What Civic Scanner does" }),
+      screen.getByRole("region", { name: "What Agendawire does" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Agencies are unavailable right now. Please try again later.",

@@ -79,14 +79,14 @@ function NoAgenda({ status }: { status: MeetingStatus }) {
   if (status === "cancelled") {
     return (
       <EmptyState title="No agenda">
-        Civic Scanner did not find an agenda for this meeting before it was
+        Agendawire did not find an agenda for this meeting before it was
         cancelled.
       </EmptyState>
     );
   }
   return (
     <EmptyState title="No agenda yet">
-      Civic Scanner has not found an agenda for this meeting. When the agency
+      Agendawire has not found an agenda for this meeting. When the agency
       publishes one, a link to it and a summary will appear here.
     </EmptyState>
   );

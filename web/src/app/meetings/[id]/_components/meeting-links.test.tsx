@@ -28,7 +28,7 @@ const MEETING = {
 function linkNames(): string[] {
   return screen
     .getAllByRole("link")
-    .map((link) => link.textContent.replace(" (leaves Civic Scanner)", ""));
+    .map((link) => link.textContent.replace(" (leaves Agendawire)", ""));
 }
 
 describe("MeetingLinks", () => {

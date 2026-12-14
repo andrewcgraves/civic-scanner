@@ -12,7 +12,7 @@ describe("ExternalLink", () => {
     );
 
     const link = screen.getByRole("link", {
-      name: "Agenda (leaves Civic Scanner)",
+      name: "Agenda (leaves Agendawire)",
     });
     expect(link).toHaveAttribute("href", "https://www.metro.net/agenda.pdf");
     expect(link).toHaveAttribute("rel", "external noopener noreferrer");

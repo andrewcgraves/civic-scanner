@@ -67,7 +67,7 @@ function describeMeeting(
     return `${title}, a meeting of ${agencyName} scheduled for ${date}, has been cancelled.`;
   }
   if (kind === "date-passed") {
-    return `${title}, a meeting of ${agencyName} scheduled for ${date}. The date has passed; Civic Scanner has no confirmation that it took place.`;
+    return `${title}, a meeting of ${agencyName} scheduled for ${date}. The date has passed; Agendawire has no confirmation that it took place.`;
   }
   return `${title}, a meeting of ${agencyName} on ${date}.`;
 }
@@ -146,7 +146,7 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
       ) : null}
       {display.kind === "date-passed" ? (
         <p className="mb-10 max-w-[65ch]">
-          The date of this meeting has passed, and Civic Scanner has no
+          The date of this meeting has passed, and Agendawire has no
           confirmation from {data.agency.name}&apos;s site that it took place.
         </p>
       ) : null}

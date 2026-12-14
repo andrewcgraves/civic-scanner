@@ -16,7 +16,7 @@ import { SubmissionForm } from "./_components/submission-form";
 
 export const metadata: Metadata = {
   title: "Suggest an agency",
-  description: "Suggest a public agency for Civic Scanner to follow.",
+  description: "Suggest a public agency for Agendawire to follow.",
   robots: { index: false },
 };
 
@@ -48,7 +48,7 @@ export default async function SubmitAgencyPage() {
     <>
       <PageHeader
         title="Suggest an agency"
-        description="Tell us about a public agency whose meetings Civic Scanner should follow. Suggestions are reviewed before an agency appears on the site."
+        description="Tell us about a public agency whose meetings Agendawire should follow. Suggestions are reviewed before an agency appears on the site."
       />
       {session === "unknown" ? (
         <Notice tone="error">

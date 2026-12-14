@@ -18,7 +18,7 @@ interface AgencyPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const SITE_NAME = "Civic Scanner";
+const SITE_NAME = "Agendawire";
 const RSS_TYPE = "application/rss+xml";
 
 export async function generateMetadata({

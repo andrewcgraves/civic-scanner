@@ -35,7 +35,7 @@ func loadFetch() (Fetch, error) {
 		return Fetch{}, err
 	}
 	return Fetch{
-		UserAgent:        envOr("FETCH_USER_AGENT", "CivicScanner/1.0 (+https://github.com/andrewcgraves/civic-scanner)"),
+		UserAgent:        envOr("FETCH_USER_AGENT", "Agendawire/1.0 (+https://agendawire.app)"),
 		Timeout:          timeout,
 		MaxBytes:         maxBytes,
 		MaxRedirects:     int(maxRedirects),

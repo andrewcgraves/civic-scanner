@@ -15,7 +15,7 @@ import { routes } from "@/lib/routes";
 export const metadata: Metadata = {
   title: "Agencies",
   description:
-    "The transportation agencies whose board meetings Civic Scanner follows.",
+    "The transportation agencies whose board meetings Agendawire follows.",
 };
 
 export default async function AgenciesPage() {
@@ -35,7 +35,7 @@ export default async function AgenciesPage() {
     <>
       <PageHeader
         title="Agencies"
-        description="The transportation agencies whose board meetings Civic Scanner follows."
+        description="The transportation agencies whose board meetings Agendawire follows."
       >
         {canSuggest ? (
           <Link href={routes.submitAgency} className={LINK_CLASS}>

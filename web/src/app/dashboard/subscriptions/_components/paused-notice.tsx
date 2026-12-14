@@ -66,10 +66,10 @@ function Body({
   return (
     <>
       {pausedAt === null ? (
-        "Civic Scanner"
+        "Agendawire"
       ) : (
         <>
-          On <Since pausedAt={pausedAt} />, Civic Scanner
+          On <Since pausedAt={pausedAt} />, Agendawire
         </>
       )}{" "}
       stopped sending to this URL: each of the last{" "}

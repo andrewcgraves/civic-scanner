@@ -35,7 +35,7 @@ export const PLACEHOLDER_GROUPS: readonly PlaceholderGroup[] = [
       { name: "meeting.startsAt", hint: "When it starts, in UTC" },
       {
         name: "meeting.link",
-        hint: "Its Civic Scanner page; empty when there is none",
+        hint: "Its Agendawire page; empty when there is none",
       },
       {
         name: "meeting.sourceUrl",

@@ -18,7 +18,7 @@ describe("GlobalError", () => {
     );
 
     expect(doc.documentElement.lang).toBe("en");
-    expect(doc.title).toBe("Something went wrong | Civic Scanner");
+    expect(doc.title).toBe("Something went wrong | Agendawire");
     expect(doc.querySelector("main h1")?.textContent).toBe(
       "Something went wrong",
     );

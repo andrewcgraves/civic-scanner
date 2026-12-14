@@ -233,7 +233,7 @@ describe("MeetingPage", () => {
     ]);
     expect(
       screen.getByText(
-        "The date of this meeting has passed, and Civic Scanner has no confirmation from LA Metro's site that it took place.",
+        "The date of this meeting has passed, and Agendawire has no confirmation from LA Metro's site that it took place.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("No recording found")).toBeVisible();
@@ -514,7 +514,7 @@ describe("generateMetadata", () => {
 
     expect(await generateMetadata({ params })).toMatchObject({
       description:
-        "Regular Board Meeting, a meeting of LA Metro scheduled for Friday, January 15, 2027. The date has passed; Civic Scanner has no confirmation that it took place.",
+        "Regular Board Meeting, a meeting of LA Metro scheduled for Friday, January 15, 2027. The date has passed; Agendawire has no confirmation that it took place.",
     });
   });
 

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { LinkArrow } from "./link-arrow";
 import { LINK_CLASS } from "./link-styles";
 
-const EXTERNAL_LINK_NOTE = "(leaves Civic Scanner)";
+const EXTERNAL_LINK_NOTE = "(leaves Agendawire)";
 
 export function isWebUrl(href: unknown): href is string {
   if (typeof href !== "string") {
