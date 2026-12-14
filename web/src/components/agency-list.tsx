@@ -10,7 +10,7 @@ const LIST_LABEL = "Agencies";
 
 const COMING_SOON_LABEL = "Coming soon";
 
-export const COMING_SOON_NOTE = `Agencies marked "${COMING_SOON_LABEL}" are not connected yet: Civic Scanner has no meetings for them so far.`;
+export const COMING_SOON_NOTE = `Agencies marked "${COMING_SOON_LABEL}" are not connected yet: Agendawire has no meetings for them so far.`;
 
 function hostnameOf(website: string): string | null {
   return isWebUrl(website)

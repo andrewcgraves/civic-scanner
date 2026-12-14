@@ -42,7 +42,7 @@ describe("SecretPanel", () => {
     expect(input).toHaveValue(SECRET);
     expect(input).toHaveAttribute("readonly");
     expect(input).toHaveAccessibleDescription(
-      /came from Civic Scanner.*only time the secret is shown/,
+      /came from Agendawire.*only time the secret is shown/,
     );
     expect(
       screen.getByRole("link", { name: "Back to subscriptions" }),

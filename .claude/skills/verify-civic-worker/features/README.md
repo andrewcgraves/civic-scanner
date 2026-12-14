@@ -1,4 +1,4 @@
-# Civic Scanner worker verification map
+# Agendawire worker verification map
 
 This directory is the maintained source for verifying the worker: its operator commands and the jobs that turn agency websites into meetings and agendas. Read this index before driving the worker, then use the matching feature file as the recipe.
 

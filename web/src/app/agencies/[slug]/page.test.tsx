@@ -485,7 +485,7 @@ describe("generateMetadata", () => {
     expect(await metadataWith(() => json(AGENCY))).toEqual({
       title: "LA Metro",
       description:
-        "Upcoming and past public meetings of LA Metro, tracked by Civic Scanner.",
+        "Upcoming and past public meetings of LA Metro, tracked by Agendawire.",
     });
   });
 

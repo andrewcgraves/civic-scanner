@@ -89,7 +89,7 @@ describe("RootLayout", () => {
 
     const header = doc.querySelector("body > header");
     const home = header?.querySelector('a[href="/"]');
-    expect(home?.textContent).toBe("Civic Scanner");
+    expect(home?.textContent).toBe("Agendawire");
     const nav = header?.querySelector('nav[aria-label="Primary"]');
     expect(nav?.querySelector('a[href="/agencies"]')?.textContent).toBe(
       "Agencies",
@@ -109,8 +109,8 @@ describe("RootLayout", () => {
     const { metadata } = await import("./layout");
 
     expect(metadata.title).toEqual({
-      default: "Civic Scanner",
-      template: "%s | Civic Scanner",
+      default: "Agendawire",
+      template: "%s | Agendawire",
     });
   });
 

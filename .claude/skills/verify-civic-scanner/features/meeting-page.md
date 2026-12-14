@@ -25,7 +25,7 @@ Preconditions:
 
 - Baseline seed: see `README.md`. Meeting `1111…` is upcoming with agenda version 1, `2222…` is held with agenda version 2 and a transcribed recording, and `6666…` is cancelled.
 
-- **Open from agency.** Starting on `/agencies/la-metro`, click the `link` with `href="/meetings/11111111-1111-4111-8111-111111111111"`. The tab title becomes `Verify Seed Board Meeting — LA Metro | Civic Scanner`.
+- **Open from agency.** Starting on `/agencies/la-metro`, click the `link` with `href="/meetings/11111111-1111-4111-8111-111111111111"`. The tab title becomes `Verify Seed Board Meeting — LA Metro | Agendawire`.
 - **Header.** You see `heading "Verify Seed Board Meeting"`, `list "Timeline"` with "Agenda found" marked `aria-current="step"` and "Meeting", "Recording" and "Transcript and summary" not yet reached, and `link "LA Metro's meeting page"` with `href="https://www.metro.net/about/board/"`.
 - **Agenda and summary.** `link "Original agenda"` has `href="https://www.metro.net/about/board/verify-seed-agenda.pdf"`, and `region` "Agenda" shows "Verify seed summary: the board will vote on a fare capping pilot and bus lane enforcement." with no "Written by AI" note.
 - **Recording.** `region` "Recording and transcript" shows "No recording yet".

@@ -31,7 +31,7 @@ func TestLoadFetchDefaults(t *testing.T) {
 		t.Fatalf("Load without a Firecrawl key: %v", err)
 	}
 	want := Fetch{
-		UserAgent:        "CivicScanner/1.0 (+https://github.com/andrewcgraves/civic-scanner)",
+		UserAgent:        "Agendawire/1.0 (+https://agendawire.app)",
 		Timeout:          30 * time.Second,
 		MaxBytes:         128 << 20,
 		MaxRedirects:     5,

@@ -1,10 +1,10 @@
 # Home and agency list
 
-The home page explains Civic Scanner and shows every agency it covers as a card in a carousel. `/agencies` lists the same agencies, and there an agency with no meetings yet carries a "Coming soon" badge. Each agency links to its own page.
+The home page explains Agendawire and shows every agency it covers as a card in a carousel. `/agencies` lists the same agencies, and there an agency with no meetings yet carries a "Coming soon" badge. Each agency links to its own page.
 
 ## Sub-features
 
-- `home-render` shows the heading "Follow your transportation agency's board meetings", the "Agencies" carousel and the five features under "What Civic Scanner does", with no "Coming soon" badges.
+- `home-render` shows the heading "Follow your transportation agency's board meetings", the "Agencies" carousel and the five features under "What Agendawire does", with no "Coming soon" badges.
 - `home-carousel` shows one card per agency with its short name (OCTA, RCTC, SBCTA, VCTC) and "Scroll back" and "Scroll forward" buttons that are disabled at each end.
 - `list-links` lists every live agency as a link to `/agencies/<slug>` with its website hostname.
 - `list-coming-soon` on `/agencies` badges every agency with no meetings "Coming soon" and shows the note that explains the badge.
@@ -23,7 +23,7 @@ Preconditions:
 
 - **Open home.** Browser: `preview_start` with `url: WEB_URL`, then `read_page` with `filter: "all"`. You see the heading "Follow your transportation agency's board meetings", a region named `Agencies` with a list of six card links, and the buttons "Scroll back" (disabled at first) and "Scroll forward". HTTP: `civic-verify fetch <run-id> web / home`.
 - **Coming soon.** On `/agencies`, rows `metrolink`, `octa`, `rctc`, `sbcta` and `vctc` each contain the generic text "Coming soon". The `la-metro` row (`href="/agencies/la-metro"`, text "LA Metro" and "metro.net") does not. The note reads: Agencies marked "Coming soon" are not connected yet.
-- **Agencies page.** Click the `link "Agencies"` with `href="/agencies"` in `navigation "Primary"`. The tab title becomes `Agencies | Civic Scanner` and six rows appear. HTTP: `civic-verify fetch <run-id> web /agencies agencies`.
+- **Agencies page.** Click the `link "Agencies"` with `href="/agencies"` in `navigation "Primary"`. The tab title becomes `Agencies | Agendawire` and six rows appear. HTTP: `civic-verify fetch <run-id> web /agencies agencies`.
 - **Second view.** `civic-verify fetch <run-id> api /agencies api-agencies` returns the same six slugs.
 
 ## Gotchas

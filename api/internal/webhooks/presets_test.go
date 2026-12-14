@@ -131,7 +131,7 @@ func TestDiscordBodyFitsTheLimits(t *testing.T) {
 	if !strings.Contains(embed.Description, "…\n\n*") || strings.Contains(embed.Description, `\…`) {
 		t.Errorf("the cut note does not end with an ellipsis:\n%s", embed.Description)
 	}
-	if !strings.HasSuffix(embed.Description, "\n\n[Read the full digest on Civic Scanner]("+pageURL+")") {
+	if !strings.HasSuffix(embed.Description, "\n\n[Read the full digest on Agendawire]("+pageURL+")") {
 		t.Errorf("the description does not end with a link to the digest:\n%s", embed.Description)
 	}
 	if embed.URL != pageURL || msg.AllowedMentions.Parse == nil || len(msg.AllowedMentions.Parse) != 0 {
@@ -261,7 +261,7 @@ func TestPresetsLinkTheDigestBeforeTheAgencyPage(t *testing.T) {
 		event      webhooks.Event
 		text, link string
 	}{
-		"digest page":        {withPage, "Read the full digest on Civic Scanner", pageURL},
+		"digest page":        {withPage, "Read the full digest on Agendawire", pageURL},
 		"agency page":        {agencyOnly, "Open the meeting", "https://metro.example/meetings/1"},
 		"unsafe digest page": {unsafePage, "Open the meeting", "https://metro.example/meetings/1"},
 		"no usable link":     {nothing, "", ""},
@@ -301,7 +301,7 @@ func TestPresetsLinkTheDigestBeforeTheAgencyPage(t *testing.T) {
 	}
 }
 
-func TestStandardPayloadCarriesOnlyTheCivicScannerPage(t *testing.T) {
+func TestStandardPayloadCarriesOnlyTheAgendawirePage(t *testing.T) {
 	for name, tc := range map[string]struct {
 		page string
 		want any

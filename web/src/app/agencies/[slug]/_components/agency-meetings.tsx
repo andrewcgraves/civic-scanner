@@ -76,7 +76,7 @@ export function AgencyMeetings({
     return (
       <Section title="Meetings">
         <EmptyState title="Meetings for this agency are not tracked yet.">
-          Civic Scanner has no meetings on record for this agency so far. The
+          Agendawire has no meetings on record for this agency so far. The
           agency&apos;s own website lists its meeting schedule.
         </EmptyState>
       </Section>
@@ -102,8 +102,8 @@ export function AgencyMeetings({
         >
           {upcoming.length === 0 ? (
             <EmptyState title="No upcoming meetings on record.">
-              Civic Scanner has no future meetings on record for this agency
-              right now.
+              Agendawire has no future meetings on record for this agency right
+              now.
             </EmptyState>
           ) : (
             <AgencyMeetingList

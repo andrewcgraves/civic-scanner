@@ -12,9 +12,9 @@ const PLANS = {
     title: "Free plan",
     tone: "neutral",
     description:
-      "Every agency, meeting, agenda and transcript on Civic Scanner is free to read. The paid plan adds webhook subscriptions, which are coming soon.",
+      "Every agency, meeting, agenda and transcript on Agendawire is free to read. The paid plan adds webhook subscriptions, which are coming soon.",
     liveDescription:
-      "Every agency, meeting, agenda and transcript on Civic Scanner is free to read. The paid plan adds webhook subscriptions.",
+      "Every agency, meeting, agenda and transcript on Agendawire is free to read. The paid plan adds webhook subscriptions.",
     action: startCheckoutAction,
     label: "Start the paid plan",
     hint: "Payment is taken on a secure Stripe page.",
@@ -23,9 +23,9 @@ const PLANS = {
     title: "Paid plan",
     tone: "held",
     description:
-      "Thank you for supporting Civic Scanner. Webhook subscriptions are included in your plan when they arrive.",
+      "Thank you for supporting Agendawire. Webhook subscriptions are included in your plan when they arrive.",
     liveDescription:
-      "Thank you for supporting Civic Scanner. Webhook subscriptions are included in your plan.",
+      "Thank you for supporting Agendawire. Webhook subscriptions are included in your plan.",
     action: openBillingPortalAction,
     label: "Open the billing portal",
     hint: "Change your card, see invoices or cancel in Stripe's billing portal.",
@@ -34,9 +34,9 @@ const PLANS = {
     title: "Paid plan",
     tone: "held",
     description:
-      "Civic Scanner has given you the paid plan, so there is nothing to pay. Webhook subscriptions are included in your plan when they arrive.",
+      "Agendawire has given you the paid plan, so there is nothing to pay. Webhook subscriptions are included in your plan when they arrive.",
     liveDescription:
-      "Civic Scanner has given you the paid plan, so there is nothing to pay. Webhook subscriptions are included in your plan.",
+      "Agendawire has given you the paid plan, so there is nothing to pay. Webhook subscriptions are included in your plan.",
     action: null,
     label: null,
     hint: null,

@@ -24,13 +24,13 @@ import { TranscriptText } from "./transcript-text";
 export const COPY = {
   scheduledTitle: "No recording yet",
   scheduledBody:
-    "If the agency posts a recording of this meeting and Civic Scanner finds it, a link to it will appear here, followed by a transcript and a summary.",
+    "If the agency posts a recording of this meeting and Agendawire finds it, a link to it will appear here, followed by a transcript and a summary.",
   datePassedTitle: "No recording found",
   datePassedBody:
-    "The date of this meeting has passed, and Civic Scanner has no confirmation from the agency's site that it took place. If the agency posts a recording and Civic Scanner finds it, a link to it will appear here, followed by a transcript and a summary.",
+    "The date of this meeting has passed, and Agendawire has no confirmation from the agency's site that it took place. If the agency posts a recording and Agendawire finds it, a link to it will appear here, followed by a transcript and a summary.",
   heldTitle: "No recording available yet",
   heldBody:
-    "Civic Scanner has not found a recording of this meeting. Agencies post recordings after a meeting, if at all. If one is found, a link to it will appear here, followed by a transcript and a summary.",
+    "Agendawire has not found a recording of this meeting. Agencies post recordings after a meeting, if at all. If one is found, a link to it will appear here, followed by a transcript and a summary.",
   recordingLink: "Watch or listen on the agency's site",
   recordingNotWeb:
     "The agency gave an address for this recording that is not a web link, so it cannot be opened from here.",

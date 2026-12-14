@@ -22,7 +22,7 @@ Preconditions:
 
 - Baseline seed: three `la-metro` meetings, none for `metrolink`.
 
-- **Open from the list.** On the home page, click the `link` with `href="/agencies/la-metro"`. The tab title becomes `LA Metro | Civic Scanner`, with the heading "LA Metro" and a breadcrumb `Agencies › LA Metro`.
+- **Open from the list.** On the home page, click the `link` with `href="/agencies/la-metro"`. The tab title becomes `LA Metro | Agendawire`, with the heading "LA Metro" and a breadcrumb `Agencies › LA Metro`.
 - **Upcoming.** `list "Upcoming meetings"` has two links: `href="/meetings/66666666-6666-4666-8666-666666666666"` with "Verify Seed Cancelled Workshop" and "Cancelled", then `href="/meetings/11111111-1111-4111-8111-111111111111"` with "Verify Seed Board Meeting" and "Scheduled".
 - **Past.** `list "Past meetings"` has one link, `href="/meetings/22222222-2222-4222-8222-222222222222"`, with the text "Verify Seed Past Committee Meeting" and "Held".
 - **Links.** `link "Agency website"` has `href="https://www.metro.net"`, and `link "RSS feed"` has `href="/agencies/la-metro/feed.xml"`.

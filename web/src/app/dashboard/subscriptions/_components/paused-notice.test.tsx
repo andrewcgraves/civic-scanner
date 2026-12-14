@@ -48,7 +48,7 @@ describe("PausedNotice", () => {
       "Paused after 5 events in a row failed to deliver",
     );
     expect(alert).toHaveTextContent(
-      /On Wed, Nov 18, 2026, 9:40.AM PST, Civic Scanner stopped sending to this URL/,
+      /On Wed, Nov 18, 2026, 9:40.AM PST, Agendawire stopped sending to this URL/,
     );
     expect(alert).toHaveTextContent(
       "Events while it is paused are not sent later.",
@@ -100,7 +100,7 @@ describe("PausedNotice", () => {
 
       const alert = screen.getByRole("alert");
       expect(alert).not.toHaveTextContent("Since");
-      expect(alert).not.toHaveTextContent(/On .*Civic Scanner/);
+      expect(alert).not.toHaveTextContent(/On .*Agendawire/);
       expect(alert).toHaveTextContent(
         "Events while it is paused are not sent later.",
       );

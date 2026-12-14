@@ -61,8 +61,7 @@ export function SecretPanel({
           Signing secret
         </label>
         <p id={hintId} className="t-small text-ink-muted">
-          Your receiver uses it to check that each webhook came from Civic
-          Scanner.
+          Your receiver uses it to check that each webhook came from Agendawire.
         </p>
         <div className="mt-1 flex flex-col gap-2 sm:flex-row">
           <Input

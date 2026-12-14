@@ -8,7 +8,7 @@ import { isFlagEnabled } from "@/lib/flags/server";
 
 export const metadata: Metadata = {
   description:
-    "Civic Scanner follows the board meetings of transportation agencies: their agendas, short AI-written summaries and what changed when an agenda is revised, always with a link to the agency's own documents.",
+    "Agendawire follows the board meetings of transportation agencies: their agendas, short AI-written summaries and what changed when an agenda is revised, always with a link to the agency's own documents.",
 };
 
 type IconName = keyof typeof ICON_PATHS;
@@ -91,7 +91,7 @@ function Features() {
       className="mt-10 border-t border-border pt-8 sm:mt-20 sm:pt-10"
     >
       <h2 id={headingId} className="sr-only">
-        What Civic Scanner does
+        What Agendawire does
       </h2>
       <ul className="grid gap-5 sm:grid-cols-5 sm:gap-6">
         {FEATURES.map((feature) => (

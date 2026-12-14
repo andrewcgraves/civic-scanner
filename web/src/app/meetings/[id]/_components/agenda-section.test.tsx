@@ -39,7 +39,7 @@ describe("AgendaSection", () => {
     expect(within(section).getByText("No agenda yet")).toBeInTheDocument();
     expect(
       within(section).getByText(
-        /Civic Scanner has not found an agenda for this meeting\./,
+        /Agendawire has not found an agenda for this meeting\./,
       ),
     ).toBeInTheDocument();
     expect(within(section).queryByRole("link")).not.toBeInTheDocument();
@@ -51,7 +51,7 @@ describe("AgendaSection", () => {
     expect(within(section).getByText("No agenda")).toBeInTheDocument();
     expect(
       within(section).getByText(
-        "Civic Scanner did not find an agenda for this meeting before it was cancelled.",
+        "Agendawire did not find an agenda for this meeting before it was cancelled.",
       ),
     ).toBeInTheDocument();
     expect(within(section).queryByText(/will appear here/)).toBeNull();

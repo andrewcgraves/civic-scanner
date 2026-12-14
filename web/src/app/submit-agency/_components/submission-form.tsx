@@ -141,7 +141,7 @@ function SubmittedNotice({
         <Notice title="Thanks, your suggestion was sent">
           <p>
             {name} ({website}) is waiting for review. It will not appear on
-            Civic Scanner unless it is approved.
+            Agendawire unless it is approved.
           </p>
         </Notice>
       </div>

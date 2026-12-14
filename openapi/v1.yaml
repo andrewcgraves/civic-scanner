@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Civic Scanner API
+  title: Agendawire API
   version: 1.0.0
   description: >-
     Public meeting tracker API. This file is the single source of truth for the
@@ -2234,7 +2234,7 @@ components:
       description: >-
         The body of a webhook delivery with payload version `v1`, sent as
         `POST` with `Content-Type: application/json` to the subscription's URL.
-        Not a route of this API: Civic Scanner sends it to subscribers. Each
+        Not a route of this API: Agendawire sends it to subscribers. Each
         request carries the Standard Webhooks headers: `webhook-id` (the
         event's `id`, the same on every retry and at every subscriber, so a
         receiver can drop duplicates), `webhook-timestamp` (when this attempt
@@ -2282,7 +2282,7 @@ components:
           type: string
           format: uri
           description: >-
-            The Civic Scanner page with the full digest: the meeting's page, or
+            The Agendawire page with the full digest: the meeting's page, or
             the agency's page on a test, whose meeting is made up. Absent when
             the server has no public site address configured.
     WebhookMessage:
