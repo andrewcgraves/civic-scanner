@@ -1,4 +1,10 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(railway config apply)",
+      "Bash(railway config apply:*)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {

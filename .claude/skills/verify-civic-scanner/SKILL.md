@@ -23,13 +23,7 @@ Prerequisites: Docker running (`docker info` succeeds), Go, Node 26 and pnpm, an
 civic-verify up [run-id]
 ```
 
-This starts a run that shares nothing with `make dev-db`:
-
-1. a `postgres:18` container `civic-verify-<run-id>` on a random free port (never 5432),
-2. builds `api`, `migrate`, `worker` and `extract` from this checkout with version `verify-<sha>[-dirty]`,
-3. applies goose and River migrations (the six agencies come from migration 00002),
-4. loads `scripts/seed.sql`: two LA Metro meetings, an agenda with a summary, one feed event and one user (see `features/README.md`),
-5. starts the API with `FEATURE_FLAGS=*`, then `next dev` with `NEXT_PUBLIC_FEATURE_FLAGS=*`, both with a scrubbed environment so your shell's PostHog or WorkOS keys never leak in.
+It starts a Postgres container on a random port (never `make dev-db`'s), builds this checkout, migrates, loads `scripts/seed.sql`, and starts the API and `next dev` with every feature flag on and a scrubbed environment (no PostHog, WorkOS or Stripe keys).
 
 Ready means the home page lists agencies, not just that a port answers. `up` blocks until then (up to about 3 minutes on a cold `next dev`) and prints:
 
@@ -51,7 +45,7 @@ One web instance per checkout: `next dev` locks `web/.next`, so `up` refuses if 
 civic-verify doctor <run-id>
 ```
 
-Read-only. It checks the run belongs to this checkout, the container is running and accepts TCP connections, the API and web processes are alive and own their ports, `/v1/healthz` is `ok` and reports this run's build version, the home page renders the agency list, and all three seed meetings exist. It exits non-zero on any `FAIL`. Run it first, and again whenever something looks off. Never drive a run whose doctor fails. `civic-verify list` shows every run and whether it is alive.
+Read-only; exits non-zero on any `FAIL`. Run it first, and again whenever something looks off. Never drive a run whose doctor fails. `civic-verify list` shows every run and whether it is alive.
 
 ## Drive
 
@@ -84,11 +78,10 @@ Proof standards:
 civic-verify down <run-id>
 ```
 
-It stops the process trees this run started, found from the pids it recorded, never by process name. That includes `next-server`, which `next dev` starts in its own process group. It then removes the run's container and its volume, copies `api.log`, `web.log`, `migrate.log` and `seed.log` into evidence, and deletes the run's state. The evidence folder survives. Check afterwards with `civic-verify list` (the run is gone) and `ls ~/.cache/civic-verify/<run-id>/evidence`.
+It stops what the run started, removes its container, and keeps the evidence folder. Check afterwards with `civic-verify list` (the run is gone) and `ls ~/.cache/civic-verify/<run-id>/evidence`.
 
 Close any browser pane tab you opened with `tabs_close`.
 
 ## Helpers
 
-- `scripts/civic-verify`: the commands above, plus `worker-up` and `worker`, which the `verify-civic-worker` skill documents. Run it with no arguments for usage.
-- `scripts/seed.sql`: the seed rows. It is safe to re-run, because every insert uses `ON CONFLICT DO NOTHING`.
+Run `scripts/civic-verify` with no arguments for usage. `scripts/seed.sql` is safe to re-run (every insert is `ON CONFLICT DO NOTHING`).

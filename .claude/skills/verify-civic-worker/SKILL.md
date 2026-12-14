@@ -66,5 +66,4 @@ It stops the worker and its children (an `extract` subprocess while an agenda is
 
 ## Helpers
 
-- `.claude/skills/verify-civic-scanner/scripts/civic-verify`: `worker-up` and `worker` are the worker commands. The rest are shared with the site skill. Run it with no arguments for usage.
-- `.claude/skills/verify-civic-scanner/scripts/seed.sql`: seed rows, including the `set-role` user.
+Run `civic-verify` with no arguments for usage. The seed user for `set-role` is in `.claude/skills/verify-civic-scanner/scripts/seed.sql`.

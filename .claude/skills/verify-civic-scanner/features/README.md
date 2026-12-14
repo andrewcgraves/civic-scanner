@@ -29,10 +29,6 @@ This directory is the maintained source for verifying what a visitor to Agendawi
 - Confirm data shown in the UI with a read-only second view: `civic-verify fetch <run-id> api ...` or `civic-verify sql`.
 - If a path is unreachable, report the command you tried and the precondition that was missing. Never report a skipped entry point as verified through another path.
 
-## Feature entry contract
-
-Each feature file starts with an H1 title and one paragraph describing the user-visible behavior, then exactly four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with civic-verify`, `Gotchas`.
-
 ## Features
 
 - [Home and agency list](./agency-list.md): the home page and `/agencies`, the agency links and the "Coming soon" badges.

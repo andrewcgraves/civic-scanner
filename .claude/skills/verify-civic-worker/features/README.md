@@ -22,10 +22,6 @@ This directory is the maintained source for verifying the worker: its operator c
 - Job proof is the log line with its `job_id`, the stored rows, and the page that shows them.
 - If a journey needs a flag, key or receiver this skill keeps off, report it as not verified, with the precondition, and point to `not-drivable.md`. Never report it as verified through another path.
 
-## Feature entry contract
-
-Each feature file starts with an H1 title and one paragraph describing the behavior an operator or visitor observes, then exactly four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with civic-verify`, `Gotchas`.
-
 ## Features
 
 - [Manual agency check](./manual-agency-check.md): `worker check-agency <slug>` and `--all`, the refusals, and the meetings and agendas it brings onto the site.

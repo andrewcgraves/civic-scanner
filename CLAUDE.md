@@ -1,62 +1,8 @@
 # Agendawire
 
-## No comments in code
+`make help` lists the commands. `make prepush` must pass before every push; when a change touches migrations, the store or jobs, run `make ci` too (needs Docker).
 
-**Do not leave comments in code or config, in any language.** Name and structure the code instead, and do not add a comment to satisfy a linter. `make lint-comments` fails on any comment except the functional directives listed in `.github/scripts/check-comments.mjs`; extend that list only for a directive a tool reads.
-The files it skips are the generated files, which are never edited by hand, and `.github/dependabot.yml` and `.github/workflows/dependabot-auto-merge.yml`, whose comments the owner keeps.
-
-## README
-
-`README.md` is a short getting-started page, not documentation: what the project is, setup, the workflow, deploy and the few operational commands someone needs. Keep each addition to a line or two. Do not add design notes, implementation detail, rationale, per-feature write-ups or anything the code already shows.
-
-## Layout
-
-- `openapi/`: the API contract (`v1.yaml`). Source of truth for both sides.
-- `api/`: Go API. Binaries in `api/cmd/` (`api`, `migrate`, `worker`), goose migrations in `api/migrations/`.
-- `web/`: Next.js front end (pnpm, Node 26).
-- `.github/`: CI workflow, scripts, Dependabot, ruleset for `main`.
-- `.railway/`: Railway infrastructure as code (`railway.ts`). Change Railway settings there in a pull request: the `Railway config` workflow comments the plan on the pull request and applies it on merge. Run `railway config plan` to preview locally; never run `railway config apply` by hand without the user's approval.
-
-## OpenAPI-first workflow
-
-Change the API in `openapi/v1.yaml`, run `make generate`, and commit the spec and the generated code together; CI fails on any drift.
-
-CI fails a pull request whose spec breaks the base branch's contract. For a deliberate break, add each line oasdiff reports (`METHOD /path message`) to `openapi/breaking-changes.txt` in the same pull request.
-
-## Commands
-
-Run from the repo root. `make help` lists every target.
-
-- `make install`: web dependencies.
-- `make dev-db` / `make dev-db-down`: local Postgres through docker compose.
-- `make migrate`: apply goose and River migrations to `DATABASE_URL`.
-- `make generate` / `make generate-check`: regenerate code; fail if it differs from what is committed.
-- `make prepush`: install, every linter, unit tests, codegen drift and build. No Docker needed.
-- `make lint`: `openapi-lint`, `lint-migrations`, `lint-api`, `lint-web`, `lint-comments` and `lint-scripts`, with the pinned tools they use (golangci-lint, deadcode, shellcheck, actionlint) fetched into `api/bin/` on first use; do not use globally installed ones.
-- `make test`: unit tests. `make test-integration`: migrates, then runs the API integration tests (needs `make dev-db`).
-- `make coverage`: unit and integration coverage for both sides, failing below the minimums (needs `make dev-db`). See "CI and coverage" in `README.md`.
-- `make build`: build both sides.
-- In `web/`: `pnpm dev`, `pnpm lint`, `pnpm format`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm generate`, `pnpm build`.
-
-## Before every push
-
-`make prepush` must pass before every push; commit first, because `generate-check` fails on uncommitted changes under `api/` and `web/`.
-When the change touches migrations, the store, jobs or anything else integration tests cover, run `make ci` too (needs Docker).
-
-## Pull requests
-
-Pull requests are public. Follow `.github/pull_request_template.md`: a short `## Summary` of what changed and any merge-order constraint, the four sections below, then the checklist. `gh pr create --body` bypasses the template, so write its sections into the body.
-
-- `## Door`: two-way, or one-way and what the merge does that a revert cannot undo.
-- `## Verification`: how the change was checked, listing only checks that ran; screenshots go here.
-- `## Risk`: one rating, small, medium or large, drawn from the blast radius, behavioral complexity and potential damage lines.
-- `## Revert`: how to undo the merge; "N/A" fails, so at least say "revert the squash commit".
-
-Keep each `Label:` line the template has in Door and Risk and answer after its colon. The `pr-body` check fails a body that lacks a section or a checklist item, or leaves a section unfilled; `gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs` runs it locally.
-After fixing a description, let the edit or a push rerun the check; its Re-run button replays the old body.
-
-Leave out how the work was produced, review findings and raw test logs; report those to the user instead.
-
-## Migrations
-
-Migrations follow expand and contract. An ordinary migration only adds structures that old code ignores; Squawk fails CI on destructive or locking changes. A destructive change goes in a separate, later migration containing the line `-- migration: contract`. For such a file `.github/scripts/lint-migrations.sh` excludes the `ban-drop-column` and `ban-drop-table` rules and still checks everything else. Only the `-- +goose Up` half of a file is linted.
+- Write no comments in code or config. Name and structure the code instead. `make lint-comments` fails on any comment except the tool directives `.github/scripts/check-comments.mjs` lists; add to that list only a directive a tool reads.
+- The API contract is `openapi/v1.yaml`: change it there, then `make generate`.
+- `README.md` is a short getting-started page: setup, the workflow, deploy and the few operational commands, a line or two each. No design notes, rationale or per-feature write-ups.
+- Pull requests are public. Leave out how the work was produced, review findings and raw test logs. `make check-pr-body` checks a body against the template.

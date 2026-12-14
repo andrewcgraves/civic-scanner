@@ -11,10 +11,42 @@ if [ ! -x "$squawk" ]; then
   exit 2
 fi
 
+shopt -s nullglob
+all_migrations=(api/migrations/*.sql)
+shopt -u nullglob
+
+number_of() {
+  local name="${1##*/}"
+  printf '%s' "${name%%_*}"
+}
+
+numbers=""
+for path in "${all_migrations[@]}"; do
+  number="$(number_of "$path")"
+  if ! [[ "$number" =~ ^[0-9]{5}$ ]]; then
+    echo "$path: a migration's name starts with a five-digit number and an underscore." >&2
+    exit 1
+  fi
+  numbers+="$number"$'\n'
+done
+repeated="$(printf '%s' "$numbers" | sort | uniq -d | head -n 1)"
+if [ -n "$repeated" ]; then
+  echo "More than one migration is numbered $repeated. Number a new migration above the newest on main." >&2
+  exit 1
+fi
+
+if [ -n "${MIGRATION_BASE:-}" ]; then
+  newest="$(git ls-tree --name-only "$MIGRATION_BASE" api/migrations/ | grep -E '/[0-9]{5}_[^/]*\.sql$' | sed -E 's#^.*/([0-9]{5})_.*#\1#' | sort | tail -n 1)"
+  while IFS= read -r added; do
+    if [ "$((10#$(number_of "$added")))" -le "$((10#${newest:-0}))" ]; then
+      echo "$added: the newest migration on $MIGRATION_BASE is ${newest}; number a new migration above it." >&2
+      exit 1
+    fi
+  done < <(git diff --diff-filter=A --name-only "$MIGRATION_BASE" HEAD -- 'api/migrations/*.sql')
+fi
+
 if [ "$#" -eq 0 ]; then
-  shopt -s nullglob
-  set -- api/migrations/*.sql
-  shopt -u nullglob
+  set -- "${all_migrations[@]}"
 fi
 if [ "$#" -eq 0 ]; then
   echo "No migrations to lint."
