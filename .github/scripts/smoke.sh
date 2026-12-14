@@ -42,8 +42,8 @@ page() {
 "$verify" up "$run_id"
 "$verify" doctor "$run_id"
 
-page / 200 '>Agencies we cover<' '>LA Metro<' 'href="/agencies/la-metro"' 'href="/agencies/vctc"' '>Coming soon<'
-page /agencies 200 '>LA Metro<' 'href="/agencies/la-metro"' 'href="/agencies/metrolink"'
+page / 200 'aria-label="Agencies"' '>LA Metro<' '>VCTC<' 'href="/agencies/la-metro"' 'href="/agencies/vctc"' '>What Civic Scanner does<'
+page /agencies 200 '>LA Metro<' 'href="/agencies/la-metro"' 'href="/agencies/metrolink"' '>Coming soon<'
 page /agencies/la-metro 200 '>LA Metro<' '>Verify Seed Board Meeting<' '>Verify Seed Past Committee Meeting<' \
   "href=\"/meetings/$upcoming\"" 'href="/agencies/la-metro/feed.xml"'
 page /agencies/metrolink 200 '>Meetings for this agency are not tracked yet.<'

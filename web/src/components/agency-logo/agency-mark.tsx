@@ -6,6 +6,10 @@ const SIZES = {
     logo: "h-8 w-10",
     monogram: "size-8 text-[0.6875rem]",
   },
+  card: {
+    logo: "h-10 w-auto max-w-20 sm:h-16 sm:max-w-32",
+    monogram: "size-10 text-xs sm:size-16 sm:text-base",
+  },
   header: {
     logo: "h-12 w-auto max-w-24 sm:h-16 sm:max-w-32",
     monogram: "size-12 text-base sm:size-16",
