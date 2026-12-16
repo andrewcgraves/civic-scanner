@@ -15,6 +15,7 @@ concurrency:
 env:
   FUZZ_TIME: "60s"
   GREMLINS_VERSION: "v0.8.0"
+  GREMLINS_TEST_MEMORY_LIMIT: "2G"
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
@@ -148,7 +149,7 @@ jobs:
             echo "Unit tests only, without the integration tag. A report, not a gate."
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          if timeout 35m gremlins unleash "./$PACKAGE" --output "$report" > "$RUNNER_TEMP/gremlins.log" 2>&1 && [ -s "$report" ]; then
+          if timeout 35m gremlins unleash "./$PACKAGE" --test-memory-limit "$GREMLINS_TEST_MEMORY_LIMIT" --output "$report" > "$RUNNER_TEMP/gremlins.log" 2>&1 && [ -s "$report" ]; then
             {
               echo "| Killed | Lived | Not covered | Efficacy | Mutant coverage |"
               echo "| ---: | ---: | ---: | ---: | ---: |"
