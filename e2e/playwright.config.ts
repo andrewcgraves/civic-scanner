@@ -11,7 +11,6 @@ export default defineConfig({
     video: { mode: "on", size: { width: 1280, height: 800 } },
     screenshot: "on",
     trace: "on",
-    launchOptions: { slowMo: 500 },
   },
   projects: [
     {

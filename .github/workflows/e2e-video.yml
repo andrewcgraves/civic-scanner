@@ -18,6 +18,8 @@ jobs:
   record:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     env:
       BASE_URL: ${{ inputs.base_url || 'https://agendawire.app' }}
     steps:
@@ -40,6 +42,26 @@ jobs:
       - name: Record the public flow
         working-directory: e2e
         run: pnpm test
+      - name: Convert the video to mp4
+        if: ${{ !cancelled() }}
+        run: |
+          video="$(find e2e/test-results -name video.webm | head -n 1)"
+          test -n "$video"
+          ffmpeg -loglevel error -y -i "$video" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart e2e/test-results/public-flow.mp4
+      - name: Publish the mp4 to the e2e-video-output branch
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          out="$(mktemp -d)"
+          cp e2e/test-results/public-flow.mp4 "$out/"
+          cd "$out"
+          git init -q -b e2e-video-output
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add public-flow.mp4
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "E2E video for $SOURCE_SHA"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" e2e-video-output
       - name: Upload video, trace and report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
