@@ -45,6 +45,7 @@ jobs:
       - name: Convert the video to mp4
         if: ${{ !cancelled() }}
         run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
           video="$(find e2e/test-results -name video.webm | head -n 1)"
           test -n "$video"
           ffmpeg -loglevel error -y -i "$video" -c:v libx264 -preset veryfast -crf 26 -pix_fmt yuv420p -movflags +faststart e2e/test-results/public-flow.mp4
