@@ -1,0 +1,16 @@
+{"at":0,"kind":"page","source":"driver","label":"Page \"Agendawire\"","url":"/"}
+{"at":722,"kind":"page","source":"driver","label":"Page \"Agendawire\"","url":"/"}
+{"at":803,"kind":"chapter","source":"script","label":"Open the meeting: Home page to a meeting with a transcript","url":"/"}
+{"at":3056,"kind":"click","source":"script","label":"Click link \"LA Metro\"","x":424,"y":552.6699829101562,"url":"/"}
+{"at":4147,"kind":"click","source":"script","label":"Click link \"Verify Seed Past Committee Meeting\"","x":720,"y":616.8400268554688,"url":"/agencies/la-metro"}
+{"at":4659,"kind":"chapter","source":"script","label":"Outline rail: Desktop width","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":6935,"kind":"click","source":"script","label":"Click link \"Transcript\"","x":1040,"y":669.25,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":6948,"kind":"navigate","source":"script","label":"Scroll to #recording-1-transcript","url":"/meetings/22222222-2222-4222-8222-222222222222#recording-1-transcript"}
+{"at":8049,"kind":"click","source":"script","label":"Click link \"1:00:00\"","x":1042.219970703125,"y":155,"url":"/meetings/22222222-2222-4222-8222-222222222222#recording-1-transcript"}
+{"at":8062,"kind":"navigate","source":"script","label":"Scroll to #transcript-1-3600","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":9265,"kind":"click","source":"script","label":"Click link \"Back to top\"","x":970.97998046875,"y":298.5,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":9279,"kind":"navigate","source":"script","label":"Scroll to #main","url":"/meetings/22222222-2222-4222-8222-222222222222#main"}
+{"at":9743,"kind":"chapter","source":"script","label":"Outline disclosure: Phone width","url":"/meetings/22222222-2222-4222-8222-222222222222#main"}
+{"at":12514,"kind":"click","source":"script","label":"Click disclosure \"On this page\"","x":195,"y":421.5,"url":"/meetings/22222222-2222-4222-8222-222222222222#main"}
+{"at":13614,"kind":"click","source":"script","label":"Click link \"What happened\"","x":195,"y":413.25,"url":"/meetings/22222222-2222-4222-8222-222222222222#main"}
+{"at":13625,"kind":"navigate","source":"script","label":"Scroll to #what-happened","url":"/meetings/22222222-2222-4222-8222-222222222222#what-happened"}
