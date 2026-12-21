@@ -17,7 +17,7 @@ Below it is written `civic-verify`.
 
 ## Launch
 
-Prerequisites: Docker running (`docker info` succeeds), Go, Node 26 and pnpm, and `make install` done in this checkout.
+Prerequisites: Docker running (`docker info` succeeds) or a local Postgres install (`initdb` on `PATH` or under `/usr/lib/postgresql/*/bin`), Go, Node 26 and pnpm, and `make install` done in this checkout.
 
 ```bash
 civic-verify up [run-id]
@@ -25,7 +25,7 @@ civic-verify up [run-id]
 
 This starts a run that shares nothing with `make dev-db`:
 
-1. a `postgres:18` container `civic-verify-<run-id>` on a random free port (never 5432),
+1. a `postgres:18` container `civic-verify-<run-id>` on a random free port (never 5432). Without Docker, as in cloud sandboxes, it runs the local Postgres's `initdb` and `pg_ctl` into a throwaway data directory instead, as the `postgres` user when run as root. `CIVIC_VERIFY_PG=docker|native` forces one and `CIVIC_VERIFY_PG_BIN` names the bin directory; the local install may be older than 18,
 2. builds `api`, `migrate`, `worker` and `extract` from this checkout with version `verify-<sha>[-dirty]`,
 3. applies goose and River migrations (the six agencies come from migration 00002),
 4. loads `scripts/seed.sql`: two LA Metro meetings, an agenda with a summary, one feed event and one user (see `features/README.md`),
@@ -51,7 +51,7 @@ One web instance per checkout: `next dev` locks `web/.next`, so `up` refuses if 
 civic-verify doctor <run-id>
 ```
 
-Read-only. It checks the run belongs to this checkout, the container is running and accepts TCP connections, the API and web processes are alive and own their ports, `/v1/healthz` is `ok` and reports this run's build version, the home page renders the agency list, and all three seed meetings exist. It exits non-zero on any `FAIL`. Run it first, and again whenever something looks off. Never drive a run whose doctor fails. `civic-verify list` shows every run and whether it is alive.
+Read-only. It checks the run belongs to this checkout, Postgres is running and accepts TCP connections, the API and web processes are alive and own their ports, `/v1/healthz` is `ok` and reports this run's build version, the home page renders the agency list, and all three seed meetings exist. It exits non-zero on any `FAIL`. Run it first, and again whenever something looks off. Never drive a run whose doctor fails. `civic-verify list` shows every run and whether it is alive.
 
 ## Drive
 
@@ -84,7 +84,7 @@ Proof standards:
 civic-verify down <run-id>
 ```
 
-It stops the process trees this run started, found from the pids it recorded, never by process name. That includes `next-server`, which `next dev` starts in its own process group. It then removes the run's container and its volume, copies `api.log`, `web.log`, `migrate.log` and `seed.log` into evidence, and deletes the run's state. The evidence folder survives. Check afterwards with `civic-verify list` (the run is gone) and `ls ~/.cache/civic-verify/<run-id>/evidence`.
+It stops the process trees this run started, found from the pids it recorded, never by process name. That includes `next-server`, which `next dev` starts in its own process group. It then removes the run's container and its volume, or stops the native Postgres and deletes its data directory, copies `api.log`, `web.log`, `migrate.log` and `seed.log` into evidence, and deletes the run's state. The evidence folder survives. Check afterwards with `civic-verify list` (the run is gone) and `ls ~/.cache/civic-verify/<run-id>/evidence`.
 
 Close any browser pane tab you opened with `tabs_close`.
 
