@@ -1,0 +1,7 @@
+{"criterion":"E1 hash #recording-1-transcript and only Transcript is current","ok":true,"observed":"```json \"#recording-1-transcript Transcript\" ```"}
+{"criterion":"E2 hash #transcript-1-3600, only 1:00:00 current, its anchor 0-200px from the top","ok":true,"observed":"```json \"#transcript-1-3600 1:00:00 near-top top=36\" ```"}
+{"criterion":"E3 hash #main and no rail link is current","ok":true,"observed":"```json \"#main |end\" ```"}
+{"criterion":"E4 rail hidden and the On this page disclosure visible at 390px","ok":true,"observed":"```json \"rail=false disclosure=true width=390\" ```"}
+{"criterion":"E5 the disclosure is open","ok":true,"observed":"```json \"open=true\" ```"}
+{"criterion":"E6 hash #what-happened and its heading 0-200px from the top","ok":true,"observed":"```json \"#what-happened near-top top=24\" ```"}
+{"criterion":"E7 rail visible again at desktop width","ok":true,"observed":"```json \"rail=true width=1440\" ```"}
