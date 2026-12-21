@@ -238,7 +238,10 @@ function commentBody({ repo, branch, commit, head, sections, footer }) {
     if (shots.length) {
       const images = shots
         .slice(0, MAX_INLINE_SCREENSHOTS)
-        .map((shot) => `${shot.step ? `**${shot.step}**\n\n` : ""}<img src="${raw(`${section.name}/${shot.file}`)}" width="640" alt="${shot.file}">`);
+        .map((shot, index, list) => {
+          const heading = shot.step && shot.step !== list[index - 1]?.step ? `**${shot.step}**\n\n` : "";
+          return `${heading}<img src="${raw(`${section.name}/${shot.file}`)}" width="640" alt="${shot.file}">`;
+        });
       const more = shots.length > MAX_INLINE_SCREENSHOTS ? [`${shots.length - MAX_INLINE_SCREENSHOTS} more on the branch.`] : [];
       const block = [...images, ...more].join("\n\n");
       if (files.has("preview.gif")) parts.push("<details><summary>Screenshots</summary>", "", block, "", "</details>", "");
