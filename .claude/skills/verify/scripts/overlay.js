@@ -93,6 +93,7 @@
       max-width: 86%; padding: 9px 16px; border-radius: 10px; color: #fff;
       background: rgba(17,17,17,.86); box-shadow: 0 4px 18px rgba(0,0,0,.3);
       opacity: 0; transition: opacity 180ms; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .caption.top { bottom: auto; top: 96px; }
     .caption .who { display: inline-block; margin-right: 10px; padding: 1px 8px; border-radius: 6px;
       font-size: 12px; letter-spacing: .04em; text-transform: uppercase; background: #3e63dd; }
     .caption .who.agent { background: #e5484d; }
@@ -112,6 +113,7 @@
   let chapterTimer = 0;
   let typingTimer = 0;
   let source = "driver";
+  let pointerY = 0;
 
   const mount = () => {
     if (ui || !document.documentElement) return;
@@ -148,6 +150,7 @@
     if (!animate) view.cursor.style.transition = "none";
     view.cursor.style.transform = `translate(${x - 3}px, ${y - 2}px)`;
     view.cursor.style.opacity = "1";
+    pointerY = y;
     if (!animate) {
       void view.cursor.offsetWidth;
       view.cursor.style.transition = "";
@@ -162,6 +165,7 @@
     badge.className = who === "agent" ? "who agent" : "who";
     badge.textContent = who;
     view.caption.replaceChildren(badge, document.createTextNode(text));
+    view.caption.classList.toggle("top", pointerY > window.innerHeight * 0.75);
     view.caption.style.opacity = "1";
     clearTimeout(captionTimer);
     captionTimer = setTimeout(() => {
@@ -189,7 +193,7 @@
   window.addEventListener(
     "pointerdown",
     (event) => {
-      moveCursor(event.clientX, event.clientY);
+      moveCursor(event.clientX, event.clientY, false);
       ripple(event.clientX, event.clientY);
       const label = `Click ${describe(event.target)}`;
       showCaption(source, label);
