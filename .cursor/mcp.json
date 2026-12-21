@@ -1,14 +1,8 @@
 {
   "mcpServers": {
     "chrome-devtools": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "chrome-devtools-mcp@1.17.0",
-        "--browserUrl=http://127.0.0.1:9333",
-        "--usageStatistics=false",
-        "--performanceCrux=false"
-      ]
+      "command": "node",
+      "args": ["${workspaceFolder}/.claude/skills/verify/scripts/devtools-mcp.mjs"]
     }
   }
 }

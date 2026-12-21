@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RUNBOOKS = join(dirname(fileURLToPath(import.meta.url)), "..", "runbooks");
+const FEATURES = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "verify-civic-scanner",
+  "features",
+);
 const USER_FACING = [/^web\/src\//, /^api\/(cmd|internal)\//, /^api\/migrations\//, /^openapi\//];
 const NOT_BEHAVIOR = [/\.test\.tsx?$/, /_test\.go$/, /\.d\.ts$/, /\/test-support\//, /\/testdata\//];
 
@@ -59,43 +65,40 @@ process.chdir(root);
 const mergeBase = git("merge-base", base, "HEAD");
 const changed = [
   ...new Set(
-    [
-      git("diff", "--name-only", mergeBase),
-      git("ls-files", "--others", "--exclude-standard"),
-    ]
+    [git("diff", "--name-only", mergeBase), git("ls-files", "--others", "--exclude-standard")]
       .join("\n")
       .split("\n")
       .filter(Boolean),
   ),
-];
+].filter((path) => !NOT_BEHAVIOR.some((re) => re.test(path)));
 
-const runbooks = readdirSync(RUNBOOKS)
+const features = readdirSync(FEATURES)
   .filter((file) => file.endsWith(".md") && file !== "README.md")
   .map((file) => {
-    const fields = frontmatter(readFileSync(join(RUNBOOKS, file), "utf8"));
-    return { file, id: fields.id ?? file.replace(/\.md$/, ""), covers: fields.covers.map(globToRegExp) };
+    const fields = frontmatter(readFileSync(join(FEATURES, file), "utf8"));
+    return {
+      id: file.replace(/\.md$/, ""),
+      recipe: relative(root, join(FEATURES, file)),
+      script: fields.script ? relative(root, join(FEATURES, fields.script)) : null,
+      covers: fields.covers.map(globToRegExp),
+    };
   });
 
 const selected = new Map();
 const uncovered = [];
 for (const path of changed) {
-  const hits = runbooks.filter((runbook) => runbook.covers.some((re) => re.test(path)));
+  const hits = features.filter((feature) => feature.covers.some((re) => re.test(path)));
   for (const hit of hits) {
-    if (!selected.has(hit.id)) selected.set(hit.id, { file: hit.file, paths: [] });
+    if (!selected.has(hit.id)) selected.set(hit.id, { feature: hit, paths: [] });
     selected.get(hit.id).paths.push(path);
   }
-  if (
-    hits.length === 0 &&
-    USER_FACING.some((re) => re.test(path)) &&
-    !NOT_BEHAVIOR.some((re) => re.test(path))
-  ) {
-    uncovered.push(path);
-  }
+  if (hits.length === 0 && USER_FACING.some((re) => re.test(path))) uncovered.push(path);
 }
 
 console.log(`base ${base} (${mergeBase.slice(0, 7)}), ${changed.length} changed files`);
-for (const [id, { file, paths }] of selected) {
-  console.log(`run        ${id}  runbooks/${file}  (${paths.join(", ")})`);
+for (const [id, { feature, paths }] of selected) {
+  const line = feature.script ? `run        ${id}  ${feature.script}` : `read       ${id}  ${feature.recipe}`;
+  console.log(`${line}  (${paths.join(", ")})`);
 }
 for (const path of uncovered) console.log(`uncovered  ${path}`);
 if (selected.size === 0 && uncovered.length === 0) console.log("nothing user-facing changed");

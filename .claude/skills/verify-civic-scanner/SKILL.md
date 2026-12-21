@@ -64,7 +64,7 @@ Read the database through `civic-verify sql <run-id> "<query>"`. It saves the qu
 
 Logs: `civic-verify logs <run-id> api` or `civic-verify logs <run-id> web`.
 
-The feature map in `features/` holds the per-feature recipes. Read `features/README.md` first.
+The feature map in `features/` holds the per-feature recipes. Read `features/README.md` first. A feature with a `script` in its frontmatter is driven by that script through the `verify` skill, which also picks the features to run from a diff.
 
 ## Evidence
 

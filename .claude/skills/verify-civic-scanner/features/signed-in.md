@@ -1,3 +1,12 @@
+---
+covers:
+  - web/src/app/dashboard/**
+  - web/src/app/billing/**
+  - web/src/app/submit-agency/**
+  - web/src/app/admin/**
+  - web/src/app/auth/**
+---
+
 # Signed-in features
 
 Signed-in visitors get a dashboard, webhook subscriptions (create, edit, view deliveries, send a test), billing through Stripe, a form to suggest an agency, and, for admins, a review queue for those suggestions. All of these need a WorkOS session.

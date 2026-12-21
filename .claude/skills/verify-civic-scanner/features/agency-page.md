@@ -1,3 +1,9 @@
+---
+covers:
+  - web/src/app/agencies/[slug]/page.tsx
+  - web/src/app/agencies/[slug]/_components/**
+---
+
 # Agency page
 
 An agency's page shows its upcoming meetings and past meetings, with links to the agency's website and its RSS feed. An agency with no meetings shows an empty state, and an unknown slug is a 404.
