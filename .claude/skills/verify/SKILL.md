@@ -1,13 +1,15 @@
 ---
 name: verify
-description: Prove a change to Agendawire works the way a visitor sees it, and produce the checks, screenshots and optional video to attach to its pull request. Use before opening or updating a pull request that touches web/, api/, migrations or the seed, or when asked to verify, demo or record a feature. Picks the features to run from the diff, runs each feature's script, proves it against the base branch, then has you look at the screenshots.
+description: Prove a change to Agendawire works the way a visitor sees it, on the real stack (Go API and Next.js web on a disposable Postgres), and produce the checks, screenshots and optional video for its pull request. Use before opening or updating a pull request that touches web/, api/, migrations or the seed, or when asked to verify, demo, record or drive the site end to end. Picks the features to run from the diff, runs each feature's script, proves it against the base branch, then has you look at the screenshots.
 ---
 
 # Verify
 
-This skill is a router. It holds the loop. Each feature's recipe lives in `.claude/skills/verify-civic-scanner/features/<id>.md`, with its script beside it as `<id>.mjs` when it has one, and you read a feature file only when it is selected. Run everything from the repo root with `V=.claude/skills/verify`.
+This file holds the loop. Each feature's recipe lives in `features/<id>.md`, with its script beside it as `<id>.mjs` when it has one, and you read a feature file only when it is selected. `stack.md` documents the stack, driving a feature by hand and the proof standards; read it when a step below sends you there. Run everything from the repo root with `V=.claude/skills/verify`. `civic-verify` below means `$V/scripts/civic-verify`.
 
-Prerequisites: everything `verify-civic-scanner` needs (Go, Node 26, pnpm, `make install`, and Docker or a local Postgres) and Playwright 1.61 or later resolvable from Node (`require("playwright")`, with Chromium installed). Recording also needs ffmpeg.
+To verify ingestion or the worker's commands, use the `verify-civic-worker` skill.
+
+Prerequisites: Go, Node 26, pnpm, `make install` done in this checkout, Docker or a local Postgres, and Playwright 1.61 or later resolvable from Node (`require("playwright")`, with Chromium installed). Recording also needs ffmpeg.
 
 ## 1. Select
 
@@ -18,7 +20,7 @@ node $V/scripts/verify-select.mjs [--base origin/main]
 It matches the changed files against each feature's `covers:` globs and prints one line per result:
 
 - `run <id> <script>`: run that script (step 3).
-- `read <id> <recipe>`: the feature has no script. Drive it by hand from its recipe, as `verify-civic-scanner` describes.
+- `read <id> <recipe>`: the feature has no script. Drive it by hand from its recipe, as Drive in `stack.md` describes.
 - `uncovered <path>`: a user-facing file no feature covers. Shared code such as `api/internal/httpapi/` is uncovered on purpose. Decide which features the change reaches, run those, and name them in the pull request. If the change adds a feature, add its feature file first (see `features/README.md`).
 
 Do not skip a selected feature because the change looks small.
@@ -26,18 +28,18 @@ Do not skip a selected feature because the change looks small.
 ## 2. Launch
 
 ```bash
-.claude/skills/verify-civic-scanner/scripts/civic-verify up            # prints RUN_ID, WEB_URL, EVIDENCE
-.claude/skills/verify-civic-scanner/scripts/civic-verify doctor <run-id>
+$V/scripts/civic-verify up            # prints RUN_ID, WEB_URL, EVIDENCE
+$V/scripts/civic-verify doctor <run-id>
 ```
 
-Never drive a run whose doctor fails. The stack itself is documented in `verify-civic-scanner`; read it only when something there fails.
+Never drive a run whose doctor fails. Read Launch and Doctor in `stack.md` only when one of them fails.
 
 ## 3. Run the script
 
 Use `OUT=$EVIDENCE/<id>`.
 
 ```bash
-node .claude/skills/verify-civic-scanner/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT"
+node $V/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT"
 ```
 
 It drives the feature in its own headless Chromium, prints each check, and writes `$OUT/script.json` and the screenshots it names. If a check fails, the feature is broken: stop and report the failing check and `$OUT/failure.png`.
@@ -50,7 +52,7 @@ A script that passes shows the feature works. It does not show the change did an
 
 ```bash
 node $V/scripts/verify-base.mjs up [--base origin/main]                # prints BASE_SHA, BASE_RUN_ID, BASE_WEB_URL
-node .claude/skills/verify-civic-scanner/features/<id>.mjs --web-url "$BASE_WEB_URL" --out "$OUT/base"
+node $V/features/<id>.mjs --web-url "$BASE_WEB_URL" --out "$OUT/base"
 node $V/scripts/verify-base.mjs compare "$OUT" "$OUT/base"
 node $V/scripts/verify-base.mjs down
 ```
@@ -61,7 +63,7 @@ Skip this step for a change that alters no behavior, such as a refactor, and say
 
 ## 5. Look
 
-Read every screenshot listed in `$OUT/script.json` and look at it as a visitor would: layout, alignment, overlap, truncated text, anything that reads wrong and that no check states. There are no numbered criteria for this step. If something looks off, open that page with the browser tool you have (see Drive in `verify-civic-scanner`), find out what is wrong, and report it. A problem you can state as an exact value becomes a check in the script.
+Read every screenshot listed in `$OUT/script.json` and look at it as a visitor would: layout, alignment, overlap, truncated text, anything that reads wrong and that no check states. There are no numbered criteria for this step. If something looks off, open that page with the browser tool you have (see Drive in `stack.md`), find out what is wrong, and report it. A problem you can state as an exact value becomes a check in the script.
 
 ## 6. Record, only when asked or when stills cannot show it
 
@@ -69,7 +71,7 @@ Record when the change is about motion or timing, or when the user or a reviewer
 
 ```bash
 node $V/scripts/verify-browser.mjs start "$OUT" --url "$WEB_URL"       # prints CDP_URL
-node .claude/skills/verify-civic-scanner/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT" --cdp "$CDP_URL"
+node $V/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT" --cdp "$CDP_URL"
 node $V/scripts/verify-browser.mjs stop "$OUT"
 node $V/scripts/package-evidence.mjs "$OUT"                            # video.mp4, preview.gif, timeline.md
 ```

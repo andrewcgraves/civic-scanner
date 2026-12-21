@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { DESKTOP, PHONE, run } from "../../verify/scripts/drive-lib.mjs";
+import { DESKTOP, PHONE, run } from "../scripts/drive-lib.mjs";
 
 const PAST_MEETING = "22222222-2222-4222-8222-222222222222";
 const OUTLINE = "On this page";

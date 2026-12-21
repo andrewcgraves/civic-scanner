@@ -12,7 +12,10 @@ const KEY = createHash("sha256").update(CHECKOUT).digest("hex").slice(0, 8);
 const BASE_DIR = join(HOME_DIR, "base");
 const BASE_CHECKOUT = join(BASE_DIR, KEY);
 const STATE = join(BASE_DIR, `${KEY}.json`);
-const CIVIC_VERIFY = join(".claude", "skills", "verify-civic-scanner", "scripts", "civic-verify");
+const LAUNCHERS = [
+  join(".claude", "skills", "verify", "scripts", "civic-verify"),
+  join(".claude", "skills", "verify-civic-scanner", "scripts", "civic-verify"),
+];
 
 const EXIT_NOT_PROVEN = 1;
 const EXIT_STACK_FAILED = 2;
@@ -30,6 +33,8 @@ const fail = (message) => {
   process.exit(EXIT_STACK_FAILED);
 };
 const git = (...args) => execFileSync("git", ["-C", CHECKOUT, ...args], { encoding: "utf8" }).trim();
+const baseLauncher = () =>
+  LAUNCHERS.map((path) => join(BASE_CHECKOUT, path)).find((path) => existsSync(path));
 const readState = () => (existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : null);
 
 function runIn(cwd, command, args, capture) {
@@ -51,7 +56,8 @@ function removeCheckout() {
 
 function down() {
   const state = readState();
-  if (state) runIn(BASE_CHECKOUT, join(BASE_CHECKOUT, CIVIC_VERIFY), ["down", state.runId], false);
+  const launcher = baseLauncher();
+  if (state && launcher) runIn(BASE_CHECKOUT, launcher, ["down", state.runId], false);
   removeCheckout();
   rmSync(STATE, { force: true });
 }
@@ -69,7 +75,8 @@ function up(args) {
   git("worktree", "add", "--detach", BASE_CHECKOUT, sha);
   writeFileSync(STATE, JSON.stringify({ sha, runId, checkout: BASE_CHECKOUT }, null, 2));
 
-  if (!existsSync(join(BASE_CHECKOUT, CIVIC_VERIFY))) {
+  const launcher = baseLauncher();
+  if (!launcher) {
     down();
     fail(`${sha.slice(0, 7)} has no civic-verify, so its stack cannot be started`);
   }
@@ -78,7 +85,7 @@ function up(args) {
     down();
     fail("pnpm install failed in the base checkout");
   }
-  const started = runIn(BASE_CHECKOUT, join(BASE_CHECKOUT, CIVIC_VERIFY), ["up", runId], true);
+  const started = runIn(BASE_CHECKOUT, launcher, ["up", runId], true);
   const webUrl = started.stdout.match(/^WEB_URL=(.+)$/m)?.[1];
   if (!started.ok || !webUrl) {
     down();

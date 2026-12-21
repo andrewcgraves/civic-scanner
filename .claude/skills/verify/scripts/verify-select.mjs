@@ -4,13 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FEATURES = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "verify-civic-scanner",
-  "features",
-);
+const FEATURES = join(dirname(fileURLToPath(import.meta.url)), "..", "features");
 const USER_FACING = [/^web\/src\//, /^api\/(cmd|internal)\//, /^api\/migrations\//, /^openapi\//];
 const NOT_BEHAVIOR = [/\.test\.tsx?$/, /_test\.go$/, /\.d\.ts$/, /\/test-support\//, /\/testdata\//];
 
