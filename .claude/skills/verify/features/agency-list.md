@@ -1,3 +1,11 @@
+---
+covers:
+  - web/src/app/page.tsx
+  - web/src/app/agencies/page.tsx
+  - web/src/components/agency-list.tsx
+  - web/src/components/agency-carousel.tsx
+---
+
 # Home and agency list
 
 The home page explains Agendawire and shows every agency it covers as a card in a carousel. `/agencies` lists the same agencies, and there an agency with no meetings yet carries a "Coming soon" badge. Each agency links to its own page.

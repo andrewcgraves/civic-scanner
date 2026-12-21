@@ -1,3 +1,8 @@
+---
+covers:
+  - web/src/app/agencies/[slug]/feed.xml/**
+---
+
 # Agency RSS feed
 
 Each agency page links an RSS feed of what happened at its meetings: agendas published, agendas changed, transcripts ready. The web app serves it at `/agencies/<slug>/feed.xml` by proxying the API's feed, so feed readers get `application/rss+xml`.

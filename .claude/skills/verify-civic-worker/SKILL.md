@@ -7,10 +7,10 @@ description: Drive the real Agendawire worker (the River job runner in api/cmd/w
 
 The worker is the part of Agendawire a visitor never sees directly. It checks each agency's public site, stores meetings, downloads and extracts agendas, and runs the paid steps (summaries, screening, audio, transcripts, webhook delivery). Operators reach it through two commands: `worker check-agency` and `worker set-role`. What the worker stores reaches visitors through the public site, so a worker proof ends on the site.
 
-This skill builds on the `verify-civic-scanner` stack and its helper. Read `.claude/skills/verify-civic-scanner/SKILL.md` for `up`, `doctor`, `fetch`, `sql`, the browser recipe and the proof standards. Everything below runs from the repo root:
+This skill builds on the `verify` skill's stack and its helper. Read `.claude/skills/verify/stack.md` for `up`, `doctor`, `fetch`, `sql`, the browser recipe and the proof standards. Everything below runs from the repo root:
 
 ```bash
-.claude/skills/verify-civic-scanner/scripts/civic-verify <command>
+.claude/skills/verify/scripts/civic-verify <command>
 ```
 
 Below it is written `civic-verify`.
@@ -41,15 +41,15 @@ With a worker started it adds two lines: the worker process is alive, and its lo
 - **Operator commands:** `civic-verify worker <run-id> <args...>` runs the run's `worker` binary with the run's `DATABASE_URL` and the same flags, exactly as `railway ssh ... /app/worker <args>` does in production. It prints stdout and stderr and exits with the command's own code.
 - **Jobs:** watch `civic-verify logs <run-id> worker`, or grep `~/.cache/civic-verify/<run-id>/logs/worker.log`. It is JSON, one object per line. Match on `"msg":"..."` and on the fields `agency_slug`, `job_id`, `trigger` (`manual` or `scheduled`) and `meeting_id`.
 - **Stored state:** `civic-verify sql <run-id> "<query>"` on `meetings`, `agenda_versions`, `users` and `river_job` (`kind`, `state`, `errors`).
-- **What a visitor sees:** `civic-verify fetch <run-id> web /agencies/<slug> <name>` and `/meetings/<id>`, or the browser pane recipe in the other skill.
+- **What a visitor sees:** `civic-verify fetch <run-id> web /agencies/<slug> <name>` and `/meetings/<id>`, or the browser pane recipe in `stack.md`.
 
 Read `features/README.md`, then the matching feature file.
 
 ## Evidence
 
-Evidence lands in `~/.cache/civic-verify/<run-id>/evidence/`, shared with the site skill. `worker` writes `worker-<time>-<pid>.cmd` (arguments, flags, time), `.out`, `.err` and `.exit`. `down` copies `worker.log` there.
+Evidence lands in `~/.cache/civic-verify/<run-id>/evidence/`, shared with the `verify` skill. `worker` writes `worker-<time>-<pid>.cmd` (arguments, flags, time), `.out`, `.err` and `.exit`. `down` copies `worker.log` there.
 
-Proof standards, on top of the site skill's:
+Proof standards, on top of the ones in `stack.md`:
 
 - Drive the operator path: the `worker` command and the running worker. Never insert `river_job` rows or call job code directly.
 - A job proof cites the log line with its `job_id` and `trigger`, the stored rows from `sql`, and the page that shows them. A log line alone proves nothing reached a visitor.
@@ -66,5 +66,5 @@ It stops the worker and its children (an `extract` subprocess while an agenda is
 
 ## Helpers
 
-- `.claude/skills/verify-civic-scanner/scripts/civic-verify`: `worker-up` and `worker` are the worker commands. The rest are shared with the site skill. Run it with no arguments for usage.
-- `.claude/skills/verify-civic-scanner/scripts/seed.sql`: seed rows, including the `set-role` user.
+- `.claude/skills/verify/scripts/civic-verify`: `worker-up` and `worker` are the worker commands. The rest are shared with the `verify` skill. Run it with no arguments for usage.
+- `.claude/skills/verify/scripts/seed.sql`: seed rows, including the `set-role` user.

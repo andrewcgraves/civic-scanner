@@ -74,7 +74,7 @@ pg_bin() {
   elif command -v initdb >/dev/null; then
     dirname "$(command -v initdb)"
   else
-    find /usr/lib/postgresql/*/bin -maxdepth 0 2>/dev/null | sort -V | tail -n 1
+    { find /usr/lib/postgresql/*/bin -maxdepth 0 2>/dev/null || true; } | sort -V | tail -n 1
   fi
 }
 

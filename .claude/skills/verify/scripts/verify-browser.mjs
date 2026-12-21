@@ -14,15 +14,17 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cdpPort } from "./cdp-port.mjs";
+
 const SCRIPT = fileURLToPath(import.meta.url);
 const OVERLAY = join(dirname(SCRIPT), "overlay.js");
-const DEFAULT_PORT = 9333;
 const VIEWPORT = { width: 1440, height: 900 };
 
 function usage() {
   console.error(`usage: verify-browser <command> <out-dir> [options]
-  start <out-dir> [--port 9333] [--url <start-url>] [--headed]
-                     launch one recorded Chromium with a CDP endpoint, the cursor overlay and an action log
+  start <out-dir> [--port <port>] [--url <start-url>] [--headed]
+                     launch one recorded Chromium with a CDP endpoint, the cursor overlay and an action log;
+                     the port defaults to this checkout's own, which its chrome-devtools MCP server also uses
   status <out-dir>   print the CDP URL and whether the browser is alive
   stop <out-dir>     stop recording, close the browser, keep video.webm and actions.jsonl`);
   process.exit(2);
@@ -74,7 +76,7 @@ async function portFree(port) {
 
 async function start(out, args) {
   mkdirSync(out, { recursive: true });
-  const port = Number(option(args, "--port", DEFAULT_PORT));
+  const port = Number(option(args, "--port", cdpPort()));
   if (existsSync(stateFile(out)) && alive(readState(out).pid)) {
     console.error(`verify-browser: a browser is already recording into ${out}`);
     process.exit(1);
@@ -112,7 +114,7 @@ async function start(out, args) {
 
 async function serve(out, args) {
   const { chromium } = loadPlaywright();
-  const port = Number(option(args, "--port", DEFAULT_PORT));
+  const port = Number(option(args, "--port", cdpPort()));
   const startUrl = option(args, "--url", "about:blank");
   const video = join(out, "video.webm");
   const actions = join(out, "actions.jsonl");

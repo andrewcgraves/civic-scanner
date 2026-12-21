@@ -7,18 +7,20 @@ import { basename, join } from "node:path";
 const USAGE = `usage: publish-evidence.mjs <evidence-dir> [--pr <number>] [--prefix <namespace>/] [--remote origin]
                             [--footer <markdown>] [--trailer <line>]... [--dry-run]
 
-Commits the recordings in <evidence-dir> (one subdirectory per runbook, or a single runbook's
-directory) to <prefix>pr-assets/<pr>, a branch with no history in common with the code that is never
-merged, then posts or updates one evidence comment on the pull request.`;
+Commits the evidence in <evidence-dir> (one subdirectory per feature, or a single feature's
+directory) to <prefix>pr-assets/<pr> (default prefix claude/), a branch with no history in common
+with the code that is never merged, then posts or updates one evidence comment on the pull request.`;
 
 const MARKER = "<!-- verify-evidence";
-const PUBLISHED = new Set(["video.mp4", "preview.gif", "script.json", "actions.jsonl"]);
+const PUBLISHED = new Set(["video.mp4", "preview.gif", "script.json", "proof.json", "actions.jsonl"]);
+const PUBLISHED_EXTENSIONS = [".md", ".png"];
+const MAX_INLINE_SCREENSHOTS = 8;
 const MAX_FILE_BYTES = 95 * 1024 * 1024;
 const MAX_COMMENT_CHARS = 60000;
 const NO_PREVIEW_DEPLOYS = '{"git":{"deploymentEnabled":false}}\n';
 
 function parseArgs(argv) {
-  const options = { prefix: "", remote: "origin", trailers: [], dryRun: false };
+  const options = { prefix: "claude/", remote: "origin", trailers: [], dryRun: false };
   const positional = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -83,19 +85,20 @@ function pullRequestNumber(repo) {
 }
 
 function sectionsOf(dir) {
-  const isSection = (path) => existsSync(join(path, "video.mp4")) || existsSync(join(path, "preview.gif"));
+  const isSection = (path) =>
+    ["script.json", "video.mp4", "preview.gif"].some((name) => existsSync(join(path, name)));
   if (isSection(dir)) return [{ name: basename(dir), path: dir }];
   const sections = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && isSection(join(dir, entry.name)))
     .map((entry) => ({ name: entry.name, path: join(dir, entry.name) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  if (sections.length === 0) fail(`no video.mp4 or preview.gif under ${dir}; run package-evidence.mjs first`);
+  if (sections.length === 0) fail(`no script.json, video.mp4 or preview.gif under ${dir}`);
   return sections;
 }
 
 function filesOf(section) {
   return readdirSync(section.path)
-    .filter((name) => PUBLISHED.has(name) || name.endsWith(".md"))
+    .filter((name) => PUBLISHED.has(name) || PUBLISHED_EXTENSIONS.some((ext) => name.endsWith(ext)))
     .filter((name) => {
       const size = statSync(join(section.path, name)).size;
       if (size <= MAX_FILE_BYTES) return true;
@@ -118,13 +121,29 @@ function videoLength(path) {
   }
 }
 
-function scriptedSummary(path) {
-  if (!existsSync(path)) return null;
-  const result = JSON.parse(readFileSync(path, "utf8"));
+function readJson(path) {
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+}
+
+function scriptedSummary(result) {
+  if (!result) return null;
   const checks = result.checks ?? [];
   const failed = checks.filter((check) => !check.ok).map((check) => `\`${check.id}\``);
   const passed = checks.length - failed.length;
   return `${passed} of ${checks.length} passed${failed.length ? `; failed: ${failed.join(", ")}` : ""}`;
+}
+
+function proofSummary(proof) {
+  if (!proof) return null;
+  return `${proof.proven ? "proven" : "not proven"}: ${String(proof.verdict ?? "").replace(/\|/g, "\\|")}`;
+}
+
+function screenshotsOf(result, files) {
+  const listed = (result?.screenshots ?? []).filter((shot) => files.has(shot.file));
+  const unlisted = [...files]
+    .filter((name) => name.endsWith(".png") && !listed.some((shot) => shot.file === name))
+    .map((file) => ({ file }));
+  return [...listed, ...unlisted];
 }
 
 function exploreSummary(path) {
@@ -184,7 +203,7 @@ function commentBody({ repo, branch, commit, head, sections, footer }) {
     `${MARKER} branch=${branch} commit=${commit} -->`,
     "## Verify evidence",
     "",
-    `Published from ${head}. One recording per runbook, with a \`SCRIPT\` or \`AGENT\` badge on every action. The files are on [\`${branch}\`](${base}/tree/${branch}), which shares no history with the code, is never merged, and is deleted when this pull request closes.`,
+    `Published from ${head}. The files are on [\`${branch}\`](${base}/tree/${branch}), which shares no history with the code, is never merged, and is deleted when this pull request closes.`,
   ];
   for (const section of sections) {
     const files = new Set(section.files);
@@ -193,7 +212,8 @@ function commentBody({ repo, branch, commit, head, sections, footer }) {
       links.push(`[Full video (MP4${videoLength(join(section.path, "video.mp4"))})](${blob(`${section.name}/video.mp4`)})`);
     }
     if (files.has("timeline.md")) links.push(`[timeline](${blob(`${section.name}/timeline.md`)})`);
-    if (files.has("script.json")) links.push(`[scripted checks](${blob(`${section.name}/script.json`)})`);
+    if (files.has("script.json")) links.push(`[checks](${blob(`${section.name}/script.json`)})`);
+    if (files.has("proof.json")) links.push(`[proof against the base](${blob(`${section.name}/proof.json`)})`);
     if (files.has("explore.md")) links.push(`[explore results](${blob(`${section.name}/explore.md`)})`);
     for (const name of section.files) {
       if (name.endsWith(".md") && !["timeline.md", "explore.md"].includes(name)) {
@@ -203,13 +223,26 @@ function commentBody({ repo, branch, commit, head, sections, footer }) {
     parts.push("", `### \`${section.name}\``, "");
     if (files.has("preview.gif")) parts.push(`![${section.name}](${raw(`${section.name}/preview.gif`)})`, "");
     if (links.length) parts.push(links.join(" · "), "");
-    const scripted = scriptedSummary(join(section.path, "script.json"));
+    const result = readJson(join(section.path, "script.json"));
+    const scripted = scriptedSummary(result);
+    const proof = proofSummary(readJson(join(section.path, "proof.json")));
     const explored = exploreSummary(join(section.path, "explore.md"));
-    if (scripted || explored) {
+    if (scripted || proof || explored) {
       parts.push("| Part | Result |", "|---|---|");
-      if (scripted) parts.push(`| Scripted | ${scripted} |`);
+      if (scripted) parts.push(`| Checks | ${scripted} |`);
+      if (proof) parts.push(`| Against the base | ${proof} |`);
       if (explored) parts.push(`| Explore | ${explored} |`);
       parts.push("");
+    }
+    const shots = screenshotsOf(result, files);
+    if (shots.length) {
+      const images = shots
+        .slice(0, MAX_INLINE_SCREENSHOTS)
+        .map((shot) => `${shot.step ? `**${shot.step}**\n\n` : ""}<img src="${raw(`${section.name}/${shot.file}`)}" width="640" alt="${shot.file}">`);
+      const more = shots.length > MAX_INLINE_SCREENSHOTS ? [`${shots.length - MAX_INLINE_SCREENSHOTS} more on the branch.`] : [];
+      const block = [...images, ...more].join("\n\n");
+      if (files.has("preview.gif")) parts.push("<details><summary>Screenshots</summary>", "", block, "", "</details>", "");
+      else parts.push(block, "");
     }
     const timeline = timelineRows(join(section.path, "timeline.md"));
     if (timeline) parts.push("<details><summary>Timeline</summary>", "", timeline, "", "</details>");

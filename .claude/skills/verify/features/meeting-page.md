@@ -1,3 +1,9 @@
+---
+covers:
+  - web/src/app/meetings/[id]/**
+script: meeting-page.mjs
+---
+
 # Meeting page
 
 A meeting page shows the meeting's title, agency and time, a timeline of where the meeting is (agenda found, revised, meeting, recording, transcript), one line of links (recording, original agenda, the agency's meeting page) and one AI note. Before a transcript the agenda comes first; once the recording has a transcript, "What happened" and the transcript lead and the agenda is folded at the end. A meeting without an agenda says so, and an unknown id is a 404.
@@ -30,6 +36,7 @@ Preconditions:
 - **Agenda and summary.** `link "Original agenda"` has `href="https://www.metro.net/about/board/verify-seed-agenda.pdf"`, and `region` "Agenda" shows "Verify seed summary: the board will vote on a fare capping pilot and bus lane enforcement." with no "Written by AI" note.
 - **Recording.** `region` "Recording and transcript" shows "No recording yet".
 - **Recording first.** On meeting `2222…`, `region` "What happened" comes before `region` "Transcript", and `region` "Agenda" is last with a closed "Show agenda". The timeline reads "Agenda found", "Revised, version 2", "Meeting held", "Recording found" and "Transcript and summary", the last marked `aria-current="step"`.
+- **Script.** `meeting-page.mjs` drives `meeting-open-from-agency` from the home page and `meeting-outline` at desktop and phone widths, and its check ids name what it proves. Drive the other sub-features by hand.
 - **Outline.** On meeting `2222…` at 1280px wide, `navigation "On this page"` links `#what-happened`, `#recording-1-transcript`, the times `0:00` to `2:15:00`, then `#agenda`. Scroll to a time and its link gets `aria-current="location"`.
 - **Cancelled.** On meeting `6666…`, the timeline ends at "Cancelled" with a date, and the page says "LA Metro cancelled this meeting."
 - **Unknown id.** `civic-verify fetch <run-id> web /meetings/00000000-0000-4000-8000-000000000000 unknown-meeting` returns 404.
@@ -39,3 +46,4 @@ Preconditions:
 
 - Summaries, agenda change notes, recordings and transcripts are produced by the worker, which a run never starts. To show a state the seed lacks (a revised agenda, a transcript), add rows to `scripts/seed.sql`. If you can't, report the journey as blocked by that precondition.
 - An id that is not a UUID is a 404 from the web app before the API is called, so it does not prove the API's 404.
+- The round "N" badge at the bottom left of a screenshot is the `next dev` indicator, not part of the page.

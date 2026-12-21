@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
+const MAX_BYTES = { "video.mp4": 3_000_000, "preview.gif": 5_000_000 };
 
 const out = resolve(process.argv[2] ?? "");
 if (!process.argv[2] || !existsSync(join(out, "video.webm"))) {
@@ -50,6 +52,18 @@ writeFileSync(
   join(out, "timeline.md"),
   ["| Time | Who | What | URL |", "| --- | --- | --- | --- |", ...rows, ""].join("\n"),
 );
+
+const megabytes = (bytes) => `${(bytes / 1_000_000).toFixed(1)} MB`;
+const oversize = Object.entries(MAX_BYTES)
+  .map(([file, limit]) => ({ file, limit, size: statSync(join(out, file)).size }))
+  .filter(({ size, limit }) => size > limit);
+for (const { file, size, limit } of oversize) {
+  console.error(`package-evidence: ${file} is ${megabytes(size)}, over the ${megabytes(limit)} limit`);
+}
+if (oversize.length > 0) {
+  console.error("package-evidence: record fewer steps; do not raise the limits");
+  process.exit(1);
+}
 
 console.log(`VIDEO_MP4=${join(out, "video.mp4")}`);
 console.log(`PREVIEW_GIF=${join(out, "preview.gif")}`);

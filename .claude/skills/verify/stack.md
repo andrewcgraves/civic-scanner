@@ -1,16 +1,13 @@
----
-name: verify-civic-scanner
-description: Drive the real Agendawire stack (Go API + Next.js web on a disposable Postgres) the way a visitor does, and capture proof. Use to prove a change to the public site, the API, migrations or seed-visible data works end to end, not just in unit tests.
----
+# The verification stack
 
-# Verify Agendawire
+Read this when a run will not start, when you drive a feature by hand, or when you need the proof standards. The loop itself is in `SKILL.md`.
 
 Agendawire's user surface is the public website: the home page, `/agencies`, `/agencies/<slug>`, `/meetings/<id>` and `/agencies/<slug>/feed.xml`. The web app renders each page on the server from the Go API (`/v1/...`), which reads Postgres. Signed-in pages (dashboard, subscriptions, billing, suggest an agency, admin) need a WorkOS tenant and cannot be driven locally; see `features/signed-in.md`.
 
 Everything below goes through one helper, run from the repo root:
 
 ```bash
-.claude/skills/verify-civic-scanner/scripts/civic-verify <command>
+.claude/skills/verify/scripts/civic-verify <command>
 ```
 
 Below it is written `civic-verify`.
@@ -64,7 +61,7 @@ Read the database through `civic-verify sql <run-id> "<query>"`. It saves the qu
 
 Logs: `civic-verify logs <run-id> api` or `civic-verify logs <run-id> web`.
 
-The feature map in `features/` holds the per-feature recipes. Read `features/README.md` first.
+The feature map in `features/` holds the per-feature recipes. Read `features/README.md` first. A feature with a `script` in its frontmatter is driven by that script, as `SKILL.md` describes.
 
 ## Evidence
 

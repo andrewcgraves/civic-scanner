@@ -68,7 +68,7 @@ jobs:
               - 'api/**'
               - 'web/**'
               - 'openapi/**'
-              - '.claude/skills/verify-civic-scanner/**'
+              - '.claude/skills/verify/**'
               - '.github/scripts/smoke.sh'
             migrations:
               - *ci

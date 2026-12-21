@@ -31,7 +31,21 @@ This directory is the maintained source for verifying what a visitor to Agendawi
 
 ## Feature entry contract
 
-Each feature file starts with an H1 title and one paragraph describing the user-visible behavior, then exactly four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with civic-verify`, `Gotchas`.
+Each feature file starts with frontmatter, then an H1 title and one paragraph describing the user-visible behavior, then exactly four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with civic-verify`, `Gotchas`.
+
+The frontmatter tells `scripts/verify-select.mjs` when a change should rerun the feature:
+
+```yaml
+---
+covers:
+  - <glob of a source path whose change this feature's proof covers>
+script: <feature>.mjs
+---
+```
+
+- `covers` lists only the files that render this feature, so a pass means the changed file was exercised. Globs use `**` and `*`; brackets are literal, so `web/src/app/meetings/[id]/**` matches the route folder. A file that no feature covers is reported as `uncovered`, which is the intended result for shared code such as `api/internal/httpapi/`: decide which features it reaches and drive those.
+- `script` is optional. It names a Playwright script beside the feature file that drives the feature and checks every result that has an exact expected value. It uses `scripts/drive-lib.mjs` (`goto`, `chapter`, `click`, `viewport`, `shot`, `check`) and saves a screenshot with `shot` at each state worth looking at; pass `shot` a locator to center that element first. The feature file names the sub-features the script drives and does not repeat its steps.
+- When a script exists, add a check to it for behavior a change adds or fixes. `verify-base` proves the change by showing that check fail on the merge base.
 
 ## Features
 
