@@ -140,8 +140,12 @@ lint-scripts: $(SHELLCHECK) $(ACTIONLINT) ## shellcheck the shell scripts, actio
 	$(SHELLCHECK) --exclude=SC1090 .github/scripts/*.sh .githooks/* .claude/hooks/*.sh $$(grep -lE '^#!.*\b(ba)?sh\b' .claude/skills/*/scripts/*)
 	$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
 
+.PHONY: lint-evidence
+lint-evidence: ## Fail if verify recordings (videos, GIFs, action logs) are committed
+	.github/scripts/check-evidence.sh
+
 .PHONY: lint
-lint: openapi-lint lint-migrations lint-api lint-web lint-comments lint-scripts ## Run every linter
+lint: openapi-lint lint-migrations lint-api lint-web lint-comments lint-scripts lint-evidence ## Run every linter
 
 .PHONY: build
 build: build-api build-web ## Build api and web

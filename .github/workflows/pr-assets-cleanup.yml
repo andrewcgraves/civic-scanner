@@ -1,0 +1,44 @@
+name: Pull request evidence cleanup
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pr-assets-${{ github.event.pull_request.number }}
+
+jobs:
+  delete-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete the evidence branch and mark the evidence comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          comments="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq '.[] | select((.body | startswith("<!-- verify-evidence branch=")) and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")) | [.id, (.body | capture("branch=(?<b>[^ ]+)").b)] | @tsv')"
+          if [ -z "$comments" ]; then
+            echo "No evidence comment on this pull request."
+            exit 0
+          fi
+          while IFS=$'\t' read -r id branch; do
+            if ! [[ "$branch" =~ ^([A-Za-z0-9._-]+/)*pr-assets/${PR_NUMBER}$ ]]; then
+              echo "::warning::Comment $id names $branch, which is not this pull request's evidence branch; leaving it."
+              continue
+            fi
+            if gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" >/dev/null 2>&1; then
+              echo "Deleted $branch."
+            else
+              echo "$branch was already gone."
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq '.body' \
+              | jq -Rs --arg branch "$branch" '{body: ("> [!NOTE]\n> The recordings were deleted with `" + $branch + "` when this pull request closed, so the images and links below no longer work.\n\n" + .)}' \
+              | gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" --input - >/dev/null \
+              || echo "::warning::Could not mark comment $id."
+          done <<<"$comments"

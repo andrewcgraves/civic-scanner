@@ -32,7 +32,7 @@ Use `OUT=$EVIDENCE/<runbook-id>`.
 
 1. `node $V/scripts/verify-browser.mjs start "$OUT" --url "$WEB_URL"` starts one Chromium with a CDP endpoint on `127.0.0.1:9333`, an overlay that draws the cursor, a ripple on every click and a caption naming each action, and an action log. It records the whole session to `$OUT/video.webm`. One recorded browser at a time per port; pass `--port` to run another, and `--headed` to watch it locally.
 2. `node $V/runbooks/<id>.mjs http://127.0.0.1:9333 "$WEB_URL" "$OUT"` runs the scripted part. It stops at the runbook's handoff state and writes `$OUT/script.json`. If it fails, the journey is broken: stop, report the failing check, do not explore.
-3. Explore the rest with the Chrome DevTools MCP server (`chrome-devtools`, attached to the same browser through `.mcp.json` and `.cursor/mcp.json`). Follow the runbook's Explore section. First call `evaluate_script` with `() => window.__verifyOverlay.setSource("agent")` so captions say who acted. Before each action, narrate it: `evaluate_script` with `() => window.__verifyOverlay.note("Checking ...")`. Act with `take_snapshot` and `click`, `fill` or `press_key` by uid, never `click_at` coordinates. Call `hover` on the same uid before each `click`: the MCP click moves and presses in one instant, so without the hover the video shows the click before the cursor gets there. Check each pass criterion with `evaluate_script` or `take_snapshot` and record the result.
+3. Explore the rest with the Chrome DevTools MCP server (`chrome-devtools`, attached to the same browser through `.mcp.json` and `.cursor/mcp.json`). Follow the runbook's Explore section. First call `evaluate_script` with `() => window.__verifyOverlay.setSource("agent")` so captions say who acted. Before each action, narrate it: `evaluate_script` with `() => window.__verifyOverlay.note("Checking ...")`. Act with `take_snapshot` and `click`, `fill` or `press_key` by uid, never `click_at` coordinates. Call `hover` on the same uid before each `click`: the MCP click moves and presses in one instant, so without the hover the video shows the click before the cursor gets there. Check each pass criterion with `evaluate_script` or `take_snapshot`, and write the results to `$OUT/explore.md` as a table whose last column is `pass`, `fail` or `not run`, one row per criterion.
 4. `node $V/scripts/verify-browser.mjs stop "$OUT"`, then `node $V/scripts/package-evidence.mjs "$OUT"` to write `video.mp4`, `preview.gif` and `timeline.md`.
 
 If the `chrome-devtools` server is not loaded (MCP servers load when a session starts, once approved), do not switch to another browser tool: the Claude browser pane and Cursor's browser drive a different, unrecorded browser. Report the Explore criteria as not run, never as passed.
@@ -45,7 +45,15 @@ Without Playwright, DevTools MCP can record on its own: `navigate_page` with `in
 
 For anything that reads or writes data, confirm it through a second, read-only view: `civic-verify fetch <run-id> api ...` or `civic-verify sql`. Then `civic-verify down <run-id>`; the evidence directory survives.
 
-In the pull request's `## Verification`, for each runbook: the scripted checks from `script.json`, each Explore criterion with pass or fail, the preview GIF, links to the MP4 and `timeline.md`, and any `uncovered` files. Pull requests are public: record only seed data. A criterion you could not run is reported as not run, with the reason.
+Publish the recordings once the pull request exists:
+
+```bash
+node $V/scripts/publish-evidence.mjs "$EVIDENCE" [--pr <number>] [--prefix <namespace>/] [--footer <markdown>]
+```
+
+It commits every runbook directory's `video.mp4`, `preview.gif`, `script.json`, `actions.jsonl` and Markdown files to `pr-assets/<number>`, a branch with no history in common with the code that is never merged, then posts or updates one evidence comment on the pull request with the GIF, links and pass counts. Run it again after a new run to update the same comment. A cleanup workflow deletes the branch when the pull request closes. `--prefix` puts the branch under a namespace your tool may push to, such as `claude/`; `--footer` appends the attribution your tool's rules require. It needs `gh` signed in with write access. Never commit recordings to the code branch: `make lint-evidence` fails on them.
+
+In the pull request's `## Verification`, for each runbook: the scripted checks, each Explore criterion with pass or fail, a link to the evidence comment, and any `uncovered` files. Pull requests are public: record only seed data. A criterion you could not run is reported as not run, with the reason.
 
 ## Rules
 
