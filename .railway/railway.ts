@@ -45,6 +45,7 @@ export default defineRailway(() => {
       WEBHOOK_SECRET_KEY: preserve(),
       WEBHOOK_SECRET_KEY_PREVIOUS: preserve(),
       POSTHOG_API_KEY: preserve(),
+      VISITOR_ADDRESS_SECRET: preserve(),
     },
   });
 

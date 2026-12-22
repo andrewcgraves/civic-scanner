@@ -1,4 +1,5 @@
-import { apiBaseUrl } from "@/lib/api/config";
+import { apiBaseUrl, visitorAddressSecret } from "@/lib/api/config";
+import { visitorHeaders } from "@/lib/api/visitor";
 import { isSlug } from "@/lib/ids";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,9 @@ async function proxyFeed(
     return plainResponse(method, 404, "Not found");
   }
 
-  const upstreamHeaders = new Headers();
+  const upstreamHeaders = new Headers(
+    visitorHeaders(request.headers, visitorAddressSecret()),
+  );
   const ifNoneMatch = request.headers.get("if-none-match");
   if (ifNoneMatch !== null) {
     upstreamHeaders.set("if-none-match", ifNoneMatch);

@@ -1124,10 +1124,12 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user already has as many submissions awaiting review as one user may have. `code` is `submission_limit_reached`. Waiting does not help; the limit frees up as submissions are reviewed. */
+    /** @description The user already has as many submissions awaiting review as one user may have. `code` is `submission_limit_reached`. Waiting does not help; the limit frees up as submissions are reviewed. Too many requests from one address are also a 429, with `code` `rate_limited` and a `Retry-After` (see `RateLimited`). */
     SubmissionLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
+        /** @description Seconds until a request from this address is allowed again. */
+        "Retry-After"?: number;
         [name: string]: unknown;
       };
       content: {
@@ -1164,17 +1166,19 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user already has 25 subscriptions. `code` is `subscription_limit_reached`; deleting one frees a place. */
+    /** @description The user already has 25 subscriptions. `code` is `subscription_limit_reached`; deleting one frees a place. Too many requests from one address are also a 429, with `code` `rate_limited` and a `Retry-After` (see `RateLimited`). */
     WebhookSubscriptionLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
+        /** @description Seconds until a request from this address is allowed again. */
+        "Retry-After"?: number;
         [name: string]: unknown;
       };
       content: {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user has queued 10 tests in the last minute. `code` is `test_limit_reached`; `Retry-After` says when the next one is allowed. */
+    /** @description The user has queued 10 tests in the last minute. `code` is `test_limit_reached`; `Retry-After` says when the next one is allowed. Too many requests from one address are also a 429, with `code` `rate_limited` (see `RateLimited`). */
     WebhookTestLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
@@ -1209,6 +1213,18 @@ export interface components {
     /** @description The agency cannot be reviewed as asked. `code` is `not_pending` when it has already been approved or rejected, and `slug_taken` when another agency already has the slug. */
     ReviewConflict: {
       headers: {
+        "Cache-Control": components["headers"]["NoStore"];
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["Error"];
+      };
+    };
+    /** @description Too many requests came from one client address. `code` is `rate_limited`; `Retry-After` says how many seconds to wait. Every route but the health check and the Stripe webhook is limited per address, and submitting an agency, starting checkout, and queuing a webhook test have tighter limits of their own. */
+    RateLimited: {
+      headers: {
+        /** @description Seconds until a request from this address is allowed again. */
+        "Retry-After": number;
         "Cache-Control": components["headers"]["NoStore"];
         [name: string]: unknown;
       };
@@ -1300,6 +1316,7 @@ export interface operations {
         };
       };
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1334,6 +1351,7 @@ export interface operations {
       };
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1374,6 +1392,7 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1404,6 +1423,7 @@ export interface operations {
       304: components["responses"]["NotModified"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1434,6 +1454,7 @@ export interface operations {
       304: components["responses"]["NotModified"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1469,6 +1490,7 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1502,6 +1524,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1580,6 +1603,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1624,6 +1648,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["ReviewConflict"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1664,6 +1689,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["ReviewConflict"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1690,6 +1716,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["BillingConflict"];
+      429: components["responses"]["RateLimited"];
       502: components["responses"]["BillingFailed"];
       503: components["responses"]["BillingUnavailable"];
       /** @description Unexpected error. */
@@ -1717,6 +1744,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["BillingConflict"];
+      429: components["responses"]["RateLimited"];
       502: components["responses"]["BillingFailed"];
       503: components["responses"]["BillingUnavailable"];
       /** @description Unexpected error. */
@@ -1793,6 +1821,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1874,6 +1903,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1911,6 +1941,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1955,6 +1986,7 @@ export interface operations {
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["WebhookSubscriptionExists"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1994,6 +2026,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["WebhooksUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -2038,6 +2071,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -2122,6 +2156,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {

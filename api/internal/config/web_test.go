@@ -5,6 +5,7 @@ import "testing"
 func TestLoadWebUnsetIsEmpty(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("PUBLIC_WEB_URL", "")
+	t.Setenv("VISITOR_ADDRESS_SECRET", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -56,5 +57,26 @@ func TestLoadWebErrors(t *testing.T) {
 		if _, err := Load(); err == nil {
 			t.Errorf("PUBLIC_WEB_URL=%q: expected an error", value)
 		}
+	}
+}
+
+func TestLoadWebVisitorSecret(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	secret := "0123456789abcdef0123456789abcdef"
+	t.Setenv("VISITOR_ADDRESS_SECRET", " "+secret+" ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Web.VisitorSecret.Reveal() != secret {
+		t.Errorf("VisitorSecret = %q, want the trimmed value", cfg.Web.VisitorSecret.Reveal())
+	}
+}
+
+func TestLoadWebRejectsAShortVisitorSecret(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("VISITOR_ADDRESS_SECRET", "too-short")
+	if _, err := Load(); err == nil {
+		t.Error("expected an error for a visitor secret under 32 characters")
 	}
 }
