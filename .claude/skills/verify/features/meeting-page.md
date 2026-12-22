@@ -42,6 +42,27 @@ Preconditions:
 - **Unknown id.** `civic-verify fetch <run-id> web /meetings/00000000-0000-4000-8000-000000000000 unknown-meeting` returns 404.
 - **Second view.** `civic-verify fetch <run-id> api /meetings/11111111-1111-4111-8111-111111111111 api-meeting` returns the same title and summary.
 
+## Explore
+
+**Goals**
+
+- Reach each seeded meeting (upcoming `1111…`, held with a transcript `2222…`, cancelled `6666…`) from its agency page.
+- Use every "On this page" link and every "Jump to" time on meeting `2222…`.
+- Open and close "Show agenda" and, below 1024 px, the "On this page" disclosure.
+
+**Vary**
+
+- The order of the jumps, with wheel scrolling between them.
+- Switching between 1440 and 390 px while a section or the disclosure is open.
+- Keyboard only.
+
+**Rules**
+
+- After a jump, the URL's hash matches the link you used and its target is near the top of the window.
+- At most one rail entry has `aria-current="location"`, and it is the part in view.
+- The rail and the disclosure are never both visible.
+- The timeline marks exactly one step with `aria-current="step"`.
+
 ## Gotchas
 
 - Summaries, agenda change notes, recordings and transcripts are produced by the worker, which a run never starts. To show a state the seed lacks (a revised agenda, a transcript), add rows to `scripts/seed.sql`. If you can't, report the journey as blocked by that precondition.

@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Prove a change to Agendawire works the way a visitor sees it, on the real stack (Go API and Next.js web on a disposable Postgres), and produce the checks, screenshots and optional video for its pull request. Use before opening or updating a pull request that touches web/, api/, migrations or the seed, or when asked to verify, demo, record or drive the site end to end. Picks the features to run from the diff, runs each feature's script, proves it against the base branch, then has you look at the screenshots.
+description: Prove a change to Agendawire works the way a visitor sees it, on the real stack (Go API and Next.js web on a disposable Postgres), and produce the checks, screenshots and optional video for its pull request. Use before opening or updating a pull request that touches web/, api/, migrations or the seed, or when asked to verify, demo, record or drive the site end to end. Picks the features to run from the diff, runs each feature's script, proves it against the base branch, has you look at the screenshots, then has you explore each feature on a recorded browser through the chrome-devtools MCP server.
 ---
 
 # Verify
@@ -9,7 +9,7 @@ This file holds the loop. Each feature's recipe lives in `features/<id>.md`, wit
 
 To verify ingestion or the worker's commands, use the `verify-civic-worker` skill.
 
-Prerequisites: Go, Node 26, pnpm, `make install` done in this checkout, Docker or a local Postgres, and Playwright 1.61 or later resolvable from Node (`require("playwright")`, with Chromium installed). Recording also needs ffmpeg.
+Prerequisites: Go, Node 26, pnpm, `make install` done in this checkout, Docker or a local Postgres, and Playwright 1.61 or later resolvable from Node (`require("playwright")`, with Chromium installed). Packaging a video also needs ffmpeg.
 
 ## 1. Select
 
@@ -65,26 +65,50 @@ Skip this step for a change that alters no behavior, such as a refactor, and say
 
 Read every screenshot listed in `$OUT/script.json` and look at it as a visitor would: layout, alignment, overlap, truncated text, anything that reads wrong and that no check states. There are no numbered criteria for this step. If something looks off, open that page with the browser tool you have (see Drive in `stack.md`), find out what is wrong, and report it. A problem you can state as an exact value becomes a check in the script.
 
-## 6. Record, only when asked or when stills cannot show it
+## 6. Explore on the recorded browser
 
-Record when the change is about motion or timing, or when the user or a reviewer asks for video.
+A script proves what someone wrote down. Exploring finds what nobody did: you drive the feature yourself, differently each run, and check its rules as you go. Do this for every selected feature whose file has an `## Explore` section, after its script passes or after you have driven its recipe by hand. A feature whose Explore section says it is explored over HTTP needs no browser: use `civic-verify fetch`, then write `explore.md` the same way.
 
 ```bash
 node $V/scripts/verify-browser.mjs start "$OUT" --url "$WEB_URL"       # prints CDP_URL
-node $V/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT" --cdp "$CDP_URL"
+```
+
+`verify-browser` starts one Chromium that records everything to `$OUT/video.webm`, with an overlay that draws the cursor, a ripple on every click and a caption naming each action, and an action log in `$OUT/actions.jsonl`. The `chrome-devtools` MCP server in `.mcp.json` and `.cursor/mcp.json` attaches to the same browser, because the CDP port is derived from the checkout's path. Two worktrees can do this at once.
+
+1. Call `evaluate_script` with `() => window.__verifyOverlay.setSource("agent")`, so captions and the log say the agent acted.
+2. Take up to 25 actions, unless the person asks for more: a hover, click, fill, key press, resize or navigation each. Work toward the feature's **Goals**, and change what its **Vary** list names: pick a different order, input, viewport or input device than the last run, and note what you picked. Act by uid from `take_snapshot`, never by coordinates, and `hover` before each `click` so the cursor reaches the target on the video. Take a snapshot only when you need a uid or need to see what changed; snapshots are the costly part.
+3. After each action that changes the page, check the baseline rules in `features/README.md` and the feature's own **Rules**.
+4. Stop at the budget or at the first broken rule. A broken rule is a finding. Keep the browser open long enough to capture it, then stop.
+
+```bash
 node $V/scripts/verify-browser.mjs stop "$OUT"
+```
+
+Write `$OUT/explore.md`: one line on what you varied, then a table with the columns `Rule`, `What you did` and `Result`, one row per rule, with `pass`, `fail` or `not run` as the last cell. Under a failure, list the last few actions that led to it; `actions.jsonl` has all of them. When a failure can be stated as an exact value, add it as a check to the feature's script in the same change, so it stays fixed.
+
+If the `chrome-devtools` server is not loaded (MCP servers load when a session starts, once approved), report Explore as not run. Do not switch to another browser tool: the Claude browser pane and Cursor's browser are different, unrecorded browsers.
+
+To put the script on the same video, run it against this browser before you explore:
+
+```bash
+node $V/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT" --cdp "$CDP_URL"
+```
+
+The script paces itself for the camera when it is given `--cdp`.
+
+Package the video only when the change is about motion or timing, when someone asks for video, or when a finding needs to be seen:
+
+```bash
 node $V/scripts/package-evidence.mjs "$OUT"                            # video.mp4, preview.gif, timeline.md
 ```
 
-`verify-browser` starts one Chromium with an overlay that draws the cursor, a ripple on every click and a caption naming each action. The script paces itself for the camera when it is given `--cdp`. `package-evidence` fails when `video.mp4` is over 3 MB or `preview.gif` is over 5 MB: record fewer steps instead of raising the limits.
-
-The CDP port is derived from the checkout's path, so two worktrees can record at once. The `chrome-devtools` MCP server in `.mcp.json` and `.cursor/mcp.json` attaches to the same port. Use it only to put something you drive yourself on the video: call `evaluate_script` with `() => window.__verifyOverlay.setSource("agent")`, then `hover` and `click` by uid. It loads when a session starts, so if it is absent, record the script alone. The Claude browser pane and Cursor's browser are different, unrecorded browsers.
+`package-evidence` fails when `video.mp4` is over 3 MB or `preview.gif` is over 5 MB: record fewer steps instead of raising the limits.
 
 ## 7. Confirm and report
 
 For anything that reads or writes data, confirm it through a second, read-only view: `civic-verify fetch <run-id> api ...` or `civic-verify sql`. Then `civic-verify down <run-id>`; the evidence directory survives.
 
-In the pull request's `## Verification`, for each feature: the checks from `script.json`, the verdict from `proof.json` or why there is none, what you saw in the screenshots, and any `uncovered` files with the features you ran for them.
+In the pull request's `## Verification`, for each feature: the checks from `script.json`, the verdict from `proof.json` or why there is none, what you saw in the screenshots, the results from `explore.md` with what you varied, and any `uncovered` files with the features you ran for them.
 
 Never commit evidence to the pull request's branch. Once the pull request exists, publish it:
 

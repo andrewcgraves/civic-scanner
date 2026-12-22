@@ -32,6 +32,10 @@ Preconditions:
 - **Confirm it is off.** `civic-verify fetch <run-id> web /dashboard dashboard` returns 404, because accounts are off without WorkOS.
 - **Everything else.** Not drivable. Report each sub-feature as unverified: precondition "WorkOS tenant and test user", and the command tried was the `fetch` above.
 
+## Explore
+
+Not drivable locally, for the same reason as the rest of this file. Report Explore as not run, with the precondition "WorkOS tenant and test user".
+
 ## Gotchas
 
 - Do not paste real WorkOS, Stripe or PostHog credentials into a run to get past this. Only a dedicated staging tenant and test user, supplied by the user for that purpose, would make these journeys verifiable.

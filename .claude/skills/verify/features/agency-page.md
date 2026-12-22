@@ -36,6 +36,26 @@ Preconditions:
 - **Unknown slug.** `civic-verify fetch <run-id> web /agencies/no-such-agency unknown-agency` returns 404.
 - **Second view.** `civic-verify fetch <run-id> api /agencies/la-metro/meetings api-la-metro-meetings` lists all three seed ids.
 
+## Explore
+
+**Goals**
+
+- Open each meeting row and come back, once with the browser's Back and once with the breadcrumb.
+- Open an agency with no meetings and a slug that doesn't exist.
+
+**Vary**
+
+- Which agency and which meeting.
+- Back or the breadcrumb.
+- 1440 px or 390 px wide.
+
+**Rules**
+
+- Each meeting row opens that meeting's page, and Back returns to the agency page.
+- Upcoming meetings are listed soonest first.
+- The "RSS feed" link points at `/agencies/<slug>/feed.xml` for the agency you are on.
+- An unknown slug shows the site's 404 page, not an error page.
+
 ## Gotchas
 
 - The dates are relative to the time `up` ran, so a run left up for more than a week moves the "upcoming" meeting into the past. Start a fresh run instead.

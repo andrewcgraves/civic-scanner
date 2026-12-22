@@ -29,6 +29,25 @@ Preconditions:
 - **Unknown slug.** `civic-verify fetch <run-id> web /agencies/no-such-agency/feed.xml feed-unknown` returns 404.
 - **Second view.** `civic-verify fetch <run-id> api /agencies/la-metro/feed.xml api-feed` returns the same document from the API.
 
+## Explore
+
+This feature is explored over HTTP with `civic-verify fetch`, not in the browser.
+
+**Goals**
+
+- Fetch the feed of every agency, and of a slug that doesn't exist.
+- Follow every item's `<link>`.
+
+**Vary**
+
+- The order of agencies, and fetching a feed before and after opening its agency page.
+
+**Rules**
+
+- Every known agency's feed answers 200 with `content-type: application/rss+xml`, even when it has no items.
+- Every item's `<link>` opens a meeting page that answers 200 and whose title matches the item's meeting.
+- An unknown slug answers 404.
+
 ## Gotchas
 
 - Feed items come from meeting events, which the worker writes in production. A meeting without events never appears in the feed, so an empty `<channel>` usually means a missing event, not a broken feed.

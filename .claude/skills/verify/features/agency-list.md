@@ -34,6 +34,25 @@ Preconditions:
 - **Agencies page.** Click the `link "Agencies"` with `href="/agencies"` in `navigation "Primary"`. The tab title becomes `Agencies | Agendawire` and six rows appear. HTTP: `civic-verify fetch <run-id> web /agencies agencies`.
 - **Second view.** `civic-verify fetch <run-id> api /agencies api-agencies` returns the same six slugs.
 
+## Explore
+
+**Goals**
+
+- Reach each of the six agencies from the home carousel and from `/agencies`.
+- Page the carousel to both ends and back, at 1440 px and at 390 px wide.
+
+**Vary**
+
+- Mouse or keyboard only (Tab and Enter).
+- The order of agencies, and whether you start on `/` or `/agencies`.
+- Resize between 1440 and 390 px partway through the carousel.
+
+**Rules**
+
+- "Scroll back" is disabled only at the start of the carousel, and "Scroll forward" only at the end.
+- Every agency link opens a page whose heading names that agency.
+- The home page shows no "Coming soon" badge. On `/agencies`, exactly the five agencies without meetings carry one.
+
 ## Gotchas
 
 - The rows are links only while the `agency-pages` flag is on. With the flag off they render as plain text with an external website link, and the agency pages return 404.
