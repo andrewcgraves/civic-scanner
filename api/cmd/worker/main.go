@@ -113,6 +113,10 @@ func run(ctx context.Context) error {
 	if cfg.Transcription.APIKey.IsSet() {
 		transcriber = transcribe.New(cfg.Transcription, transcribe.WithSplitter(media.NewSplitter(audio.Tool)))
 	}
+	var alerter jobs.Alerter
+	if cfg.QueueAlerts.URL.IsSet() {
+		alerter = jobs.URLAlerter{URL: cfg.QueueAlerts.URL.Reveal()}
+	}
 	var sealer *webhooks.Sealer
 	if cfg.Webhooks.Configured() {
 		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey, cfg.Webhooks.PreviousKey); err != nil {
@@ -134,6 +138,7 @@ func run(ctx context.Context) error {
 		SummaryTier:  llm.Tier(cfg.Summary.AgendaTier),
 		LLMTimeout:   cfg.LLM.Timeout,
 		Webhooks:     jobs.Webhooks{Sealer: sealer, Sender: webhooks.NewSender(cfg.Fetch.UserAgent), PublicWebURL: cfg.Web.PublicURL},
+		Alerter:      alerter,
 		Transcription: jobs.Transcription{
 			Client:          transcriber,
 			Model:           cfg.Transcription.Provider + "/" + cfg.Transcription.Model,
@@ -167,7 +172,8 @@ func run(ctx context.Context) error {
 		"pdf_extractor", pdfExtractor.Binary, "agenda_summary_tier", cfg.Summary.AgendaTier, "llm_configured", summarizer != nil, "llm_provider", cfg.LLM.Provider,
 		"audio_limit", audio.Tool.Limit, "ffmpeg", audio.Tool.FFmpeg, "yt_dlp", audio.Tool.YTDLP,
 		"storage_configured", cfg.Storage.Configured(), "transcription_configured", transcriber != nil,
-		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns, "health_port", cfg.WorkerHealth.Port)
+		"webhooks_configured", sealer != nil, "db_max_conns", pool.Config().MaxConns, "health_port", cfg.WorkerHealth.Port,
+		"queue_alert_url_configured", alerter != nil)
 	if _, err := os.Stat(pdfExtractor.Binary); err != nil {
 		logger.WarnContext(ctx, "pdf extractor not found: PDF agendas will be cancelled; build it next to the worker or set EXTRACT_PDF_BINARY",
 			"pdf_extractor", pdfExtractor.Binary, "error", err)

@@ -55,6 +55,7 @@ type Config struct {
 	WebhookQueue   string
 	Queue          string
 	NoPeriodicJobs bool
+	Alerter        Alerter
 }
 
 func (c Config) withDefaults(logger *slog.Logger, st *store.Store) Config {
@@ -283,6 +284,17 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		clock:   cfg.Clock,
 		enabled: cfg.Enabled,
 	})
+	river.AddWorker(workers, &MeasureQueuesWorker{
+		logger: logger,
+		store:  st,
+		clock:  cfg.Clock,
+		thresholds: map[string]queueThreshold{
+			cfg.Queue:        defaultQueueThreshold,
+			cfg.AudioQueue:   audioQueueThreshold,
+			cfg.WebhookQueue: webhookQueueThreshold,
+		},
+		alerter: cfg.Alerter,
+	})
 
 	var periodic []*river.PeriodicJob
 	if !cfg.NoPeriodicJobs {
@@ -325,6 +337,11 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 			attemptRetention,
 			periodicWebhookAttemptRetention(attemptRetention, cfg.Clock, cfg.Queue),
 			&river.PeriodicJobOpts{ID: DeleteOldWebhookAttemptsArgs{}.Kind(), RunOnStart: true},
+		))
+		periodic = append(periodic, river.NewPeriodicJob(
+			river.PeriodicInterval(queueMeasureInterval),
+			periodicQueueMeasure(cfg.Clock, cfg.Queue),
+			&river.PeriodicJobOpts{ID: MeasureQueuesArgs{}.Kind(), RunOnStart: true},
 		))
 	}
 

@@ -30,6 +30,7 @@ type Config struct {
 	Webhooks      Webhooks
 	Telemetry     Telemetry
 	WorkerHealth  WorkerHealth
+	QueueAlerts   QueueAlerts
 }
 
 func Load() (Config, error) {
@@ -95,6 +96,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.WorkerHealth, err = loadWorkerHealth(); err != nil {
+		return Config{}, err
+	}
+	if cfg.QueueAlerts, err = loadQueueAlerts(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
