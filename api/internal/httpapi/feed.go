@@ -3,8 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"net/http"
 	"strings"
@@ -14,10 +12,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
-const (
-	feedCacheControl  = "public, max-age=300"
-	feedETagHashBytes = 16
-)
+const feedCacheControl = "public, max-age=300"
 
 func WithPublicWebURL(webURL string) HandlerOption {
 	return func(h *Handler) { h.webURL = webURL }
@@ -55,8 +50,7 @@ func (h *Handler) loadFeed(ctx context.Context, slug string) (renderedFeed, erro
 	if err != nil {
 		return renderedFeed{}, err
 	}
-	sum := sha256.Sum256(body)
-	return renderedFeed{body: body, etag: `"` + hex.EncodeToString(sum[:feedETagHashBytes]) + `"`}, nil
+	return renderedFeed{body: body, etag: bodyETag(body)}, nil
 }
 
 func etagMatches(header, etag string) bool {
