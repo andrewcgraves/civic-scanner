@@ -59,6 +59,7 @@ func (h *Handler) PreviewWebhookTemplate(ctx context.Context, req v1.PreviewWebh
 		h.logger.ErrorContext(ctx, "build webhook preview event failed", "error", err, "user_id", user.ID)
 		return v1.PreviewWebhookTemplatedefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
+	event.Message = webhooks.SampleMessage
 	body, err := template.Render(event)
 	if errors.Is(err, webhooks.ErrRenderedTemplateTooLarge) {
 		return v1.PreviewWebhookTemplate400JSONResponse{InvalidWebhookSubscriptionJSONResponse: invalidWebhook(webhooks.TemplateTooLarge, err.Error())}, nil
