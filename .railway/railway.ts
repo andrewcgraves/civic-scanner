@@ -60,7 +60,6 @@ export default defineRailway(() => {
       dockerfilePath: "Dockerfile.worker",
       watchPatterns: ["/api/**"],
     },
-    preDeploy: "/app/migrate up",
     deploy: {
       preDeployTimeoutSeconds: 300,
       drainingSeconds: 30,

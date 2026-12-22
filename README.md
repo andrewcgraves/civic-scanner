@@ -65,7 +65,7 @@ The `migrations-compat` CI job runs the base branch's integration tests against 
 
 Merging to `main` deploys:
 
-- **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). Each runs `/app/migrate up` before deploying and waits for CI.
+- **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). The API runs `/app/migrate up` before deploying; the worker waits at startup until the schema is current. Both wait for CI.
 - **Web on Vercel** at https://agendawire.app (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
 
 When Railway reports a successful production deploy, the `Deploy check` workflow checks that production `/v1/healthz` is healthy at that commit and the home page loads. It skips until the `PRODUCTION_API_BASE_URL` (with `/v1`) and `PRODUCTION_WEB_URL` repository variables are set.
