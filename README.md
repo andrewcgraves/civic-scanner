@@ -81,6 +81,8 @@ railway ssh --service civic-scanner-worker -- /app/worker check-agency la-metro
 railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 ```
 
+**Daily check heartbeat.** Set `INGEST_HEARTBEAT_URL` on `civic-scanner-worker` to a dead-man's-switch URL; the worker sends it a GET after each completed daily agency check, and the service alerts when a day is missed.
+
 **Rotating the webhook key.** On `civic-scanner`, move the old `WEBHOOK_SECRET_KEY` to `WEBHOOK_SECRET_KEY_PREVIOUS` and set a new key. Once both services have redeployed, run `railway ssh --service civic-scanner-worker -- /app/worker reseal-webhook-secrets`, then remove `WEBHOOK_SECRET_KEY_PREVIOUS` when it exits 0.
 
 **Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`) to the `paid-plan-granted` flag in PostHog.

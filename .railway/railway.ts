@@ -82,6 +82,7 @@ export default defineRailway(() => {
       ANTHROPIC_API_KEY: preserve(),
       AI_GATEWAY_API_KEY: preserve(),
       FIRECRAWL_API_KEY: preserve(),
+      INGEST_HEARTBEAT_URL: preserve(),
       WEBHOOK_SECRET_KEY: "${{civic-scanner.WEBHOOK_SECRET_KEY}}",
       WEBHOOK_SECRET_KEY_PREVIOUS: "${{civic-scanner.WEBHOOK_SECRET_KEY_PREVIOUS}}",
       STORAGE_ENDPOINT: "${{audio.ENDPOINT}}",

@@ -36,6 +36,7 @@ type Config struct {
 	Extractor      TextExtractor
 	Clock          clock.Clock
 	CheckHourUTC   int
+	Heartbeat      Heartbeat
 	AgendaGrace    time.Duration
 	Enabled        featureflags.Func
 	FollowUp       FollowUp
@@ -272,10 +273,11 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		enabled:  cfg.Enabled,
 	})
 	river.AddWorker(workers, &EnqueueAgencyChecksWorker{
-		logger:  logger,
-		store:   st,
-		enabled: cfg.Enabled,
-		queue:   cfg.Queue,
+		logger:    logger,
+		store:     st,
+		enabled:   cfg.Enabled,
+		queue:     cfg.Queue,
+		heartbeat: cfg.Heartbeat,
 	})
 	river.AddWorker(workers, &DeleteOldWebhookAttemptsWorker{
 		logger:  logger,
