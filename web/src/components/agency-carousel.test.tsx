@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { agency } from "@/test-support/api";
 
@@ -20,6 +20,32 @@ const NO_WEBSITE = agency({
 });
 
 describe("AgencyCarousel", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([true, false])(
+    "keeps the looped copies out of the tab order and accessibility tree (agency pages %s)",
+    (linkToAgencyPages) => {
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(
+        256,
+      );
+      const { container } = render(
+        <AgencyCarousel
+          agencies={[SBCTA]}
+          linkToAgencyPages={linkToAgencyPages}
+        />,
+      );
+
+      expect(screen.getAllByRole("link")).toHaveLength(1);
+      const copies = container.querySelectorAll("li[aria-hidden] a");
+      expect(copies).toHaveLength(2);
+      for (const copy of copies) {
+        expect(copy).toHaveAttribute("tabindex", "-1");
+      }
+    },
+  );
+
   it("shows the short name, website and full name on each card", () => {
     render(<AgencyCarousel agencies={[SBCTA]} linkToAgencyPages />);
 

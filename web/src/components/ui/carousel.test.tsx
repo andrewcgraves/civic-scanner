@@ -1,104 +1,236 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Carousel } from "./carousel";
 
-function renderCarousel() {
-  render(
-    <Carousel title="Agencies" listLabel="Agency cards">
-      <li>One</li>
-      <li>Two</li>
-    </Carousel>,
+const PADDING = 10;
+const ITEM_WIDTH = 100;
+const ITEM_COUNT = 6;
+const LOOP_WIDTH = ITEM_WIDTH * ITEM_COUNT;
+
+const scrollTo = vi.fn();
+let clientWidth = 400;
+
+function stubLayout() {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+    () => clientWidth,
   );
-  return screen.getByRole("list", { name: "Agency cards" });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(
+    ITEM_WIDTH,
+  );
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(
+    function (this: HTMLElement) {
+      const siblings = [...(this.parentElement?.children ?? [])];
+      return PADDING + siblings.indexOf(this) * ITEM_WIDTH;
+    },
+  );
 }
 
-function setScroll(
-  track: HTMLElement,
-  { left, client, width }: { left: number; client: number; width: number },
-) {
-  Object.defineProperty(track, "scrollLeft", {
-    value: left,
-    configurable: true,
+function renderCarousel() {
+  const labels = Array.from({ length: ITEM_COUNT }, (_, i) => `Card ${i}`);
+  const view = render(
+    <Carousel
+      title="Agencies"
+      listLabel="Agency cards"
+      repeatedChildren={labels.map((label) => (
+        <li key={label} aria-hidden="true">
+          {label}
+        </li>
+      ))}
+    >
+      {labels.map((label) => (
+        <li key={label}>{label}</li>
+      ))}
+    </Carousel>,
+  );
+  const track = screen.getByRole("list", { name: "Agency cards" });
+  track.scrollTo = scrollTo;
+  return { ...view, track };
+}
+
+function button(name: string) {
+  return screen.getByRole("button", { name });
+}
+
+function pass(milliseconds: number) {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
   });
-  Object.defineProperty(track, "clientWidth", {
-    value: client,
-    configurable: true,
-  });
-  Object.defineProperty(track, "scrollWidth", {
-    value: width,
-    configurable: true,
-  });
+}
+
+function preferReducedMotion() {
+  window.matchMedia = vi.fn(() =>
+    Object.assign(new EventTarget(), { matches: true }),
+  ) as unknown as typeof window.matchMedia;
 }
 
 describe("Carousel", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    clientWidth = 400;
+    stubLayout();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    scrollTo.mockReset();
+  });
+
   it("labels the section with its title", () => {
     renderCarousel();
 
     expect(screen.getByRole("region", { name: "Agencies" })).toBeVisible();
   });
 
-  it("disables both buttons when everything fits", () => {
-    renderCarousel();
+  it("stays still without copies or controls when everything fits", () => {
+    clientWidth = LOOP_WIDTH + 2 * PADDING;
+    const { track } = renderCarousel();
+    pass(10_000);
 
-    expect(screen.getByRole("button", { name: "Scroll back" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Scroll forward" }),
-    ).toBeDisabled();
+    expect(track.scrollLeft).toBe(0);
+    expect(track.children).toHaveLength(ITEM_COUNT);
+    expect(button("Pause scrolling")).toBeDisabled();
+    expect(button("Scroll back")).toBeDisabled();
+    expect(button("Scroll forward")).toBeDisabled();
   });
 
-  it("enables the buttons that have somewhere to go as the track scrolls", () => {
-    const track = renderCarousel();
+  it("starts looping when a resize leaves too little room", () => {
+    clientWidth = LOOP_WIDTH + 2 * PADDING;
+    const { track } = renderCarousel();
 
-    setScroll(track, { left: 0, client: 400, width: 1000 });
-    fireEvent.scroll(track);
-    expect(screen.getByRole("button", { name: "Scroll back" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Scroll forward" }),
-    ).toBeEnabled();
-
-    setScroll(track, { left: 300, client: 400, width: 1000 });
-    fireEvent.scroll(track);
-    expect(screen.getByRole("button", { name: "Scroll back" })).toBeEnabled();
-    expect(
-      screen.getByRole("button", { name: "Scroll forward" }),
-    ).toBeEnabled();
-
-    setScroll(track, { left: 600, client: 400, width: 1000 });
-    fireEvent.scroll(track);
-    expect(
-      screen.getByRole("button", { name: "Scroll forward" }),
-    ).toBeDisabled();
-  });
-
-  it("scrolls most of a view at a time in either direction", () => {
-    const track = renderCarousel();
-    const scrollBy = vi.fn();
-    track.scrollBy = scrollBy;
-    setScroll(track, { left: 300, client: 400, width: 1000 });
-    fireEvent.scroll(track);
-
-    fireEvent.click(screen.getByRole("button", { name: "Scroll forward" }));
-    fireEvent.click(screen.getByRole("button", { name: "Scroll back" }));
-
-    expect(scrollBy).toHaveBeenNthCalledWith(1, {
-      left: 320,
-      behavior: "smooth",
-    });
-    expect(scrollBy).toHaveBeenNthCalledWith(2, {
-      left: -320,
-      behavior: "smooth",
-    });
-  });
-
-  it("rechecks its edges when the window resizes", () => {
-    const track = renderCarousel();
-    setScroll(track, { left: 0, client: 400, width: 1000 });
-
+    clientWidth = 400;
     fireEvent(window, new Event("resize"));
 
-    expect(
-      screen.getByRole("button", { name: "Scroll forward" }),
-    ).toBeEnabled();
+    expect(track.children).toHaveLength(3 * ITEM_COUNT);
+    expect(button("Scroll forward")).toBeEnabled();
+  });
+
+  it("exposes each card once to assistive technology", () => {
+    renderCarousel();
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(ITEM_COUNT);
+  });
+
+  it("waits, then scrolls at a slow constant speed", () => {
+    const { track } = renderCarousel();
+
+    pass(1400);
+    expect(track.scrollLeft).toBe(0);
+
+    pass(1100);
+    const start = track.scrollLeft;
+    pass(5000);
+    expect(track.scrollLeft - start).toBeGreaterThan(147);
+    expect(track.scrollLeft - start).toBeLessThan(153);
+  });
+
+  it("wraps around after the last card", () => {
+    const { track } = renderCarousel();
+    track.scrollLeft = LOOP_WIDTH - 10;
+    pass(3000);
+
+    expect(track.scrollLeft).toBeGreaterThan(0);
+    expect(track.scrollLeft).toBeLessThan(50);
+  });
+
+  it.each([
+    ["the pointer is over it", "pointerenter", "pointerleave"],
+    ["a card has focus", "focusin", "focusout"],
+    ["a finger is on it", "touchstart", "touchend"],
+    ["a finger is on it until cancelled", "touchstart", "touchcancel"],
+  ])("holds while %s and resumes after", (_, start, end) => {
+    const { track } = renderCarousel();
+    pass(3000);
+
+    fireEvent(track, new Event(start));
+    const held = track.scrollLeft;
+    pass(10_000);
+    expect(track.scrollLeft).toBe(held);
+
+    fireEvent(track, new Event(end));
+    pass(1400);
+    expect(track.scrollLeft).toBe(held);
+    pass(1000);
+    expect(track.scrollLeft).toBeGreaterThan(held);
+  });
+
+  it("waits for a visitor's own scroll to settle and continues from there", () => {
+    const { track } = renderCarousel();
+    pass(3000);
+
+    track.scrollLeft = 300;
+    fireEvent.scroll(track);
+    pass(1400);
+    expect(track.scrollLeft).toBe(300);
+    pass(1000);
+    expect(track.scrollLeft).toBeGreaterThan(300);
+    expect(track.scrollLeft).toBeLessThan(340);
+  });
+
+  it("is not interrupted by its own scroll events", () => {
+    const { track } = renderCarousel();
+    pass(3000);
+
+    const before = track.scrollLeft;
+    fireEvent.scroll(track);
+    pass(1000);
+
+    expect(track.scrollLeft).toBeGreaterThan(before);
+  });
+
+  it("stops and starts with the pause button", () => {
+    const { track } = renderCarousel();
+    pass(3000);
+
+    fireEvent.click(button("Pause scrolling"));
+    const paused = track.scrollLeft;
+    pass(10_000);
+    expect(track.scrollLeft).toBe(paused);
+
+    fireEvent.click(button("Start scrolling"));
+    pass(3000);
+    expect(track.scrollLeft).toBeGreaterThan(paused);
+  });
+
+  it("stays still under reduced motion until the visitor starts it", () => {
+    preferReducedMotion();
+    const { track } = renderCarousel();
+    pass(10_000);
+    expect(track.scrollLeft).toBe(0);
+
+    fireEvent.click(button("Start scrolling"));
+    pass(3000);
+    expect(track.scrollLeft).toBeGreaterThan(0);
+  });
+
+  it("steps forward to a card edge and stops scrolling by itself", () => {
+    const { track } = renderCarousel();
+    track.scrollLeft = 130;
+
+    fireEvent.click(button("Scroll forward"));
+
+    expect(scrollTo).toHaveBeenCalledWith({ left: 500, behavior: "smooth" });
+    expect(button("Start scrolling")).toBeEnabled();
+    pass(10_000);
+    expect(track.scrollLeft).toBe(130);
+  });
+
+  it("steps back past the first card into the previous loop", () => {
+    const { track } = renderCarousel();
+
+    fireEvent.click(button("Scroll back"));
+
+    expect(track.scrollLeft).toBe(LOOP_WIDTH);
+    expect(scrollTo).toHaveBeenCalledWith({ left: 300, behavior: "smooth" });
+  });
+
+  it("stops its animation when it unmounts", () => {
+    const { unmount } = renderCarousel();
+    pass(3000);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
