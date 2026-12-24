@@ -17,11 +17,9 @@ const HOLD_EVENTS = {
 export function useAutoScroll({
   track,
   enabled,
-  loopWidthOf,
 }: {
   track: RefObject<HTMLElement | null>;
   enabled: boolean;
-  loopWidthOf: (track: HTMLElement) => number;
 }) {
   useEffect(() => {
     const element = track.current;
@@ -32,6 +30,7 @@ export function useAutoScroll({
     const listeners = new AbortController();
     const holds = new Set<string>();
     let position = element.scrollLeft;
+    let direction = 1;
     let lastFrame = performance.now();
     let resumeAt = lastFrame + RESUME_DELAY_MS;
 
@@ -74,9 +73,14 @@ export function useAutoScroll({
       if (holds.size > 0 || now < resumeAt) {
         position = element.scrollLeft;
       } else {
-        position =
-          (position + (SPEED_PX_PER_SECOND * elapsed) / 1000) %
-          loopWidthOf(element);
+        const end = element.scrollWidth - element.clientWidth;
+        const next =
+          position + (direction * SPEED_PX_PER_SECOND * elapsed) / 1000;
+        position = Math.min(Math.max(next, 0), end);
+        if (position !== next) {
+          direction = -direction;
+          waitBeforeResuming();
+        }
         element.scrollLeft = position;
       }
       frame = requestAnimationFrame(advance);
@@ -87,5 +91,5 @@ export function useAutoScroll({
       cancelAnimationFrame(frame);
       listeners.abort();
     };
-  }, [track, enabled, loopWidthOf]);
+  }, [track, enabled]);
 }

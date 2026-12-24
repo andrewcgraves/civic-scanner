@@ -19,23 +19,16 @@ export function isWebUrl(href: unknown): href is string {
 
 export function ExternalLink({
   href,
-  tabIndex,
   children,
 }: {
   href: string;
-  tabIndex?: number | undefined;
   children: ReactNode;
 }) {
   if (!isWebUrl(href)) {
     return <span>{children}</span>;
   }
   return (
-    <a
-      href={href}
-      rel="external noopener noreferrer"
-      tabIndex={tabIndex}
-      className={LINK_CLASS}
-    >
+    <a href={href} rel="external noopener noreferrer" className={LINK_CLASS}>
       {children}
       <LinkArrow direction="out" />{" "}
       <span className="sr-only">{EXTERNAL_LINK_NOTE}</span>

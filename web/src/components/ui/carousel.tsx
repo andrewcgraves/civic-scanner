@@ -2,7 +2,6 @@
 
 import { SECONDARY_BUTTON_CLASS } from "@andrewcgraves/a-theme/recipes";
 import {
-  Children,
   useCallback,
   useEffect,
   useId,
@@ -18,21 +17,30 @@ const STEP_BUTTON_CLASS = `${SECONDARY_BUTTON_CLASS} w-8 px-0 pointer-coarse:siz
 
 const STEP_FRACTION = 0.8;
 
-const FADE_CLASS =
-  "[mask-image:linear-gradient(to_right,transparent,black_1rem,black_85%,transparent)] sm:[mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_85%,transparent)]";
+const EDGE_TOLERANCE_PX = 4;
 
-function itemAt(track: HTMLElement, index: number): HTMLElement | null {
-  return track.children.item(index) as HTMLElement | null;
+const FADE_CLASS =
+  "[mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)] sm:[mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]";
+
+interface Edges {
+  atStart: boolean;
+  atEnd: boolean;
 }
 
-function overflows(track: HTMLElement, itemCount: number): boolean {
-  const first = itemAt(track, 0);
-  const last = itemAt(track, itemCount - 1);
-  return (
-    first !== null &&
-    last !== null &&
-    last.offsetLeft + last.offsetWidth + first.offsetLeft > track.clientWidth
-  );
+function readEdges(track: HTMLElement): Edges {
+  return {
+    atStart: track.scrollLeft <= EDGE_TOLERANCE_PX,
+    atEnd:
+      track.scrollLeft + track.clientWidth >=
+      track.scrollWidth - EDGE_TOLERANCE_PX,
+  };
+}
+
+function itemSpacing(track: HTMLElement): number {
+  const [first, second] = track.querySelectorAll("li");
+  return first === undefined || second === undefined
+    ? track.clientWidth
+    : second.offsetLeft - first.offsetLeft;
 }
 
 function PlaybackIcon({ playing }: { playing: boolean }) {
@@ -54,42 +62,39 @@ export function Carousel({
   title,
   listLabel,
   children,
-  repeatedChildren,
 }: {
   title: string;
   listLabel: string;
   children: ReactNode;
-  repeatedChildren: ReactNode;
 }) {
   const headingId = useId();
   const track = useRef<HTMLUListElement>(null);
-  const [loops, setLoops] = useState(false);
+  const [edges, setEdges] = useState<Edges>({ atStart: true, atEnd: true });
   const reducedMotion = useReducedMotion();
   const [chosenPlaying, setChosenPlaying] = useState<boolean | null>(null);
   const playing = chosenPlaying ?? !reducedMotion;
-  const itemCount = Children.count(children);
+  const everythingFits = edges.atStart && edges.atEnd;
 
-  const loopWidthOf = useCallback(
-    (element: HTMLElement) =>
-      (itemAt(element, itemCount)?.offsetLeft ?? 0) -
-      (itemAt(element, 0)?.offsetLeft ?? 0),
-    [itemCount],
-  );
+  const update = useCallback(() => {
+    if (track.current !== null) {
+      const next = readEdges(track.current);
+      setEdges((current) =>
+        current.atStart === next.atStart && current.atEnd === next.atEnd
+          ? current
+          : next,
+      );
+    }
+  }, []);
 
   useEffect(() => {
-    function measure() {
-      if (track.current !== null) {
-        setLoops(overflows(track.current, itemCount));
-      }
-    }
-    measure();
-    window.addEventListener("resize", measure);
+    update();
+    window.addEventListener("resize", update);
     return () => {
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", update);
     };
-  }, [itemCount]);
+  }, [update]);
 
-  useAutoScroll({ track, enabled: loops && playing, loopWidthOf });
+  useAutoScroll({ track, enabled: playing && !everythingFits });
 
   function step(direction: 1 | -1) {
     const element = track.current;
@@ -97,14 +102,12 @@ export function Carousel({
       return;
     }
     setChosenPlaying(false);
-    const loopWidth = loopWidthOf(element);
-    const itemWidth = loopWidth / itemCount;
-    const from = element.scrollLeft % loopWidth;
+    const spacing = itemSpacing(element);
     const distance = direction * element.clientWidth * STEP_FRACTION;
-    const target = Math.round((from + distance) / itemWidth) * itemWidth;
-    const wrap = target < 0 ? loopWidth : 0;
-    element.scrollLeft = from + wrap;
-    element.scrollTo({ left: target + wrap, behavior: "smooth" });
+    element.scrollTo({
+      left: Math.round((element.scrollLeft + distance) / spacing) * spacing,
+      behavior: "smooth",
+    });
   }
 
   return (
@@ -118,7 +121,7 @@ export function Carousel({
             type="button"
             aria-label={playing ? "Pause scrolling" : "Start scrolling"}
             className={STEP_BUTTON_CLASS}
-            disabled={!loops}
+            disabled={everythingFits}
             onClick={() => {
               setChosenPlaying(!playing);
             }}
@@ -129,7 +132,7 @@ export function Carousel({
             type="button"
             aria-label="Scroll back"
             className={STEP_BUTTON_CLASS}
-            disabled={!loops}
+            disabled={edges.atStart}
             onClick={() => {
               step(-1);
             }}
@@ -140,7 +143,7 @@ export function Carousel({
             type="button"
             aria-label="Scroll forward"
             className={STEP_BUTTON_CLASS}
-            disabled={!loops}
+            disabled={edges.atEnd}
             onClick={() => {
               step(1);
             }}
@@ -152,15 +155,10 @@ export function Carousel({
       <ul
         ref={track}
         aria-label={listLabel}
-        className={`relative -mx-4 flex scroll-px-4 [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6 ${loops ? FADE_CLASS : ""}`}
+        onScroll={update}
+        className={`relative -mx-4 flex scroll-px-4 [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6 ${everythingFits ? "" : FADE_CLASS}`}
       >
         {children}
-        {loops ? (
-          <>
-            {repeatedChildren}
-            {repeatedChildren}
-          </>
-        ) : null}
       </ul>
     </section>
   );

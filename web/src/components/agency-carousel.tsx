@@ -13,8 +13,6 @@ import { routes } from "@/lib/routes";
 
 const CARD_FRAME = `${CARD_CLASS} flex h-full flex-col p-4 sm:p-5`;
 
-const ITEM_CLASS = "w-40 shrink-0 sm:w-64";
-
 function hostnameOf(website: string): string | null {
   return isWebUrl(website)
     ? new URL(website).hostname.replace(/^www\./, "")
@@ -44,11 +42,9 @@ function CardText({ agency, website }: { agency: Agency; website: ReactNode }) {
 function AgencyCard({
   agency,
   linkToAgencyPage,
-  tabIndex,
 }: {
   agency: Agency;
   linkToAgencyPage: boolean;
-  tabIndex?: number;
 }) {
   const hostname = hostnameOf(agency.website);
   const mark = (
@@ -60,7 +56,6 @@ function AgencyCard({
     return (
       <Link
         href={routes.agency(agency.slug)}
-        tabIndex={tabIndex}
         className={`group relative ${CARD_FRAME} transition-colors duration-200 ease-(--ease-smooth) hover:bg-surface focus-visible:-outline-offset-2`}
       >
         {mark}
@@ -78,9 +73,7 @@ function AgencyCard({
         agency={agency}
         website={
           hostname === null ? null : (
-            <ExternalLink href={agency.website} tabIndex={tabIndex}>
-              {hostname}
-            </ExternalLink>
+            <ExternalLink href={agency.website}>{hostname}</ExternalLink>
           )
         }
       />
@@ -99,21 +92,9 @@ export function AgencyCarousel({
     return <EmptyState title="No agencies are covered yet." />;
   }
   return (
-    <Carousel
-      title="Agencies"
-      listLabel="Agencies"
-      repeatedChildren={agencies.map((agency) => (
-        <li key={agency.id} aria-hidden="true" className={ITEM_CLASS}>
-          <AgencyCard
-            agency={agency}
-            linkToAgencyPage={linkToAgencyPages}
-            tabIndex={-1}
-          />
-        </li>
-      ))}
-    >
+    <Carousel title="Agencies" listLabel="Agencies">
       {agencies.map((agency) => (
-        <li key={agency.id} className={ITEM_CLASS}>
+        <li key={agency.id} className="w-40 shrink-0 sm:w-64">
           <AgencyCard agency={agency} linkToAgencyPage={linkToAgencyPages} />
         </li>
       ))}
