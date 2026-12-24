@@ -1,3 +1,9 @@
+---
+covers:
+  - web/src/app/agencies/[slug]/page.tsx
+  - web/src/app/agencies/[slug]/_components/**
+---
+
 # Agency page
 
 An agency's page shows its upcoming meetings and past meetings, with links to the agency's website and its RSS feed. An agency with no meetings shows an empty state, and an unknown slug is a 404.
@@ -29,6 +35,26 @@ Preconditions:
 - **Empty agency.** `civic-verify fetch <run-id> web /agencies/metrolink metrolink` returns 200, and the body contains `Meetings for this agency are not tracked yet.`
 - **Unknown slug.** `civic-verify fetch <run-id> web /agencies/no-such-agency unknown-agency` returns 404.
 - **Second view.** `civic-verify fetch <run-id> api /agencies/la-metro/meetings api-la-metro-meetings` lists all three seed ids.
+
+## Explore
+
+**Goals**
+
+- Open each meeting row and come back, once with the browser's Back and once with the breadcrumb.
+- Open an agency with no meetings and a slug that doesn't exist.
+
+**Vary**
+
+- Which agency and which meeting.
+- Back or the breadcrumb.
+- 1440 px or 390 px wide.
+
+**Rules**
+
+- Each meeting row opens that meeting's page, and Back returns to the agency page.
+- Upcoming meetings are listed soonest first.
+- The "RSS feed" link points at `/agencies/<slug>/feed.xml` for the agency you are on.
+- An unknown slug shows the site's 404 page, not an error page.
 
 ## Gotchas
 

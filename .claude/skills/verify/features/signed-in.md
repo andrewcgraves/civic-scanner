@@ -1,3 +1,12 @@
+---
+covers:
+  - web/src/app/dashboard/**
+  - web/src/app/billing/**
+  - web/src/app/submit-agency/**
+  - web/src/app/admin/**
+  - web/src/app/auth/**
+---
+
 # Signed-in features
 
 Signed-in visitors get a dashboard, webhook subscriptions (create, edit, view deliveries, send a test), billing through Stripe, a form to suggest an agency, and, for admins, a review queue for those suggestions. All of these need a WorkOS session.
@@ -22,6 +31,10 @@ Preconditions:
 
 - **Confirm it is off.** `civic-verify fetch <run-id> web /dashboard dashboard` returns 404, because accounts are off without WorkOS.
 - **Everything else.** Not drivable. Report each sub-feature as unverified: precondition "WorkOS tenant and test user", and the command tried was the `fetch` above.
+
+## Explore
+
+Not drivable locally, for the same reason as the rest of this file. Report Explore as not run, with the precondition "WorkOS tenant and test user".
 
 ## Gotchas
 

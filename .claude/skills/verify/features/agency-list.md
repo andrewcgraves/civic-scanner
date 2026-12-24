@@ -1,3 +1,11 @@
+---
+covers:
+  - web/src/app/page.tsx
+  - web/src/app/agencies/page.tsx
+  - web/src/components/agency-list.tsx
+  - web/src/components/agency-carousel.tsx
+---
+
 # Home and agency list
 
 The home page explains Agendawire and shows every agency it covers as a card in a carousel. `/agencies` lists the same agencies, and there an agency with no meetings yet carries a "Coming soon" badge. Each agency links to its own page.
@@ -25,6 +33,25 @@ Preconditions:
 - **Coming soon.** On `/agencies`, rows `metrolink`, `octa`, `rctc`, `sbcta` and `vctc` each contain the generic text "Coming soon". The `la-metro` row (`href="/agencies/la-metro"`, text "LA Metro" and "metro.net") does not. The note reads: Agencies marked "Coming soon" are not connected yet.
 - **Agencies page.** Click the `link "Agencies"` with `href="/agencies"` in `navigation "Primary"`. The tab title becomes `Agencies | Agendawire` and six rows appear. HTTP: `civic-verify fetch <run-id> web /agencies agencies`.
 - **Second view.** `civic-verify fetch <run-id> api /agencies api-agencies` returns the same six slugs.
+
+## Explore
+
+**Goals**
+
+- Reach each of the six agencies from the home carousel and from `/agencies`.
+- Page the carousel to both ends and back, at 1440 px and at 390 px wide.
+
+**Vary**
+
+- Mouse or keyboard only (Tab and Enter).
+- The order of agencies, and whether you start on `/` or `/agencies`.
+- Resize between 1440 and 390 px partway through the carousel.
+
+**Rules**
+
+- "Scroll back" is disabled only at the start of the carousel, and "Scroll forward" only at the end.
+- Every agency link opens a page whose heading names that agency.
+- The home page shows no "Coming soon" badge. On `/agencies`, exactly the five agencies without meetings carry one.
 
 ## Gotchas
 

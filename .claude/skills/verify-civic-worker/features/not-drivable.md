@@ -23,4 +23,4 @@ These worker jobs call paid services or deliver to the internet, so this skill k
 
 - Do not add keys or turn on these flags in a run to get past this. They spend money or send real requests.
 - Webhook delivery refuses loopback and private addresses on purpose (`netguard`), so a local receiver cannot stand in for a subscriber.
-- Subscriptions also need a WorkOS session to create, which the site skill's `features/signed-in.md` covers.
+- Subscriptions also need a WorkOS session to create, which `features/signed-in.md` in the `verify` skill covers.
