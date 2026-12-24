@@ -13,7 +13,7 @@ const HEADING = /^(#{1,6})\s+([\s\S]*)$/;
 const CLOSING = /[\s#]/;
 const FENCE = /^\s*(```|~~~)/;
 const CHECKLIST_ITEM = /^\s*[-*+] \[[ xX]\] (.+)$/;
-const ATTRIBUTION = /^\s*🤖 Generated with /u;
+const ATTRIBUTION = /^\s*[_*]*(?:🤖\s*)?Generated (?:with|by) /u;
 const IMAGE = /!\[[^[\]]*\]\([^()\s]*\)/g;
 const LINK = /\[([^[\]]*)\]\([^()\s]*\)/g;
 const HTML_TAG = /<\/?[A-Za-z][^<>]*>/g;
@@ -26,6 +26,9 @@ const DOORS = /\b(one|two)[- ]way\b/gi;
 const DOOR_WORD = /\bdoors?\b/gi;
 const RATINGS = /\b(?:small|medium|large)\b/gi;
 const PUNCTUATION = /[^\p{L}\p{N}/]+/gu;
+const INLINE_CODE = /`[^`\n]*`/g;
+const FIRST_PERSON =
+  /(?<![\p{L}\p{N}'’])(?:I['’](?:m|ve|d|ll)|I|[Mm]y|[Mm]e)(?![\p{L}\p{N}'’])/u;
 
 function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -94,6 +97,33 @@ function checklistItems(lines) {
     const item = code[i] ? null : CHECKLIST_ITEM.exec(line);
     return item ? [normalize(item[1])] : [];
   });
+}
+
+function strayChecklistText(lines, name) {
+  const code = inCode(lines);
+  const stray = lines.some(
+    (line, i) => !code[i] && hasText(line) && !CHECKLIST_ITEM.test(line),
+  );
+  return stray
+    ? [`its \`## ${name}\` section has text that is not a checklist item`]
+    : [];
+}
+
+function firstPersonProblems(markdown) {
+  const lines = withoutComments(markdown.replace(/\r\n?/g, "\n")).split("\n");
+  const code = inCode(lines);
+  for (const [i, line] of lines.entries()) {
+    if (code[i]) continue;
+    const found = FIRST_PERSON.exec(
+      line.replace(INLINE_CODE, "").replace(URL, ""),
+    );
+    if (found) {
+      return [
+        `it speaks in the first person ("${found[0]}"): describe the change, not who made it or how`,
+      ];
+    }
+  }
+  return [];
 }
 
 function checklistProblems(lines, items) {
@@ -224,18 +254,22 @@ function templateSections(template) {
 
 export function bodyProblems(body, template) {
   const given = sections(body);
-  return templateSections(template).flatMap((section) => {
+  const problems = templateSections(template).flatMap((section) => {
     const lines = given.get(section.name);
     if (lines === undefined) {
       return [`it has no \`## ${section.name}\` section`];
     }
     if (section.items.length > 0) {
-      return checklistProblems(lines, section.items);
+      return [
+        ...checklistProblems(lines, section.items),
+        ...strayChecklistText(lines, section.name),
+      ];
     }
     return textProblems(lines, section)
       .filter((problem) => problem !== null)
       .map((problem) => `its \`## ${section.name}\` section ${problem}`);
   });
+  return [...problems, ...firstPersonProblems(body)];
 }
 
 function main() {

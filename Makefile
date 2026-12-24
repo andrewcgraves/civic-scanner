@@ -140,8 +140,12 @@ lint-scripts: $(SHELLCHECK) $(ACTIONLINT) ## shellcheck the shell scripts, actio
 	$(SHELLCHECK) --exclude=SC1090 .github/scripts/*.sh .githooks/* .claude/hooks/*.sh $$(grep -lE '^#!.*\b(ba)?sh\b' .claude/skills/*/scripts/*)
 	$(ACTIONLINT) -shellcheck=$(SHELLCHECK)
 
+.PHONY: check-pr-body
+check-pr-body: ## Check a pull request body against the template: BODY=<file>, or this branch's pull request
+	@if [ -n "$(BODY)" ]; then node .github/scripts/check-pr-body.mjs "$(BODY)"; else gh pr view --json body --jq .body | node .github/scripts/check-pr-body.mjs; fi
+
 .PHONY: lint
-lint: openapi-lint lint-migrations lint-api lint-web lint-comments lint-scripts ## Run every linter
+lint:openapi-lint lint-migrations lint-api lint-web lint-comments lint-scripts ## Run every linter
 
 .PHONY: build
 build: build-api build-web ## Build api and web

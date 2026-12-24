@@ -53,7 +53,7 @@ Unfinished work ships dark behind a boolean flag that defaults to off. Both side
 
 ## Migrations
 
-Goose SQL files in `api/migrations/`, expand and contract. An ordinary migration only adds what old code ignores; Squawk enforces it. Drops go in a later file containing `-- migration: contract`. Number a new file above everything on `main`.
+Goose SQL files in `api/migrations/`, expand and contract. An ordinary migration only adds what old code ignores; Squawk enforces it. Drops go in a later file containing `-- migration: contract`.
 
 The `migrations-compat` CI job runs the base branch's integration tests against the migrated schema to prove old code still works.
 
