@@ -53,16 +53,28 @@ paths:
     get:
       operationId: listAgencies
       summary: List tracked agencies
-      description: Returns every live agency the tracker follows.
+      description: >-
+        Returns every live agency the tracker follows. Caches may reuse the
+        response for five minutes; supports conditional requests with
+        `If-None-Match`.
       tags: [agencies]
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: The tracked agencies.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Cache-Control:
+              $ref: "#/components/headers/PublicListCache"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgencyList"
+        "304":
+          $ref: "#/components/responses/NotModified"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
         default:
@@ -77,18 +89,27 @@ paths:
       summary: Get a tracked agency
       description: >-
         Returns one live agency by slug. An unknown slug and an agency that is
-        not live both return the same 404.
+        not live both return the same 404. Caches may reuse the response for
+        five minutes; supports conditional requests with `If-None-Match`.
       tags: [agencies]
       security: []
       parameters:
         - $ref: "#/components/parameters/AgencySlug"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: The agency.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Cache-Control:
+              $ref: "#/components/headers/PublicListCache"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Agency"
+        "304":
+          $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
         "405":
@@ -109,11 +130,14 @@ paths:
         from one page as `cursor` to get the next. A meeting added between
         requests never causes another meeting to be skipped or repeated. An
         unknown slug and an agency that is not live both return the same 404;
-        a live agency with no meetings returns an empty list.
+        a live agency with no meetings returns an empty list. Caches may reuse
+        a page for five minutes; supports conditional requests with
+        `If-None-Match`.
       tags: [agencies]
       security: []
       parameters:
         - $ref: "#/components/parameters/AgencySlug"
+        - $ref: "#/components/parameters/IfNoneMatch"
         - name: cursor
           in: query
           required: false
@@ -135,10 +159,17 @@ paths:
       responses:
         "200":
           description: One page of the agency's meetings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Cache-Control:
+              $ref: "#/components/headers/PublicListCache"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MeetingList"
+        "304":
+          $ref: "#/components/responses/NotModified"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -1121,17 +1152,21 @@ components:
       in: header
       required: false
       description: >-
-        ETags from earlier responses. When one matches the current feed, the
-        response is 304 with no body.
+        ETags from earlier responses. When one matches the current response,
+        the response is 304 with no body.
       schema:
         type: string
   headers:
     ETag:
-      description: Strong validator of the feed body; changes whenever the body does.
+      description: Strong validator of the response body; changes whenever the body does.
       schema:
         type: string
     CacheControl:
       description: How long caches and feed readers may reuse the response.
+      schema:
+        type: string
+    PublicListCache:
+      description: Always `public, max-age=300`.
       schema:
         type: string
     NoStore:
@@ -1160,7 +1195,7 @@ components:
           schema:
             type: string
     NotModified:
-      description: The feed has not changed since the ETag the client sent.
+      description: The response has not changed since the ETag the client sent.
       headers:
         ETag:
           $ref: "#/components/headers/ETag"

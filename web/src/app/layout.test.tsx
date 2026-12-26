@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FlagKey } from "@/lib/flags/registry";
 
-vi.mock("next/server", () => ({ connection: () => Promise.resolve() }));
+vi.mock("next/cache", () => ({
+  unstable_cache: <T,>(read: () => Promise<T>) => read,
+}));
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@/components/account-menu", () => ({
   AccountMenu: (props: Record<string, unknown>) => (

@@ -19,10 +19,17 @@ export type Loaded<T> = { ok: true; data: T } | { ok: false };
 
 export const REQUEST_TIMEOUT_MS = 10_000;
 
-interface RequestInitOptions {
-  cache: RequestCache;
-  signal: AbortSignal;
-}
+export const PUBLIC_LIST_REVALIDATE_SECONDS = 300;
+
+type Freshness = { cache: "no-store" } | { next: { revalidate: number } };
+
+const UNCACHED: Freshness = { cache: "no-store" };
+
+const PUBLIC_LIST: Freshness = {
+  next: { revalidate: PUBLIC_LIST_REVALIDATE_SECONDS },
+};
+
+type RequestInitOptions = Freshness & { signal: AbortSignal };
 
 interface ApiResult<T> {
   data?: T;
@@ -40,15 +47,15 @@ async function settle<T>(
   label: string,
   isValid: (data: unknown) => data is T,
   call: (init: RequestInitOptions) => Promise<ApiResult<unknown>>,
+  freshness: Freshness,
   deadline?: AbortSignal,
 ): Promise<Loaded<T>> {
-  await connection();
+  if (freshness === UNCACHED) {
+    await connection();
+  }
   let result: ApiResult<unknown>;
   try {
-    result = await call({
-      cache: "no-store",
-      signal: requestSignal(deadline),
-    });
+    result = await call({ ...freshness, signal: requestSignal(deadline) });
   } catch (error) {
     console.error(`API request failed: ${label}`, error);
     return { ok: false };
@@ -80,8 +87,11 @@ function requireSlug(slug: string): void {
 
 export const loadAgencies = cache(async (): Promise<Loaded<Agency[]>> =>
   mapLoaded(
-    await settle("GET /agencies", isAgencyList, (init) =>
-      api.GET("/agencies", { ...init }),
+    await settle(
+      "GET /agencies",
+      isAgencyList,
+      (init) => api.GET("/agencies", { ...init }),
+      PUBLIC_LIST,
     ),
     (data) => data.agencies,
   ),
@@ -90,8 +100,12 @@ export const loadAgencies = cache(async (): Promise<Loaded<Agency[]>> =>
 export const loadAgency = cache(
   async (slug: string): Promise<Loaded<Agency>> => {
     requireSlug(slug);
-    return settle("GET /agencies/{slug}", isAgency, (init) =>
-      api.GET("/agencies/{slug}", { ...init, params: { path: { slug } } }),
+    return settle(
+      "GET /agencies/{slug}",
+      isAgency,
+      (init) =>
+        api.GET("/agencies/{slug}", { ...init, params: { path: { slug } } }),
+      PUBLIC_LIST,
     );
   },
 );
@@ -118,6 +132,7 @@ export const loadAgencyMeetings = cache(
             },
           },
         }),
+      PUBLIC_LIST,
       deadline,
     );
   },
@@ -128,8 +143,12 @@ export const loadMeeting = cache(
     if (!isUuid(id)) {
       notFound();
     }
-    return settle("GET /meetings/{id}", isMeetingDetail, (init) =>
-      api.GET("/meetings/{id}", { ...init, params: { path: { id } } }),
+    return settle(
+      "GET /meetings/{id}",
+      isMeetingDetail,
+      (init) =>
+        api.GET("/meetings/{id}", { ...init, params: { path: { id } } }),
+      UNCACHED,
     );
   },
 );

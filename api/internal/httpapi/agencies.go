@@ -28,7 +28,17 @@ func (h *Handler) GetAgency(ctx context.Context, req v1.GetAgencyRequestObject) 
 		h.logger.ErrorContext(ctx, "get agency failed", "slug", req.Slug, "error", err)
 		return v1.GetAgencydefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	return v1.GetAgency200JSONResponse(apiAgency(agency)), nil
+	body := apiAgency(agency)
+	cached, err := validatePublicList(body, req.Params.IfNoneMatch)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "get agency failed", "slug", req.Slug, "error", err)
+		return v1.GetAgencydefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
+	}
+	if cached.notModified {
+		return cached.notModifiedResponse(), nil
+	}
+	etag, cacheControl := cached.cacheHeaders()
+	return v1.GetAgency200JSONResponse{Body: body, Headers: v1.GetAgency200ResponseHeaders{ETag: etag, CacheControl: cacheControl}}, nil
 }
 
 func (h *Handler) ListAgencyMeetings(ctx context.Context, req v1.ListAgencyMeetingsRequestObject) (v1.ListAgencyMeetingsResponseObject, error) {
@@ -79,5 +89,14 @@ func (h *Handler) ListAgencyMeetings(ctx context.Context, req v1.ListAgencyMeeti
 	if page.NextCursor != "" {
 		list.NextCursor = &page.NextCursor
 	}
-	return v1.ListAgencyMeetings200JSONResponse(list), nil
+	cached, err := validatePublicList(list, req.Params.IfNoneMatch)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "list meetings failed", "slug", req.Slug, "error", err)
+		return v1.ListAgencyMeetingsdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
+	}
+	if cached.notModified {
+		return cached.notModifiedResponse(), nil
+	}
+	etag, cacheControl := cached.cacheHeaders()
+	return v1.ListAgencyMeetings200JSONResponse{Body: list, Headers: v1.ListAgencyMeetings200ResponseHeaders{ETag: etag, CacheControl: cacheControl}}, nil
 }

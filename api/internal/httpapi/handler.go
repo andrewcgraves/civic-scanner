@@ -96,7 +96,7 @@ func (h *Handler) GetHealth(ctx context.Context, _ v1.GetHealthRequestObject) (v
 	return v1.GetHealth200JSONResponse{Status: v1.Ok, Version: &h.version}, nil
 }
 
-func (h *Handler) ListAgencies(ctx context.Context, _ v1.ListAgenciesRequestObject) (v1.ListAgenciesResponseObject, error) {
+func (h *Handler) ListAgencies(ctx context.Context, req v1.ListAgenciesRequestObject) (v1.ListAgenciesResponseObject, error) {
 	rows, err := h.store.ListAgencies(ctx)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "list agencies failed", "error", err)
@@ -110,5 +110,15 @@ func (h *Handler) ListAgencies(ctx context.Context, _ v1.ListAgenciesRequestObje
 	for _, a := range rows {
 		agencies = append(agencies, apiAgency(a))
 	}
-	return v1.ListAgencies200JSONResponse{Agencies: agencies}, nil
+	list := v1.AgencyList{Agencies: agencies}
+	cached, err := validatePublicList(list, req.Params.IfNoneMatch)
+	if err != nil {
+		h.logger.ErrorContext(ctx, "list agencies failed", "error", err)
+		return v1.ListAgenciesdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
+	}
+	if cached.notModified {
+		return cached.notModifiedResponse(), nil
+	}
+	etag, cacheControl := cached.cacheHeaders()
+	return v1.ListAgencies200JSONResponse{Body: list, Headers: v1.ListAgencies200ResponseHeaders{ETag: etag, CacheControl: cacheControl}}, nil
 }
