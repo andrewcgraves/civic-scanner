@@ -25,6 +25,10 @@ var files embed.FS
 const lockID = 7_241_905_316
 
 func Up(ctx context.Context, pool *pgxpool.Pool, timeouts config.Migration, logger *slog.Logger) error {
+	return up(ctx, pool, files, timeouts, logger)
+}
+
+func up(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, timeouts config.Migration, logger *slog.Logger) error {
 	conn, err := pool.Acquire(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire lock connection: %w", err)
@@ -46,7 +50,7 @@ func Up(ctx context.Context, pool *pgxpool.Pool, timeouts config.Migration, logg
 	db := stdlib.OpenDBFromPool(migrationPool)
 	defer db.Close() //nolint:errcheck
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, files)
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, fsys)
 	if err != nil {
 		return fmt.Errorf("goose provider: %w", err)
 	}
