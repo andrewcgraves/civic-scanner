@@ -16,6 +16,24 @@ const nextServer = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: nextServer.connection }));
 
+const dataCache = vi.hoisted(
+  (): {
+    stored: unknown;
+    created: { keyParts: unknown; options: unknown }[];
+  } => ({ stored: undefined, created: [] }),
+);
+
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    <T>(read: () => Promise<T>, keyParts: unknown, options: unknown) =>
+    () => {
+      dataCache.created.push({ keyParts, options });
+      return dataCache.stored === undefined
+        ? read()
+        : Promise.resolve(dataCache.stored as T);
+    },
+}));
+
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
@@ -64,6 +82,8 @@ function stubPostHog(flags: Record<string, boolean>) {
 }
 
 afterEach(async () => {
+  dataCache.stored = undefined;
+  dataCache.created = [];
   const { OpenFeature } = await import("@openfeature/server-sdk");
   await OpenFeature.clearProviders();
   vi.unstubAllEnvs();
@@ -185,11 +205,11 @@ describe("server flags from PostHog", () => {
     });
 
     expect(await getFlagsOn()).toEqual(["new-search"]);
+    expect(fetchMock).toHaveBeenCalledOnce();
     expect(await isFlagEnabled(NEW_SEARCH)).toBe(true);
     expect(await isFlagEnabled(MEETING_ALERTS)).toBe(false);
     expect(await isFlagEnabled(UNREGISTERED)).toBe(false);
 
-    expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toMatch(/^https:\/\/eu\.i\.posthog\.com\/flags\//);
     const body = typeof init?.body === "string" ? init.body : "{}";
@@ -213,17 +233,62 @@ describe("server flags from PostHog", () => {
     );
   });
 
-  it("renders the page per request, before asking PostHog", async () => {
-    const fetchMock = stubPostHog({ "new-search": true });
+  it("reads the answers through the data cache, refreshed every 30 seconds", async () => {
+    stubPostHog({ "new-search": true });
+    const { getFlagsOn, SITE_FLAGS_REFRESH_SECONDS } = await loadServerFlags({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
+    });
+
+    await getFlagsOn();
+
+    expect(SITE_FLAGS_REFRESH_SECONDS).toBe(30);
+    expect(dataCache.created[0]).toEqual({
+      keyParts: ["site-flags", "https://eu.i.posthog.com", "phc_test"],
+      options: { revalidate: 30 },
+    });
+  });
+
+  it("answers from the data cache without asking PostHog", async () => {
+    const fetchMock = stubPostHog({ "new-search": false });
+    dataCache.stored = { "new-search": true, "meeting-alerts": false };
+    const { getFlagsOn } = await loadServerFlags({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+    });
+
+    expect(await getFlagsOn()).toEqual(["new-search"]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves the page free to render statically", async () => {
+    stubPostHog({ "new-search": true });
     const { getFlagsOn } = await loadServerFlags({
       NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
     });
 
     await getFlagsOn();
 
-    expect(nextServer.connection).toHaveBeenCalled();
-    const [connected] = nextServer.connection.mock.invocationCallOrder;
-    const [asked] = fetchMock.mock.invocationCallOrder;
-    expect(connected).toBeLessThan(asked ?? 0);
+    expect(nextServer.connection).not.toHaveBeenCalled();
+  });
+
+  it("turns every flag off and reports it when PostHog fails with nothing cached", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(new Response("bad gateway", { status: 502 })),
+      ),
+    );
+    const { getFlagsOn } = await loadServerFlags({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+    });
+
+    expect(await getFlagsOn()).toEqual([]);
+    expect(consoleError).toHaveBeenCalledWith(
+      "Feature flags could not be evaluated",
+      expect.objectContaining({ message: "PostHog answered with no flags" }),
+    );
   });
 });

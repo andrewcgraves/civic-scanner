@@ -10,30 +10,52 @@ import { PostHog } from "posthog-node";
 import { nonBooleanResolvers } from "./boolean-only";
 
 const REQUEST_TIMEOUT_MS = 500;
-const CACHE_TTL_MS = 30_000;
 
-type Answers = Readonly<Record<string, boolean | string | undefined>>;
+export type FlagAnswers = Readonly<Record<string, boolean | string>>;
+
+export type ReadFlagAnswers = () => Promise<FlagAnswers>;
 
 function reportFailure(error: unknown) {
   console.error("Feature flags could not be evaluated", error);
+}
+
+export function askPostHog(options: {
+  key: string;
+  host: string;
+  distinctId: string;
+}): ReadFlagAnswers {
+  const client = new PostHog(options.key, {
+    host: options.host,
+    featureFlagsRequestTimeoutMs: REQUEST_TIMEOUT_MS,
+    featureFlagsRequestMaxRetries: 0,
+  });
+  client.on("error", reportFailure);
+
+  return async () => {
+    const flags = await client.evaluateFlags(options.distinctId);
+    if (flags.keys.length === 0) {
+      throw new Error("PostHog answered with no flags");
+    }
+    const answers: Record<string, boolean | string> = {};
+    for (const flag of flags.keys) {
+      const answer = flags.getFlag(flag, { sendFeatureFlagEvents: false });
+      if (answer !== undefined) {
+        answers[flag] = answer;
+      }
+    }
+    return answers;
+  };
 }
 
 export class PostHogProvider implements Provider {
   readonly runsOn = "server";
   readonly metadata = { name: "posthog-all-flags" } as const;
 
-  private readonly client: PostHog;
-  private readonly distinctId: string;
-  private cached: { answers: Promise<Answers>; expiresAt: number } | undefined;
+  private readonly read: ReadFlagAnswers;
+  private reading: Promise<FlagAnswers> | undefined;
 
-  constructor(options: { key: string; host: string; distinctId: string }) {
-    this.client = new PostHog(options.key, {
-      host: options.host,
-      featureFlagsRequestTimeoutMs: REQUEST_TIMEOUT_MS,
-      featureFlagsRequestMaxRetries: 0,
-    });
-    this.client.on("error", reportFailure);
-    this.distinctId = options.distinctId;
+  constructor(read: ReadFlagAnswers) {
+    this.read = read;
   }
 
   async resolveBooleanEvaluation(
@@ -53,23 +75,16 @@ export class PostHogProvider implements Provider {
   resolveNumberEvaluation = nonBooleanResolvers.resolveNumberEvaluation;
   resolveObjectEvaluation = nonBooleanResolvers.resolveObjectEvaluation;
 
-  private answers(): Promise<Answers> {
-    const now = Date.now();
-    if (this.cached === undefined || this.cached.expiresAt <= now) {
-      this.cached = { answers: this.ask(), expiresAt: now + CACHE_TTL_MS };
-    }
-    return this.cached.answers;
+  private answers(): Promise<FlagAnswers> {
+    this.reading ??= this.readOrNone().finally(() => {
+      this.reading = undefined;
+    });
+    return this.reading;
   }
 
-  private async ask(): Promise<Answers> {
+  private async readOrNone(): Promise<FlagAnswers> {
     try {
-      const flags = await this.client.evaluateFlags(this.distinctId);
-      return Object.fromEntries(
-        flags.keys.map((flag) => [
-          flag,
-          flags.getFlag(flag, { sendFeatureFlagEvents: false }),
-        ]),
-      );
+      return await this.read();
     } catch (error) {
       reportFailure(error);
       return {};
