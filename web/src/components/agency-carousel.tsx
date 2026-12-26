@@ -94,7 +94,7 @@ export function AgencyCarousel({
   return (
     <Carousel title="Agencies" listLabel="Agencies">
       {agencies.map((agency) => (
-        <li key={agency.id} className="w-40 shrink-0 snap-start sm:w-64">
+        <li key={agency.id} className="w-40 shrink-0 sm:w-64">
           <AgencyCard agency={agency} linkToAgencyPage={linkToAgencyPages} />
         </li>
       ))}
