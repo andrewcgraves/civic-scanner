@@ -126,7 +126,7 @@ func (c *flagCache) run(ctx context.Context, distinctID string, entry *cacheEntr
 	c.mu.Unlock()
 
 	if err != nil {
-		c.logger.WarnContext(ctx, "feature flag refresh failed", "error", err, "serving_stale", call.err == nil && call.values != nil)
+		c.logger.DebugContext(ctx, "feature flag refresh failed", "error", err, "serving_stale", call.err == nil && call.values != nil)
 		if call.err != nil {
 			call.err = fmt.Errorf("%w: %w", errRefreshFailed, err)
 		}

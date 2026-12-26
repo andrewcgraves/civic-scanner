@@ -9,9 +9,9 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/config"
 )
 
-func initFlags(t *testing.T, cfg config.FeatureFlags) {
+func initFlags(t *testing.T, cfg config.FeatureFlags, opts ...Option) {
 	t.Helper()
-	shutdown, err := Init(t.Context(), cfg, slog.New(slog.DiscardHandler))
+	shutdown, err := Init(t.Context(), cfg, slog.New(slog.DiscardHandler), opts...)
 	if err != nil {
 		t.Fatalf("Init: %v", err)
 	}

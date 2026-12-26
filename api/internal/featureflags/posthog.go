@@ -17,9 +17,11 @@ const serverDistinctID = "civic-scanner-server"
 
 type posthogProvider struct {
 	openfeature.NoopProvider
-	client posthog.Client
-	cache  *flagCache
-	logger *slog.Logger
+	client    posthog.Client
+	cache     *flagCache
+	lastKnown *lastKnown
+	health    *health
+	logger    *slog.Logger
 }
 
 func newPostHogProvider(cfg config.FeatureFlags, logger *slog.Logger) (*posthogProvider, error) {
@@ -35,16 +37,18 @@ func newPostHogProvider(cfg config.FeatureFlags, logger *slog.Logger) (*posthogP
 	if err != nil {
 		return nil, err
 	}
-	p := &posthogProvider{client: client, logger: logger}
+	p := &posthogProvider{client: client, lastKnown: newLastKnown(logger), health: &health{logger: logger}, logger: logger}
 	p.cache = newFlagCache(cfg.PostHogCacheTTL, p.fetchAll, logger)
 	return p, nil
 }
 
 func (p *posthogProvider) fetchAll(distinctID string) (flagValues, error) {
-	return p.client.GetAllFlags(posthog.FeatureFlagPayloadNoKey{
+	values, err := p.client.GetAllFlags(posthog.FeatureFlagPayloadNoKey{
 		DistinctId:            distinctID,
 		SendFeatureFlagEvents: posthog.Ptr(false),
 	})
+	p.health.observe(err)
+	return values, err
 }
 
 func validateHost(host string) error {
@@ -85,12 +89,18 @@ func (p *posthogProvider) BooleanEvaluation(ctx context.Context, flag string, de
 		if !errors.Is(err, errRefreshFailed) {
 			p.logger.WarnContext(ctx, "feature flag evaluation failed", "flag", flag, "error", err)
 		}
+		if held, ok := p.heldValue(flag, distinctID); ok {
+			return held
+		}
 		return unresolved(defaultValue, openfeature.NewGeneralResolutionError(err.Error()))
 	}
 	switch value := values[flag].(type) {
 	case nil:
 		return unresolved(defaultValue, openfeature.NewFlagNotFoundResolutionError(flag))
 	case bool:
+		if tracksLastKnown(flag, distinctID) {
+			p.lastKnown.record(ctx, flag, value)
+		}
 		return openfeature.BoolResolutionDetail{
 			Value:                    value,
 			ProviderResolutionDetail: openfeature.ProviderResolutionDetail{Reason: openfeature.TargetingMatchReason},
@@ -101,6 +111,24 @@ func (p *posthogProvider) BooleanEvaluation(ctx context.Context, flag string, de
 	default:
 		return unresolved(defaultValue, openfeature.NewTypeMismatchResolutionError(flag+" is not boolean"))
 	}
+}
+
+func tracksLastKnown(flag, distinctID string) bool {
+	return distinctID == serverDistinctID && operational(flag)
+}
+
+func (p *posthogProvider) heldValue(flag, distinctID string) (openfeature.BoolResolutionDetail, bool) {
+	if !tracksLastKnown(flag, distinctID) {
+		return openfeature.BoolResolutionDetail{}, false
+	}
+	enabled, ok := p.lastKnown.get(flag)
+	if !ok {
+		return openfeature.BoolResolutionDetail{}, false
+	}
+	return openfeature.BoolResolutionDetail{
+		Value:                    enabled,
+		ProviderResolutionDetail: openfeature.ProviderResolutionDetail{Reason: openfeature.CachedReason},
+	}, true
 }
 
 func unresolved(defaultValue bool, err openfeature.ResolutionError) openfeature.BoolResolutionDetail {
