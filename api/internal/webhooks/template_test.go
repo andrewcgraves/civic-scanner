@@ -16,6 +16,7 @@ const fullTemplate = `{
   "meeting": {"id": "{{meeting.id}}", "title": "{{meeting.title}}", "startsAt": "{{meeting.startsAt}}", "source": "{{meeting.sourceUrl}}", "link": "{{meeting.link}}"},
   "event": {"id": "{{event.id}}", "type": "{{event.type}}", "summary": "{{event.summary}}", "at": "{{event.occurredAt}}", "test": "{{event.test}}"},
   "agenda": "v{{agenda.version}}: {{agenda.changeNote}}",
+  "message": "{{message.text}}",
   "kept": [1, 2.50, -3e2, true, false, null, "plain", {}, []]
 }`
 
@@ -49,6 +50,7 @@ func TestTemplateFillsEveryPlaceholder(t *testing.T) {
 	note := "Added: “14. Adopt the 2027 calendar”"
 	e := event(store.EventAgendaChanged, store.AgendaEventPayload{AgendaVersionID: versionID, Version: 2, ChangeNote: &note, NoteSource: store.NoteFromModel})
 	e.PageURL = pageURL
+	e.Message = "Fares go up in March."
 	body := render(t, fullTemplate, e)
 	want := `{"text":"Agenda changed: Board of Directors (LA Metro)",` +
 		`"agency":{"name":"LA Metro","slug":"la-metro"},` +
@@ -57,6 +59,7 @@ func TestTemplateFillsEveryPlaceholder(t *testing.T) {
 		`"event":{"id":"3f1c2b0e-8a4d-4e7b-9c1a-0d2e3f4a5b6c","type":"agenda_changed","summary":"The agenda changed (now version 2).",` +
 		`"at":"2026-11-17T21:00:00Z","test":"false"},` +
 		`"agenda":"v2: Added: “14. Adopt the 2027 calendar”",` +
+		`"message":"Fares go up in March.",` +
 		`"kept":[1,2.50,-3e2,true,false,null,"plain",{},[]]}`
 	if string(body) != want {
 		t.Errorf("body\n got %s\nwant %s", body, want)
@@ -74,8 +77,8 @@ func TestTemplateCoversEveryPlaceholder(t *testing.T) {
 func TestTemplateLeavesMissingValuesEmpty(t *testing.T) {
 	e := event(store.EventTranscriptReady, store.TranscriptEventPayload{TranscriptID: versionID, RecordingID: meetingID})
 	e.Meeting.SourceURL = ""
-	body := render(t, `{"v":"{{agenda.version}}","n":"{{agenda.changeNote}}","s":"{{meeting.sourceUrl}}","l":"{{meeting.link}}"}`, e)
-	if string(body) != `{"v":"","n":"","s":"","l":""}` {
+	body := render(t, `{"v":"{{agenda.version}}","n":"{{agenda.changeNote}}","s":"{{meeting.sourceUrl}}","l":"{{meeting.link}}","m":"{{message.text}}"}`, e)
+	if string(body) != `{"v":"","n":"","s":"","l":"","m":""}` {
 		t.Errorf("body = %s", body)
 	}
 }
@@ -115,9 +118,9 @@ func TestTemplateKeepsLiteralTextAsWritten(t *testing.T) {
 func TestTemplateChangeNoteIsNotTheDirectedMessage(t *testing.T) {
 	note := "Added item 14."
 	e := event(store.EventAgendaChanged, store.AgendaEventPayload{AgendaVersionID: versionID, Version: 2, ChangeNote: &note, NoteSource: store.NoteFromDiff})
-	e.Message = "Fares go up in March."
-	body := render(t, `{"n":"{{agenda.changeNote}}"}`, e)
-	if string(body) != `{"n":"Added item 14."}` {
+	e.Message = "Fares go up in \"March\".\nSee item 14."
+	body := render(t, `{"n":"{{agenda.changeNote}}","m":"{{ message.text }}"}`, e)
+	if string(body) != `{"n":"Added item 14.","m":"Fares go up in \"March\".\nSee item 14."}` {
 		t.Errorf("body = %s", body)
 	}
 }
