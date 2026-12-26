@@ -36,7 +36,7 @@ func apiRoutes(h *Handler, logger *slog.Logger, admin map[string]adminRoute) fun
 
 func newRouter(h *Handler, logger *slog.Logger, admin map[string]adminRoute, routes func(chi.Router)) *chi.Mux {
 	r := chi.NewRouter()
-	r.Use(traceRequests, middleware.RequestID, requestLogger(logger, h.clock), recoverer(logger), joinHeaderLines("If-None-Match"), captureBody(maxRequestBodyBytes, map[string]int64{
+	r.Use(traceRequests, middleware.RequestID, requestLogger(logger, h.clock), recoverer(logger), h.rateLimit, joinHeaderLines("If-None-Match"), captureBody(maxRequestBodyBytes, map[string]int64{
 		stripeWebhookPath:           maxStripeEventBytes,
 		webhookSubscriptionsPattern: maxWebhookBodyBytes,
 		webhookTemplatesPath:        maxWebhookBodyBytes,

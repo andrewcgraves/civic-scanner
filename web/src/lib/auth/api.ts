@@ -9,6 +9,7 @@ import { cookies, headers } from "next/headers";
 import createClient, { type Client } from "openapi-fetch";
 
 import { apiBaseUrl } from "@/lib/api/config";
+import { requestVisitorHeaders } from "@/lib/api/visitor";
 import type { paths } from "@/lib/api/v1";
 
 import { workosCookieDomain } from "./config";
@@ -55,13 +56,16 @@ export function isApiUrl(url: string): boolean {
 export function userApiClient(accessToken: string): UserApiClient {
   return createClient<paths>({
     baseUrl: apiBaseUrl,
-    fetch: (request) => {
+    fetch: async (request) => {
       if (!isApiUrl(request.url)) {
-        return Promise.reject(
-          new Error("The access token is only sent to the API base URL"),
-        );
+        throw new Error("The access token is only sent to the API base URL");
       }
       const headers = new Headers(request.headers);
+      for (const [name, value] of Object.entries(
+        await requestVisitorHeaders(),
+      )) {
+        headers.set(name, value);
+      }
       headers.set("authorization", `Bearer ${accessToken}`);
       return fetch(request, {
         headers,

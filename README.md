@@ -70,7 +70,7 @@ Merging to `main` deploys:
 
 When Railway reports a successful production deploy, the `Deploy check` workflow checks that production `/v1/healthz` is healthy at that commit and the home page loads. It skips until the `PRODUCTION_API_BASE_URL` (with `/v1`) and `PRODUCTION_WEB_URL` repository variables are set.
 
-Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
+Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`. Set `VISITOR_ADDRESS_SECRET` (`openssl rand -base64 32`) to the same value on `civic-scanner` and on Vercel so the API rate limits each visitor rather than the website as a whole.
 
 ## Operations
 

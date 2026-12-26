@@ -65,6 +65,8 @@ paths:
                 $ref: "#/components/schemas/AgencyList"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         default:
           description: Unexpected error.
           content:
@@ -93,6 +95,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         default:
           description: Unexpected error.
           content:
@@ -145,6 +149,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         default:
           description: Unexpected error.
           content:
@@ -177,6 +183,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         default:
           description: Unexpected error.
           content:
@@ -201,6 +209,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         default:
           description: Unexpected error.
           content:
@@ -242,6 +252,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         default:
           description: Unexpected error.
           content:
@@ -278,6 +290,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -376,6 +390,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -427,6 +443,8 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "409":
           $ref: "#/components/responses/ReviewConflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -472,6 +490,8 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "409":
           $ref: "#/components/responses/ReviewConflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -506,6 +526,8 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "409":
           $ref: "#/components/responses/BillingConflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "502":
           $ref: "#/components/responses/BillingFailed"
         "503":
@@ -539,6 +561,8 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "409":
           $ref: "#/components/responses/BillingConflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "502":
           $ref: "#/components/responses/BillingFailed"
         "503":
@@ -635,6 +659,8 @@ paths:
           $ref: "#/components/responses/WebhookSubscriptionNotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -738,6 +764,8 @@ paths:
           $ref: "#/components/responses/WebhookSubscriptionNotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -797,6 +825,8 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "409":
           $ref: "#/components/responses/WebhookSubscriptionExists"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -838,6 +868,8 @@ paths:
           $ref: "#/components/responses/WebhookSubscriptionNotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -886,6 +918,8 @@ paths:
           $ref: "#/components/responses/WebhookSubscriptionNotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/WebhooksUnavailable"
         default:
@@ -960,6 +994,8 @@ paths:
           $ref: "#/components/responses/WebhookSubscriptionNotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -1083,6 +1119,8 @@ paths:
           $ref: "#/components/responses/WebhookSubscriptionNotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "503":
           $ref: "#/components/responses/AuthUnavailable"
         default:
@@ -1361,10 +1399,16 @@ components:
       description: >-
         The user already has as many submissions awaiting review as one user
         may have. `code` is `submission_limit_reached`. Waiting does not help;
-        the limit frees up as submissions are reviewed.
+        the limit frees up as submissions are reviewed. Too many requests
+        from one address are also a 429, with `code` `rate_limited` and a
+        `Retry-After` (see `RateLimited`).
       headers:
         Cache-Control:
           $ref: "#/components/headers/NoStore"
+        Retry-After:
+          description: Seconds until a request from this address is allowed again.
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -1425,10 +1469,16 @@ components:
     WebhookSubscriptionLimit:
       description: >-
         The user already has 25 subscriptions. `code` is
-        `subscription_limit_reached`; deleting one frees a place.
+        `subscription_limit_reached`; deleting one frees a place. Too many
+        requests from one address are also a 429, with `code` `rate_limited`
+        and a `Retry-After` (see `RateLimited`).
       headers:
         Cache-Control:
           $ref: "#/components/headers/NoStore"
+        Retry-After:
+          description: Seconds until a request from this address is allowed again.
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -1437,7 +1487,8 @@ components:
       description: >-
         The user has queued 10 tests in the last minute. `code` is
         `test_limit_reached`; `Retry-After` says when the next one is
-        allowed.
+        allowed. Too many requests from one address are also a 429, with
+        `code` `rate_limited` (see `RateLimited`).
       headers:
         Cache-Control:
           $ref: "#/components/headers/NoStore"
@@ -1481,6 +1532,25 @@ components:
         it has already been approved or rejected, and `slug_taken` when
         another agency already has the slug.
       headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: >-
+        Too many requests came from one client address. `code` is
+        `rate_limited`; `Retry-After` says how many seconds to wait. Every
+        route but the health check and the Stripe webhook is limited per
+        address, and submitting an agency, starting checkout, and queuing a
+        webhook test have tighter limits of their own.
+      headers:
+        Retry-After:
+          description: Seconds until a request from this address is allowed again.
+          required: true
+          schema:
+            type: integer
         Cache-Control:
           $ref: "#/components/headers/NoStore"
       content:

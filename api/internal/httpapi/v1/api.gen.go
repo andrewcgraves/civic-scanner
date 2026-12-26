@@ -967,6 +967,9 @@ type PayloadTooLarge = Error
 // PaymentRequired defines model for PaymentRequired.
 type PaymentRequired = Error
 
+// RateLimited defines model for RateLimited.
+type RateLimited = Error
+
 // ReviewConflict defines model for ReviewConflict.
 type ReviewConflict = Error
 
@@ -2340,6 +2343,16 @@ type PaymentRequiredJSONResponse struct {
 	Headers PaymentRequiredResponseHeaders
 }
 
+type RateLimitedResponseHeaders struct {
+	CacheControl *string
+	RetryAfter   int
+}
+type RateLimitedJSONResponse struct {
+	Body Error
+
+	Headers RateLimitedResponseHeaders
+}
+
 type ReviewConflictResponseHeaders struct {
 	CacheControl *string
 }
@@ -2355,6 +2368,7 @@ type StripeWebhookNotConfiguredJSONResponse Error
 
 type SubmissionLimitResponseHeaders struct {
 	CacheControl *string
+	RetryAfter   *int
 }
 type SubmissionLimitJSONResponse struct {
 	Body Error
@@ -2392,6 +2406,7 @@ type WebhookSubscriptionExistsJSONResponse struct {
 
 type WebhookSubscriptionLimitResponseHeaders struct {
 	CacheControl *string
+	RetryAfter   *int
 }
 type WebhookSubscriptionLimitJSONResponse struct {
 	Body Error
@@ -2520,6 +2535,24 @@ func (response ListPendingAgencySubmissions405JSONResponse) VisitListPendingAgen
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPendingAgencySubmissions429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListPendingAgencySubmissions429JSONResponse) VisitListPendingAgencySubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2691,6 +2724,24 @@ func (response ApproveAgencySubmission409JSONResponse) VisitApproveAgencySubmiss
 	return err
 }
 
+type ApproveAgencySubmission429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ApproveAgencySubmission429JSONResponse) VisitApproveAgencySubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ApproveAgencySubmission503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response ApproveAgencySubmission503JSONResponse) VisitApproveAgencySubmissionResponse(w http.ResponseWriter) error {
@@ -2854,6 +2905,24 @@ func (response RejectAgencySubmission409JSONResponse) VisitRejectAgencySubmissio
 	return err
 }
 
+type RejectAgencySubmission429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response RejectAgencySubmission429JSONResponse) VisitRejectAgencySubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RejectAgencySubmission503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response RejectAgencySubmission503JSONResponse) VisitRejectAgencySubmissionResponse(w http.ResponseWriter) error {
@@ -2926,6 +2995,24 @@ func (response ListAgencies405JSONResponse) VisitListAgenciesResponse(w http.Res
 	return err
 }
 
+type ListAgencies429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListAgencies429JSONResponse) VisitListAgenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAgenciesdefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -2992,6 +3079,24 @@ func (response GetAgency405JSONResponse) VisitGetAgencyResponse(w http.ResponseW
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgency429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetAgency429JSONResponse) VisitGetAgencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3091,6 +3196,24 @@ func (response GetAgencyFeed405JSONResponse) VisitGetAgencyFeedResponse(w http.R
 	return err
 }
 
+type GetAgencyFeed429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetAgencyFeed429JSONResponse) VisitGetAgencyFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAgencyFeeddefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -3186,6 +3309,24 @@ func (response HeadAgencyFeed405JSONResponse) VisitHeadAgencyFeedResponse(w http
 	return err
 }
 
+type HeadAgencyFeed429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response HeadAgencyFeed429JSONResponse) VisitHeadAgencyFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type HeadAgencyFeeddefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -3267,6 +3408,24 @@ func (response ListAgencyMeetings405JSONResponse) VisitListAgencyMeetingsRespons
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgencyMeetings429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListAgencyMeetings429JSONResponse) VisitListAgencyMeetingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3451,6 +3610,9 @@ func (response CreateAgencySubmission429JSONResponse) VisitCreateAgencySubmissio
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
@@ -3576,6 +3738,24 @@ func (response CreateCheckoutSession409JSONResponse) VisitCreateCheckoutSessionR
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCheckoutSession429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response CreateCheckoutSession429JSONResponse) VisitCreateCheckoutSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3717,6 +3897,24 @@ func (response CreateBillingPortalSession409JSONResponse) VisitCreateBillingPort
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBillingPortalSession429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response CreateBillingPortalSession429JSONResponse) VisitCreateBillingPortalSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4007,6 +4205,24 @@ func (response GetMe405JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type GetMe429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetMe429JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMe503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
@@ -4104,6 +4320,24 @@ func (response GetMeeting405JSONResponse) VisitGetMeetingResponse(w http.Respons
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeeting429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetMeeting429JSONResponse) VisitGetMeetingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4223,6 +4457,24 @@ func (response ListWebhookSubscriptions405JSONResponse) VisitListWebhookSubscrip
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhookSubscriptions429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListWebhookSubscriptions429JSONResponse) VisitListWebhookSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4416,6 +4668,9 @@ func (response CreateWebhookSubscription429JSONResponse) VisitCreateWebhookSubsc
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
@@ -4562,6 +4817,24 @@ func (response DeleteWebhookSubscription405JSONResponse) VisitDeleteWebhookSubsc
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWebhookSubscription429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response DeleteWebhookSubscription429JSONResponse) VisitDeleteWebhookSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4713,6 +4986,24 @@ func (response GetWebhookSubscription405JSONResponse) VisitGetWebhookSubscriptio
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebhookSubscription429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetWebhookSubscription429JSONResponse) VisitGetWebhookSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4893,6 +5184,24 @@ func (response UpdateWebhookSubscription409JSONResponse) VisitUpdateWebhookSubsc
 	return err
 }
 
+type UpdateWebhookSubscription429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response UpdateWebhookSubscription429JSONResponse) VisitUpdateWebhookSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateWebhookSubscription503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response UpdateWebhookSubscription503JSONResponse) VisitUpdateWebhookSubscriptionResponse(w http.ResponseWriter) error {
@@ -5045,6 +5354,24 @@ func (response ListWebhookDeliveries405JSONResponse) VisitListWebhookDeliveriesR
 	return err
 }
 
+type ListWebhookDeliveries429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListWebhookDeliveries429JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWebhookDeliveries503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response ListWebhookDeliveries503JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
@@ -5192,6 +5519,24 @@ func (response RotateWebhookSubscriptionSecret405JSONResponse) VisitRotateWebhoo
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWebhookSubscriptionSecret429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response RotateWebhookSubscriptionSecret429JSONResponse) VisitRotateWebhookSubscriptionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5529,6 +5874,24 @@ func (response PreviewWebhookTemplate405JSONResponse) VisitPreviewWebhookTemplat
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewWebhookTemplate429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response PreviewWebhookTemplate429JSONResponse) VisitPreviewWebhookTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

@@ -5,9 +5,11 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +22,8 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/testdb"
 )
 
+var integrationClients atomic.Uint32
+
 func postJSONWithToken(t *testing.T, url, token, body string) (int, http.Header, []byte) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(body))
@@ -27,6 +31,7 @@ func postJSONWithToken(t *testing.T, url, token, body string) (int, http.Header,
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Real-IP", fmt.Sprintf("2001:db8:%x::1", integrationClients.Add(1)))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

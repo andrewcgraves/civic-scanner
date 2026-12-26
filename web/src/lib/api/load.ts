@@ -14,6 +14,7 @@ import {
   isMeetingDetail,
   isMeetingList,
 } from "./guards";
+import { requestVisitorHeaders } from "./visitor";
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false };
 
@@ -22,6 +23,7 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 interface RequestInitOptions {
   cache: RequestCache;
   signal: AbortSignal;
+  headers: Record<string, string>;
 }
 
 interface ApiResult<T> {
@@ -48,6 +50,7 @@ async function settle<T>(
     result = await call({
       cache: "no-store",
       signal: requestSignal(deadline),
+      headers: await requestVisitorHeaders(),
     });
   } catch (error) {
     console.error(`API request failed: ${label}`, error);
