@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "node",
+      "args": [".claude/skills/verify/scripts/devtools-mcp.mjs"]
+    }
+  }
+}

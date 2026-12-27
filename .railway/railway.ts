@@ -46,6 +46,7 @@ export default defineRailway(() => {
       WEBHOOK_SECRET_KEY: preserve(),
       WEBHOOK_SECRET_KEY_PREVIOUS: preserve(),
       POSTHOG_API_KEY: preserve(),
+      VISITOR_ADDRESS_SECRET: preserve(),
     },
   });
 
@@ -61,7 +62,6 @@ export default defineRailway(() => {
       dockerfilePath: "Dockerfile.worker",
       watchPatterns: ["/api/**"],
     },
-    preDeploy: "/app/migrate up",
     deploy: {
       preDeployTimeoutSeconds: 300,
       drainingSeconds: 30,
@@ -75,6 +75,7 @@ export default defineRailway(() => {
       LOG_LEVEL: "info",
       PUBLIC_WEB_URL: "https://agendawire.app",
       POSTHOG_API_KEY: preserve(),
+      QUEUE_ALERT_URL: preserve(),
       AUDIO_MEDIA_USER_AGENT:
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       LLM_PROVIDER: "anthropic",
@@ -83,6 +84,7 @@ export default defineRailway(() => {
       ANTHROPIC_API_KEY: preserve(),
       AI_GATEWAY_API_KEY: preserve(),
       FIRECRAWL_API_KEY: preserve(),
+      INGEST_HEARTBEAT_URL: preserve(),
       WEBHOOK_SECRET_KEY: "${{civic-scanner.WEBHOOK_SECRET_KEY}}",
       WEBHOOK_SECRET_KEY_PREVIOUS: "${{civic-scanner.WEBHOOK_SECRET_KEY_PREVIOUS}}",
       STORAGE_ENDPOINT: "${{audio.ENDPOINT}}",

@@ -87,6 +87,10 @@ func run(ctx context.Context) error {
 		logger.InfoContext(ctx, "stripe webhooks configured")
 	}
 
+	if !cfg.Web.VisitorSecret.IsSet() {
+		logger.WarnContext(ctx, "VISITOR_ADDRESS_SECRET is not set, the website's server calls are rate limited by the website's own address")
+	}
+
 	var sealer *webhooks.Sealer
 	if cfg.Webhooks.Configured() {
 		if sealer, err = webhooks.NewSealer(cfg.Webhooks.SecretKey, cfg.Webhooks.PreviousKey); err != nil {
@@ -105,6 +109,7 @@ func run(ctx context.Context) error {
 		Handler: httpapi.NewRouter(httpapi.NewHandler(db, logger, version,
 			httpapi.WithAuthenticator(verifier),
 			httpapi.WithPublicWebURL(cfg.Web.PublicURL),
+			httpapi.WithVisitorAddressSecret(cfg.Web.VisitorSecret.Reveal()),
 			httpapi.WithBilling(biller),
 			httpapi.WithStripeEvents(stripeEvents),
 			httpapi.WithWebhookSealer(sealer),

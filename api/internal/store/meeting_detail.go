@@ -31,7 +31,7 @@ JOIN agencies a ON a.id = m.agency_id
 WHERE m.id = $1 AND a.status = $2`
 
 const latestAgendaWithoutTextSQL = `
-SELECT id, meeting_id, version, source_url, '', content_hash, summary, change_note, COALESCE(etag, ''), COALESCE(last_modified, ''), created_at, updated_at, change_event_pending
+SELECT id, meeting_id, version, source_url, '', content_hash, summary, change_note, COALESCE(etag, ''), COALESCE(last_modified, ''), source_published_at, created_at, updated_at, change_event_pending
 FROM agenda_versions
 WHERE meeting_id = $1
 ORDER BY version DESC

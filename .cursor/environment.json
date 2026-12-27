@@ -1,0 +1,5 @@
+{
+  "name": "Agendawire",
+  "build": { "dockerfile": "Dockerfile", "context": "." },
+  "install": "make install && node .claude/skills/verify/scripts/verify-setup.mjs"
+}

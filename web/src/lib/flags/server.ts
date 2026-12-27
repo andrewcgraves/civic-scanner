@@ -1,16 +1,18 @@
 import "server-only";
 
 import { OpenFeature, type Provider } from "@openfeature/server-sdk";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { cache } from "react";
 
 import { readFlagSource, type FlagSource } from "./config";
 import { memoryProvider } from "./memory";
-import { PostHogProvider } from "./posthog";
+import { askPostHog, PostHogProvider } from "./posthog";
 import { FLAG_KEYS, type FlagKey } from "./registry";
 
 const ANONYMOUS_DISTINCT_ID = "anonymous";
+
+export const SITE_FLAGS_REFRESH_SECONDS = 30;
 
 const source = readFlagSource();
 
@@ -20,11 +22,16 @@ function createProvider(source: FlagSource): Provider {
   if (source.kind === "memory") {
     return memoryProvider(source.on);
   }
-  return new PostHogProvider({
+  const ask = askPostHog({
     key: source.key,
     host: source.host,
     distinctId: ANONYMOUS_DISTINCT_ID,
   });
+  return new PostHogProvider(
+    unstable_cache(ask, ["site-flags", source.host, source.key], {
+      revalidate: SITE_FLAGS_REFRESH_SECONDS,
+    }),
+  );
 }
 
 function registerProvider(): Promise<void> {
@@ -37,9 +44,6 @@ function registerProvider(): Promise<void> {
 }
 
 export const getFlagsOn = cache(async (): Promise<readonly FlagKey[]> => {
-  if (source.kind === "posthog") {
-    await connection();
-  }
   await registerProvider();
   const client = OpenFeature.getClient();
   const answers = await Promise.all(
