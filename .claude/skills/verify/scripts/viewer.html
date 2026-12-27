@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root { --bg: #f7f7f8; --panel: #fff; --ink: #18181b; --muted: #63636e; --line: #e2e2e6; --accent: #3e63dd; --agent: #ab4aba; --pass: #1f7a4d; --fail: #c62a2f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111113; --panel: #19191c; --ink: #ededef; --muted: #a0a0ab; --line: #2e2e33; --accent: #849dff; --agent: #d19dff; --pass: #4cc38a; --fail: #ff9592; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 28px 0 8px; }
+.verdict { font-weight: 650; } .pass { color: var(--pass); } .fail { color: var(--fail); } .muted { color: var(--muted); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; }
+video { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); background: #17171a; aspect-ratio: 16 / 10; }
+.steps { position: relative; min-height: 0; }
+.steps ol { position: absolute; inset: 0; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.steps button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 38px 1fr; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.steps button:hover, .steps button[aria-current="true"] { background: var(--bg); }
+.steps button:focus-visible { outline: 2px solid var(--accent); }
+.steps time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps .chapter { font-weight: 650; } .steps .agent span { color: var(--agent); }
+.steps .check span::before { content: "✓ "; color: var(--pass); } .steps .check.bad span::before { content: "✗ "; color: var(--fail); }
+.steps .problem span { color: var(--fail); }
+.actors { display: flex; gap: 2px; margin-top: 8px; }
+.actors button { all: unset; box-sizing: border-box; min-width: 0; padding: 3px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: #fff; background: #3e63dd; cursor: pointer; }
+.actors button.agent { background: #ab4aba; } .actors button:first-child { border-radius: 6px 0 0 6px; } .actors button:last-child { border-radius: 0 6px 6px 0; } .actors button:only-child { border-radius: 6px; }
+.actors button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 12px; border-top: 1px solid var(--line); } th { color: var(--muted); font-weight: 550; }
+@media (max-width: 900px) { .stage { grid-template-columns: 1fr; } .steps ol { position: static; max-height: 320px; } }
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title"></h1><span id="verdict" class="verdict"></span><span id="meta" class="muted"></span></header>
+<div class="stage">
+<div><video id="video" controls muted playsinline preload="metadata" src="data:video/mp4;base64,__VIDEO__"></video><div id="actors" class="actors" aria-label="Who is acting"></div></div>
+<nav class="steps" aria-label="Steps in the video"><ol id="steps"></ol></nav>
+</div>
+<div id="tables"></div>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const video = document.getElementById("video");
+const make = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+document.getElementById("title").textContent = data.feature ?? "Recording";
+const verdict = document.getElementById("verdict");
+if (data.passed !== undefined) {
+  verdict.textContent = data.passed ? "Works" : "Problem found";
+  verdict.classList.add(data.passed ? "pass" : "fail");
+}
+document.getElementById("meta").textContent = [data.commit, `${clock(data.durationMs)} long`, data.recordedAt].filter(Boolean).join(" · ");
+const buttons = data.steps.filter((step) => step.kind !== "page" && step.kind !== "card").map((step) => {
+  const button = make("button", `${step.kind} ${step.source === "agent" ? "agent" : ""} ${step.ok === false ? "bad" : ""}`);
+  button.append(make("time", "", clock(step.at)), make("span", "", step.label));
+  button.addEventListener("click", () => {
+    video.currentTime = Math.max(0, step.at / 1000 - 0.2);
+    video.play();
+  });
+  const item = make("li");
+  item.append(button);
+  document.getElementById("steps").append(item);
+  return { at: step.at, button };
+});
+const turns = data.steps.filter((step) => ["script", "agent"].includes(step.source)).reduce((list, step) => {
+  if (list.at(-1)?.source !== step.source) list.push({ source: step.source, at: list.length === 0 ? 0 : step.at });
+  return list;
+}, []);
+turns.forEach(({ source, at }, index) => {
+  const end = turns[index + 1]?.at ?? data.durationMs;
+  const button = make("button", source, `${source === "script" ? "Script" : "Agent"} ${clock(at)} to ${clock(end)}`);
+  button.style.flex = `${Math.max(1, end - at)} 1 0`;
+  button.addEventListener("click", () => {
+    video.currentTime = at / 1000;
+    video.play();
+  });
+  document.getElementById("actors").append(button);
+});
+video.addEventListener("timeupdate", () => {
+  const now = video.currentTime * 1000 + 250;
+  const active = buttons.filter(({ at }) => at <= now).at(-1);
+  for (const { button } of buttons) button.removeAttribute("aria-current");
+  active?.button.setAttribute("aria-current", "true");
+});
+const table = (title, heads, rows) => {
+  if (rows.length === 0) return;
+  const element = make("table");
+  const head = make("tr");
+  heads.forEach((text) => head.append(make("th", "", text)));
+  element.append(head);
+  for (const row of rows) {
+    const line = make("tr");
+    row.forEach((cell) => {
+      const mark = cell === "pass" ? "pass" : cell === "fail" ? "fail" : "";
+      line.append(make("td", mark, cell));
+    });
+    element.append(line);
+  }
+  const box = make("div", "scroll");
+  box.append(element);
+  document.getElementById("tables").append(make("h2", "", title), box);
+};
+table("Findings", ["What", "Detail"], (data.findings ?? []).map((finding) => [finding.title, finding.detail ?? ""]));
+table("Noticed by the recorder", ["Problem"], (data.problems ?? []).map((problem) => [problem]));
+table("Explored by the agent", ["Rule", "What it did", "Result"], (data.rules ?? []).map((rule) => [rule.rule, rule.did, rule.result]));
+table("Not visited", ["Page"], (data.explored ? (data.unvisited ?? []) : []).map((path) => [path]));
+table("Scripted checks", ["Check", "Seen", "Result"], (data.checks ?? []).map((check) => [check.description, check.detail === "true" ? "" : check.detail, check.ok ? "pass" : "fail"]));
+</script>
+</body>
+</html>

@@ -1,10 +1,13 @@
 package migrations
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -60,5 +63,36 @@ func TestFingerprintChangesWithAnyMigration(t *testing.T) {
 
 	if got, err := Fingerprint(); err != nil || len(got) != 64 {
 		t.Errorf("Fingerprint() = %q, %v; want a sha256 hex digest", got, err)
+	}
+}
+
+func TestWaitUntilCurrentGivesUpWhenDatabaseUnreachable(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), "postgres://127.0.0.1:1/civic?sslmode=disable&connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	var logs strings.Builder
+	err = WaitUntilCurrent(t.Context(), pool, 200*time.Millisecond, 50*time.Millisecond, slog.New(slog.NewTextHandler(&logs, nil)))
+	if !errors.Is(err, ErrSchemaBehind) {
+		t.Fatalf("err = %v, want ErrSchemaBehind", err)
+	}
+	if !strings.Contains(logs.String(), "waiting for the API service to apply database migrations") {
+		t.Errorf("no waiting log, got:\n%s", logs.String())
+	}
+}
+
+func TestWaitUntilCurrentStopsWhenCancelled(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), "postgres://127.0.0.1:1/civic?sslmode=disable&connect_timeout=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := WaitUntilCurrent(ctx, pool, time.Minute, time.Second, slog.New(slog.DiscardHandler)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }

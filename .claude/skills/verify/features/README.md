@@ -31,7 +31,34 @@ This directory is the maintained source for verifying what a visitor to Agendawi
 
 ## Feature entry contract
 
-Each feature file starts with an H1 title and one paragraph describing the user-visible behavior, then exactly four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with civic-verify`, `Gotchas`.
+Each feature file starts with frontmatter, then an H1 title and one paragraph describing the user-visible behavior, then exactly five H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with civic-verify`, `Explore`, `Gotchas`.
+
+The frontmatter tells `scripts/verify-select.mjs` when a change should rerun the feature:
+
+```yaml
+---
+covers:
+  - <glob of a source path whose change this feature's proof covers>
+script: <feature>.mjs
+pages:
+  - <path of a page exploring must reach>
+---
+```
+
+- `covers` lists only the files that render this feature, so a pass means the changed file was exercised. Globs use `**` and `*`; brackets are literal, so `web/src/app/meetings/[id]/**` matches the route folder. A file that no feature covers is reported as `uncovered`, which is the intended result for shared code such as `api/internal/httpapi/`: decide which features it reaches and drive those.
+- `script` is optional. It names a Playwright script beside the feature file that drives the feature and checks every result that has an exact expected value. It uses `scripts/drive-lib.mjs` (`goto`, `chapter`, `click`, `viewport`, `shot`, `check`) and saves a screenshot with `shot` at each state worth looking at; pass `shot` a locator to center that element first. The feature file names the sub-features the script drives and does not repeat its steps.
+- `pages` is optional. It lists the pages whose rules an agent should check, one per state or record worth seeing. `verify-video` tells the agent which of them the script did not reach, and the report names any that nobody visited.
+- When a script exists, add a check to it for behavior a change adds or fixes. `verify-base` proves the change by showing that check fail on the merge base.
+- `Explore` is for step 6 of `SKILL.md`, where an agent drives the feature on its own. It gives goals, not steps, in bold-labeled lists: **Goals** (what a visitor would try to do), **Vary** (what to change from run to run: order, input, viewport, mouse or keyboard) and **Rules** (what must hold after every action, beyond the baseline rules below), and optionally **Known** (problems already found and not fixed yet, so nobody spends a run on them again; delete the line with the fix). Write each rule so a snapshot, a URL, an attribute or a short `evaluate_script` can decide it.
+
+## Baseline rules for Explore
+
+These hold for every feature. The recorder checks the first three on its own, after every action, and `verify-video finish` reports a break:
+
+- No error appears in the console.
+- No request to the site is answered with a 5xx or a 404, unless you caused it on purpose.
+- At phone width the page doesn't scroll sideways. It compares `scrollWidth` with `clientWidth`; `innerWidth` grows with the content under mobile emulation, so it can't show the problem.
+- With the keyboard, Tab reaches every link and button you used, and the focused one is visibly marked. You check this one.
 
 ## Features
 
