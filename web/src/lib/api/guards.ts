@@ -102,7 +102,8 @@ function isRecording(value: unknown): value is Recording {
   return (
     isObject(value) &&
     isString(value.sourceUrl) &&
-    (value.transcript === null || isTranscript(value.transcript))
+    (value.transcript === null || isTranscript(value.transcript)) &&
+    (value.audioPath === undefined || isString(value.audioPath))
   );
 }
 

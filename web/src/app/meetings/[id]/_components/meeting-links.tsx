@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { ExternalLink, isWebUrl } from "@/components/ui/external-link";
 import type { MeetingDetail } from "@/lib/api/client";
 
@@ -39,12 +41,15 @@ function headerLinks(
 export function MeetingLinks({
   meeting,
   transcriptsOn,
+  listen,
 }: {
   meeting: MeetingDetail;
   transcriptsOn: boolean;
+  listen?: ReactNode;
 }) {
   const links = headerLinks(meeting, transcriptsOn);
-  if (links.length === 0) {
+  const canListen = listen !== undefined;
+  if (links.length === 0 && !canListen) {
     return null;
   }
   return (
@@ -52,9 +57,12 @@ export function MeetingLinks({
       aria-label="Links for this meeting"
       className="flex flex-wrap items-center gap-x-3 gap-y-1 t-action"
     >
+      {canListen ? (
+        <li className="flex items-center gap-x-3">{listen}</li>
+      ) : null}
       {links.map((link, index) => (
         <li key={link.href + link.label} className="flex items-center gap-x-3">
-          {index === 0 ? null : (
+          {index === 0 && !canListen ? null : (
             <span aria-hidden="true" className="text-ink-faint">
               ·
             </span>

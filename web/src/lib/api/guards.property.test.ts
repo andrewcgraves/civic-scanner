@@ -37,22 +37,26 @@ const meeting: fc.Arbitrary<MeetingDetail> = fc.record(
       }),
     ),
     recordings: fc.array(
-      fc.record({
-        sourceUrl: fc.webUrl(),
-        transcript: fc.option(
-          fc.record({
-            summary: fc.option(fc.string()),
-            segments: fc.array(
-              fc.record({
-                startMs: fc.nat(),
-                endMs: fc.nat(),
-                text: fc.string(),
-              }),
-              { maxLength: 3 },
-            ),
-          }),
-        ),
-      }),
+      fc.record(
+        {
+          sourceUrl: fc.webUrl(),
+          audioPath: fc.webPath(),
+          transcript: fc.option(
+            fc.record({
+              summary: fc.option(fc.string()),
+              segments: fc.array(
+                fc.record({
+                  startMs: fc.nat(),
+                  endMs: fc.nat(),
+                  text: fc.string(),
+                }),
+                { maxLength: 3 },
+              ),
+            }),
+          ),
+        },
+        { requiredKeys: ["sourceUrl", "transcript"] },
+      ),
       { maxLength: 3 },
     ),
   },

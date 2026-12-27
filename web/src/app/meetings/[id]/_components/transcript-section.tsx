@@ -209,9 +209,11 @@ export function RecordingSection({
 export function WhatHappened({
   recording,
   transcript,
+  playable = false,
 }: {
   recording: Recording;
   transcript: Transcript;
+  playable?: boolean;
 }) {
   return (
     <>
@@ -228,6 +230,7 @@ export function WhatHappened({
           segments={transcript.segments}
           anchorPrefix={transcriptAnchorPrefix(1)}
           recordingLabel="the recording"
+          playable={playable}
         />
       </Section>
     </>

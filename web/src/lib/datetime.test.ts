@@ -7,6 +7,7 @@ import {
   formatOffset,
   formatShortDate,
   formatShortDateTime,
+  formatSpokenOffset,
   isUpcoming,
   MEETING_TIME_ZONE,
   offsetDuration,
@@ -103,6 +104,16 @@ describe("transcript offsets", () => {
   it("treats a negative offset as the start", () => {
     expect(formatOffset(-5)).toBe("0:00");
     expect(offsetDuration(-5)).toBe("PT0H0M0S");
+  });
+
+  it.each([
+    [0, "0 seconds"],
+    [1000, "1 second"],
+    [401_900, "6 minutes 41 seconds"],
+    [3_600_000, "1 hour"],
+    [7_262_000, "2 hours 1 minute 2 seconds"],
+  ])("says %i ms in words", (ms, spoken) => {
+    expect(formatSpokenOffset(ms)).toBe(spoken);
   });
 
   it("gives a machine-readable duration", () => {

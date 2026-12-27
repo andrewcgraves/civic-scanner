@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MeetingDetail } from "@/lib/api/client";
@@ -51,6 +52,8 @@ const MEETING: MeetingDetail = {
 const ALL_FLAGS = "meeting-pages,agency-pages";
 const WITH_TRANSCRIPTS = `${ALL_FLAGS},meeting-transcripts`;
 
+const WITH_AUDIO = `${WITH_TRANSCRIPTS},meeting-audio`;
+
 const HELD: MeetingDetail = {
   ...MEETING,
   startsAt: "2027-01-08T17:00:00Z",
@@ -74,6 +77,21 @@ const HELD: MeetingDetail = {
       },
     },
   ],
+};
+
+function withAudio(meeting: MeetingDetail): MeetingDetail {
+  return {
+    ...meeting,
+    recordings: meeting.recordings.map((recording) => ({
+      ...recording,
+      audioPath: "/recordings/r1/audio",
+    })),
+  };
+}
+
+const TWICE: MeetingDetail = {
+  ...HELD,
+  recordings: [...HELD.recordings, ...HELD.recordings],
 };
 
 const NOW = new Date("2027-01-15T12:00:00Z");
@@ -470,6 +488,69 @@ describe("MeetingPage", () => {
     await expect(MeetingPage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+describe("MeetingPage audio", () => {
+  beforeEach(() => {
+    freezeClock();
+    HTMLMediaElement.prototype.pause = () => undefined;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function markup(meeting: MeetingDetail, flags: string) {
+    const { default: MeetingPage, params } = await loadPage(
+      flags,
+      respondWith(meeting),
+    );
+    return renderToStaticMarkup(await MeetingPage({ params }));
+  }
+
+  it("offers to listen first among the meeting's links", async () => {
+    await renderPage(respondWith(withAudio(HELD)), WITH_AUDIO);
+
+    const links = screen.getByRole("list", { name: "Links for this meeting" });
+    const first = links.firstElementChild;
+    expect(first).toContainElement(
+      screen.getByRole("button", { name: "Listen" }),
+    );
+    expect(first).toHaveTextContent("0:04");
+    expect(document.querySelector("audio")).toHaveAttribute(
+      "src",
+      "http://localhost:8080/v1/recordings/r1/audio",
+    );
+    expect(screen.getByText("Good morning.")).toHaveAttribute(
+      "title",
+      "Play from 0:00",
+    );
+    expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+  });
+
+  it.each([
+    ["the audio flag is off", withAudio(HELD), HELD, WITH_TRANSCRIPTS],
+    ["there is no stored audio", HELD, HELD, WITH_AUDIO],
+    ["there are several recordings", withAudio(TWICE), TWICE, WITH_AUDIO],
+    [
+      "transcripts are off",
+      withAudio(HELD),
+      HELD,
+      `${ALL_FLAGS},meeting-audio`,
+    ],
+  ])(
+    "is the same page as before when %s",
+    async (_case, meeting, plain, flags) => {
+      const html = await markup(meeting, flags);
+
+      expect(html).toBe(
+        await markup(plain, flags.replace(",meeting-audio", "")),
+      );
+      expect(html).not.toMatch(/<audio|<button|data-sentence|Listen/);
+    },
+  );
 });
 
 describe("generateMetadata", () => {

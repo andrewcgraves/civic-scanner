@@ -74,6 +74,26 @@ describe("MeetingLinks", () => {
     expect(linkNames()).not.toContain("Watch the recording↗");
   });
 
+  it("puts the way to listen first, even without any link", () => {
+    const { rerender } = render(
+      <MeetingLinks meeting={MEETING} transcriptsOn listen="Listen" />,
+    );
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent)[0],
+    ).toBe("Listen");
+    expect(screen.getAllByText("·")).toHaveLength(2);
+
+    rerender(
+      <MeetingLinks
+        meeting={{ ...MEETING, sourceUrl: "", agenda: null }}
+        transcriptsOn
+        listen="Listen"
+      />,
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("·")).toBeNull();
+  });
+
   it("names the version of a revised agenda", () => {
     render(
       <MeetingLinks
