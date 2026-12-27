@@ -27,9 +27,10 @@ const processAgendaTimeout = 5 * time.Minute
 var ErrNoFetcher = errors.New("jobs: no fetcher configured")
 
 type ProcessAgendaArgs struct {
-	MeetingID uuid.UUID `json:"meeting_id"`
-	AgendaURL string    `json:"agenda_url"`
-	Manual    bool      `json:"manual,omitempty"`
+	MeetingID         uuid.UUID `json:"meeting_id"`
+	AgendaURL         string    `json:"agenda_url"`
+	AgendaPublishedAt time.Time `json:"agenda_published_at,omitzero"`
+	Manual            bool      `json:"manual,omitempty"`
 }
 
 func (ProcessAgendaArgs) Kind() string { return "process_agenda" }
@@ -56,7 +57,12 @@ func (e EnqueueProcessAgenda) MeetingUpserted(ctx context.Context, tx pgx.Tx, m 
 	if err != nil {
 		return err
 	}
-	_, err = client.InsertTx(ctx, tx, ProcessAgendaArgs{MeetingID: m.Meeting.ID, AgendaURL: m.AgendaURL, Manual: m.Manual}, &river.InsertOpts{Queue: e.Queue})
+	_, err = client.InsertTx(ctx, tx, ProcessAgendaArgs{
+		MeetingID:         m.Meeting.ID,
+		AgendaURL:         m.AgendaURL,
+		AgendaPublishedAt: m.AgendaPublishedAt,
+		Manual:            m.Manual,
+	}, &river.InsertOpts{Queue: e.Queue})
 	if err != nil {
 		return fmt.Errorf("enqueue process agenda: %w", err)
 	}
@@ -111,9 +117,14 @@ func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAg
 		return river.JobCancel(ErrNoFetcher)
 	}
 
-	validators, err := w.storedValidators(ctx, args)
+	latest, err := w.latestVersionAtURL(ctx, args)
 	if err != nil {
 		return err
+	}
+	validators := fetch.Validators{ETag: latest.ETag, LastModified: latest.LastModified}
+	if !args.Manual && validators.IsZero() && !args.AgendaPublishedAt.IsZero() && latest.SourcePublishedAt.Equal(args.AgendaPublishedAt) {
+		logger.InfoContext(ctx, "agenda skipped: not republished", "skipped_unchanged", true, "agenda_published_at", args.AgendaPublishedAt)
+		return nil
 	}
 	text, resp, err := w.read(ctx, logger, w.fetcher, fetch.Request{URL: args.AgendaURL, Validators: validators})
 	if errors.Is(err, extract.ErrBlocked) && w.fallback != nil {
@@ -151,18 +162,18 @@ func (w *ProcessAgendaWorker) Work(ctx context.Context, job *river.Job[ProcessAg
 	return nil
 }
 
-func (w *ProcessAgendaWorker) storedValidators(ctx context.Context, args ProcessAgendaArgs) (fetch.Validators, error) {
+func (w *ProcessAgendaWorker) latestVersionAtURL(ctx context.Context, args ProcessAgendaArgs) (store.AgendaVersion, error) {
 	latest, err := w.store.LatestAgendaVersion(ctx, args.MeetingID)
 	if errors.Is(err, store.ErrNotFound) {
-		return fetch.Validators{}, nil
+		return store.AgendaVersion{}, nil
 	}
 	if err != nil {
-		return fetch.Validators{}, err
+		return store.AgendaVersion{}, err
 	}
 	if latest.SourceURL != args.AgendaURL {
-		return fetch.Validators{}, nil
+		return store.AgendaVersion{}, nil
 	}
-	return fetch.Validators{ETag: latest.ETag, LastModified: latest.LastModified}, nil
+	return latest, nil
 }
 
 func (w *ProcessAgendaWorker) read(ctx context.Context, logger *slog.Logger, fetcher fetch.Fetcher, req fetch.Request) (string, fetch.Response, error) {
@@ -210,12 +221,13 @@ func (w *ProcessAgendaWorker) addVersion(ctx context.Context, args ProcessAgenda
 		created bool
 	)
 	in := store.AgendaVersionInput{
-		MeetingID:    args.MeetingID,
-		SourceURL:    args.AgendaURL,
-		Text:         text,
-		ContentHash:  hash,
-		ETag:         validators.ETag,
-		LastModified: validators.LastModified,
+		MeetingID:         args.MeetingID,
+		SourceURL:         args.AgendaURL,
+		Text:              text,
+		ContentHash:       hash,
+		ETag:              validators.ETag,
+		LastModified:      validators.LastModified,
+		SourcePublishedAt: args.AgendaPublishedAt,
 	}
 	if detectChanges {
 		in.Equivalent = func(latest string) bool { return agendadiff.Equivalent(ctx, latest, text) }
