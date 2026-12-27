@@ -1000,15 +1000,27 @@ type WebhookTestLimit = Error
 // WebhooksUnavailable defines model for WebhooksUnavailable.
 type WebhooksUnavailable = Error
 
+// ListAgenciesParams defines parameters for ListAgencies.
+type ListAgenciesParams struct {
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// GetAgencyParams defines parameters for GetAgency.
+type GetAgencyParams struct {
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetAgencyFeedParams defines parameters for GetAgencyFeed.
 type GetAgencyFeedParams struct {
-	// IfNoneMatch ETags from earlier responses. When one matches the current feed, the response is 304 with no body.
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // HeadAgencyFeedParams defines parameters for HeadAgencyFeed.
 type HeadAgencyFeedParams struct {
-	// IfNoneMatch ETags from earlier responses. When one matches the current feed, the response is 304 with no body.
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
@@ -1019,6 +1031,9 @@ type ListAgencyMeetingsParams struct {
 
 	// Limit Maximum number of meetings to return.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // ReceiveStripeEventParams defines parameters for ReceiveStripeEvent.
@@ -1164,10 +1179,10 @@ type ServerInterface interface {
 	RejectAgencySubmission(w http.ResponseWriter, r *http.Request, id AgencySubmissionId)
 	// ListAgencies List tracked agencies
 	// (GET /agencies)
-	ListAgencies(w http.ResponseWriter, r *http.Request)
+	ListAgencies(w http.ResponseWriter, r *http.Request, params ListAgenciesParams)
 	// GetAgency Get a tracked agency
 	// (GET /agencies/{slug})
-	GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug)
+	GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyParams)
 	// GetAgencyFeed Get an agency's RSS feed
 	// (GET /agencies/{slug}/feed.xml)
 	GetAgencyFeed(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyFeedParams)
@@ -1251,13 +1266,13 @@ func (_ Unimplemented) RejectAgencySubmission(w http.ResponseWriter, r *http.Req
 
 // ListAgencies List tracked agencies
 // (GET /agencies)
-func (_ Unimplemented) ListAgencies(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) ListAgencies(w http.ResponseWriter, r *http.Request, params ListAgenciesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetAgency Get a tracked agency
 // (GET /agencies/{slug})
-func (_ Unimplemented) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug) {
+func (_ Unimplemented) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1453,8 +1468,35 @@ func (siw *ServerInterfaceWrapper) RejectAgencySubmission(w http.ResponseWriter,
 // ListAgencies operation middleware
 func (siw *ServerInterfaceWrapper) ListAgencies(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgenciesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgencies(w, r)
+		siw.Handler.ListAgencies(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1479,8 +1521,32 @@ func (siw *ServerInterfaceWrapper) GetAgency(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAgencyParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAgency(w, r, slug)
+		siw.Handler.GetAgency(w, r, slug, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1632,6 +1698,27 @@ func (siw *ServerInterfaceWrapper) ListAgencyMeetings(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2889,24 +2976,52 @@ func (response RejectAgencySubmissiondefaultJSONResponse) VisitRejectAgencySubmi
 }
 
 type ListAgenciesRequestObject struct {
+	Params ListAgenciesParams
 }
 
 type ListAgenciesResponseObject interface {
 	VisitListAgenciesResponse(w http.ResponseWriter) error
 }
 
-type ListAgencies200JSONResponse AgencyList
+type ListAgencies200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type ListAgencies200JSONResponse struct {
+	Body    AgencyList
+	Headers ListAgencies200ResponseHeaders
+}
 
 func (response ListAgencies200JSONResponse) VisitListAgenciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListAgencies304Response = NotModifiedResponse
+
+func (response ListAgencies304Response) VisitListAgenciesResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type ListAgencies405JSONResponse struct{ MethodNotAllowedJSONResponse }
@@ -2944,25 +3059,53 @@ func (response ListAgenciesdefaultJSONResponse) VisitListAgenciesResponse(w http
 }
 
 type GetAgencyRequestObject struct {
-	Slug AgencySlug `json:"slug"`
+	Slug   AgencySlug `json:"slug"`
+	Params GetAgencyParams
 }
 
 type GetAgencyResponseObject interface {
 	VisitGetAgencyResponse(w http.ResponseWriter) error
 }
 
-type GetAgency200JSONResponse Agency
+type GetAgency200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetAgency200JSONResponse struct {
+	Body    Agency
+	Headers GetAgency200ResponseHeaders
+}
 
 func (response GetAgency200JSONResponse) VisitGetAgencyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type GetAgency304Response = NotModifiedResponse
+
+func (response GetAgency304Response) VisitGetAgencyResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type GetAgency404JSONResponse struct{ NotFoundJSONResponse }
@@ -3212,18 +3355,45 @@ type ListAgencyMeetingsResponseObject interface {
 	VisitListAgencyMeetingsResponse(w http.ResponseWriter) error
 }
 
-type ListAgencyMeetings200JSONResponse MeetingList
+type ListAgencyMeetings200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type ListAgencyMeetings200JSONResponse struct {
+	Body    MeetingList
+	Headers ListAgencyMeetings200ResponseHeaders
+}
 
 func (response ListAgencyMeetings200JSONResponse) VisitListAgencyMeetingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListAgencyMeetings304Response = NotModifiedResponse
+
+func (response ListAgencyMeetings304Response) VisitListAgencyMeetingsResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type ListAgencyMeetings400JSONResponse struct{ BadRequestJSONResponse }
@@ -5766,8 +5936,10 @@ func (sh *strictHandler) RejectAgencySubmission(w http.ResponseWriter, r *http.R
 }
 
 // ListAgencies operation middleware
-func (sh *strictHandler) ListAgencies(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListAgencies(w http.ResponseWriter, r *http.Request, params ListAgenciesParams) {
 	var request ListAgenciesRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListAgencies(ctx, request.(ListAgenciesRequestObject))
@@ -5790,10 +5962,11 @@ func (sh *strictHandler) ListAgencies(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetAgency operation middleware
-func (sh *strictHandler) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug) {
+func (sh *strictHandler) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyParams) {
 	var request GetAgencyRequestObject
 
 	request.Slug = slug
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetAgency(ctx, request.(GetAgencyRequestObject))
