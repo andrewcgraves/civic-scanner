@@ -21,7 +21,7 @@ func seed(f *testing.F, name string) []byte {
 }
 
 func FuzzMeetings(f *testing.F) {
-	for _, name := range []string{"metro_board_events.json", "metro_events_with_committee.json", "octa_board_events.json", "octa_board_history.json", "octa_events_with_committees.json"} {
+	for _, name := range []string{"metro_board_events.json", "metro_events_with_committee.json", "octa_board_events.json", "octa_board_history.json", "octa_events_with_committees.json", "metro_board_events.xml", "octa_board_events.xml"} {
 		f.Add(seed(f, name))
 	}
 	f.Add([]byte(`[{"EventId":"one"}]`))
