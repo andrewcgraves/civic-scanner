@@ -1,0 +1,82 @@
+{"at":0,"kind":"page","source":"driver","label":"Page \"Agendawire\"","url":"/"}
+{"at":0,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":653,"kind":"inventory","source":"driver","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","button \"Pause scrolling\"","button \"Scroll forward\"","link \"LA Metro\"","link \"Metrolink\"","link \"OCTA\"","link \"RCTC\"","link \"SBCTA\"","link \"VCTC\""],"url":"/"}
+{"at":893,"kind":"page","source":"driver","label":"Page \"LA Metro | Agendawire\"","url":"/agencies/la-metro"}
+{"at":897,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/agencies/la-metro"}
+{"at":983,"kind":"chapter","source":"script","label":"Listen to a meeting: Open a past meeting from its agency page","url":"/agencies/la-metro"}
+{"at":1599,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","link \"Agency website↗\"","link \"RSS feed→\"","link \"Verify Seed Cancelled Workshop\"","link \"Verify Seed Board Meeting\"","link \"Verify Seed Past Committee Meeting\""],"url":"/agencies/la-metro"}
+{"at":3166,"kind":"click","source":"script","label":"Click link \"Verify Seed Past Committee Meeting\"","x":720,"y":616.8400268554688,"url":"/agencies/la-metro"}
+{"at":3629,"kind":"check","source":"script","ok":true,"label":"the meeting page offers Listen","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":4332,"kind":"check","source":"script","ok":true,"label":"no audio is requested and no player shows before Listen","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":5616,"kind":"click","source":"script","label":"Click button \"Listen\"","x":339.67999267578125,"y":482,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":6610,"kind":"check","source":"script","ok":true,"label":"Listen opens the player at the bottom and the audio plays","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":7314,"kind":"check","source":"script","ok":true,"label":"the first sentence is highlighted","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":8054,"kind":"chapter","source":"script","label":"Follow the transcript: Jump to a time, then let it play on","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":10216,"kind":"click","source":"script","label":"Click link \"Play from\"","x":340,"y":402.3399963378906,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":10683,"kind":"check","source":"script","ok":true,"label":"choosing 1:00:00 moves the audio there and highlights that sentence","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":11391,"kind":"check","source":"script","ok":true,"label":"the highlighted sentence is on screen, above the player","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":12682,"kind":"click","source":"script","label":"Click button \"Forward 15 seconds\"","x":404,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":13682,"kind":"click","source":"script","label":"Click button \"Forward 15 seconds\"","x":404,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":14682,"kind":"click","source":"script","label":"Click button \"Forward 15 seconds\"","x":404,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":15144,"kind":"check","source":"script","ok":true,"label":"Forward 15 seconds, three times, moves the audio 45 seconds","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":16398,"kind":"click","source":"script","label":"Click button \"Speed 1 times\"","x":1082,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":17398,"kind":"click","source":"script","label":"Click button \"Speed 1.5 times\"","x":1082,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":17860,"kind":"check","source":"script","ok":true,"label":"the speed button reaches 2x and the audio plays at 2x","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":21646,"kind":"check","source":"script","ok":true,"label":"the highlight moves to the next sentence as the audio reaches it","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":22603,"kind":"check","source":"script","ok":true,"label":"scrolling away stops following and offers a way back","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":23899,"kind":"click","source":"script","label":"Click button \"Back to 1:01:04\"","x":978.530029296875,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":24360,"kind":"check","source":"script","ok":true,"label":"the way back returns to the highlighted sentence and follows again","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":25615,"kind":"click","source":"script","label":"Click button \"Pause\"","x":314,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":26071,"kind":"check","source":"script","ok":true,"label":"Pause stops the audio","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":27331,"kind":"click","source":"script","label":"Click button \"Close player\"","x":1128,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":27788,"kind":"check","source":"script","ok":true,"label":"closing the player leaves a button to resume from the same time","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":28491,"kind":"chapter","source":"script","label":"On a phone: Resume, then open the full controls","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":30226,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":31115,"kind":"click","source":"script","label":"Click button \"Resume from 1:01:08\"","x":108.52999877929688,"y":421.5,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":31583,"kind":"check","source":"script","ok":true,"label":"the audio resumes from where it stopped","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":32864,"kind":"click","source":"script","label":"Click button \"Open player\"","x":357,"y":803,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":33326,"kind":"check","source":"script","ok":true,"label":"the full controls open and fit the phone","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":34614,"kind":"click","source":"script","label":"Click button \"Close full controls\"","x":195,"y":524,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":35077,"kind":"check","source":"script","ok":true,"label":"closing the full controls keeps the audio playing","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":35780,"kind":"chapter","source":"script","label":"Leaving the page: Playback stops","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":37521,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":38398,"kind":"click","source":"script","label":"Click link \"LA Metro\"","x":397.9200134277344,"y":118.75,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-3600"}
+{"at":38856,"kind":"check","source":"script","ok":true,"label":"going back to LA Metro stops the audio","url":"/agencies/la-metro"}
+{"at":39559,"kind":"chapter","source":"script","label":"When the audio fails: The request is blocked on purpose, then allowed","url":"/agencies/la-metro"}
+{"at":41288,"kind":"page","source":"script","label":"Page \"Verify Seed Past Committee Meeting — LA Metro | Agendawire\"","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":41290,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":41989,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","link \"LA Metro\"","button \"Listen\"","link \"Watch the recording↗\"","link \"Original agenda, version 2↗\"","link \"LA Metro's meeting page↗\"","disclosure \"On this page\"","link \"What happened\"","link \"Transcript\"","link \"Agenda\"","link \"0:00\"","link \"15:00\"","link \"30:00\"","link \"45:00\"","link \"1:00:00\"","link \"1:15:00\"","link \"1:30:00\"","link \"1:45:00\"","link \"2:00:00\"","link \"2:15:00\"","link \"Play from\"","disclosure \"Show agenda\"","link \"Back to top\""],"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":42015,"kind":"click","source":"script","label":"Click button \"Listen\"","x":339.67999267578125,"y":482,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":42487,"kind":"check","source":"script","ok":true,"label":"a failed load says so and links to the recording","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":43798,"kind":"click","source":"script","label":"Click button \"Play\"","x":314,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":44516,"kind":"check","source":"script","ok":true,"label":"Play tries again and the audio plays","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":45359,"kind":"chapter","source":"agent","label":"Exploring: An agent tries what the script does not","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":69801,"kind":"note","source":"agent","label":"Seeking with the slider","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":76777,"kind":"note","source":"agent","label":"Choosing a sentence","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":78702,"kind":"note","source":"agent","label":"Jumping the page while the audio plays","url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":79180,"kind":"click","source":"agent","label":"Click link \"1:30:00\"","x":992.2890625,"y":769.5,"url":"/meetings/22222222-2222-4222-8222-222222222222"}
+{"at":79197,"kind":"navigate","source":"agent","label":"Scroll to #transcript-1-5400","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":81584,"kind":"note","source":"agent","label":"Going to the end of the meeting","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":82630,"kind":"type","source":"agent","label":"Type \"8985\" into textbox \"Position in the meeting\"","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":123025,"kind":"note","source":"agent","label":"Playing again from the end, with the keyboard","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":123433,"kind":"key","source":"agent","label":"Press Tab on textbox \"Position in the meeting\"","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":124704,"kind":"key","source":"agent","label":"Press Enter on button \"Play\"","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":127200,"kind":"note","source":"agent","label":"Choosing a sentence","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":127629,"kind":"click","source":"agent","label":"Click main \"Agencies\"","x":638.1484375,"y":373.59375,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":129536,"kind":"note","source":"agent","label":"Changing the speed, closing, then resuming","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":129943,"kind":"click","source":"agent","label":"Click button \"Speed 1 times\"","x":1082,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":130377,"kind":"click","source":"agent","label":"Click button \"Close player\"","x":1128,"y":868,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":131556,"kind":"key","source":"agent","label":"Press Enter on button \"Resume from 2:02\"","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":163015,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":163059,"kind":"page","source":"agent","label":"Page \"Verify Seed Past Committee Meeting — LA Metro | Agendawire\"","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":163060,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":163162,"kind":"resize","source":"agent","label":"Viewport 390x844","width":390,"height":844,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":163762,"kind":"inventory","source":"agent","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","link \"LA Metro\"","button \"Listen\"","link \"Watch the recording↗\"","link \"Original agenda, version 2↗\"","link \"LA Metro's meeting page↗\"","disclosure \"On this page\"","link \"What happened\"","link \"Transcript\"","link \"Agenda\"","link \"0:00\"","link \"15:00\"","link \"30:00\"","link \"45:00\"","link \"1:00:00\"","link \"1:15:00\"","link \"1:30:00\"","link \"1:45:00\"","link \"2:00:00\"","link \"2:15:00\"","link \"Play from\"","disclosure \"Show agenda\"","link \"Back to top\""],"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":164144,"kind":"note","source":"agent","label":"Seeking inside the full controls on a phone","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":164760,"kind":"click","source":"agent","label":"Click button \"Listen\"","x":59.6875,"y":421.5,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":166876,"kind":"click","source":"agent","label":"Click button \"Open player\"","x":357,"y":803,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":168544,"kind":"click","source":"agent","label":"Click textbox \"Position in the meeting\"","x":195,"y":676,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":168797,"kind":"type","source":"agent","label":"Type \"4493\" into textbox \"Position in the meeting\"","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":170763,"kind":"click","source":"agent","label":"Click button \"Close player\"","x":327,"y":746,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":178913,"kind":"card","source":"agent","label":"meeting-audio: problem found","url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}
+{"at":179030,"kind":"resize","source":"agent","label":"Viewport 1440x900","width":1440,"height":900,"url":"/meetings/22222222-2222-4222-8222-222222222222#transcript-1-5400"}

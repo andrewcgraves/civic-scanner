@@ -1,0 +1,13 @@
+{
+  "feature": "meeting-audio",
+  "proven": true,
+  "verdict": "proven: listen-offered in \"Listen to a meeting\" (the meeting page offers Listen) fails on the base and passes on this checkout",
+  "failedOnBase": {
+    "id": "listen-offered",
+    "step": "Listen to a meeting",
+    "description": "the meeting page offers Listen",
+    "ok": false,
+    "detail": "false"
+  },
+  "baseDetail": "false"
+}
