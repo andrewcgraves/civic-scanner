@@ -79,12 +79,6 @@ func run(ctx context.Context) error {
 	}
 	cleanups = append(cleanups, stopTelemetry)
 
-	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
-	if err != nil {
-		return err
-	}
-	cleanups = append(cleanups, shutdownFlags)
-
 	maxConns, err := config.DatabaseMaxConns(config.WorkerDatabaseMaxConns)
 	if err != nil {
 		return err
@@ -94,6 +88,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	cleanups = append(cleanups, pool.Close)
+
+	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger, featureflags.WithLastKnown(store.New(pool)))
+	if err != nil {
+		return err
+	}
+	cleanups = append(cleanups, shutdownFlags)
 
 	bucket, err := storage.New(cfg.Storage)
 	if err != nil {
