@@ -68,6 +68,15 @@ export const PLACEHOLDER_GROUPS: readonly PlaceholderGroup[] = [
       },
     ],
   },
+  {
+    name: "Prompt",
+    placeholders: [
+      {
+        name: "message.text",
+        hint: "What your directed prompt wrote; empty without a prompt",
+      },
+    ],
+  },
 ];
 
 export const PLACEHOLDER_NAMES: readonly string[] = PLACEHOLDER_GROUPS.flatMap(
