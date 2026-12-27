@@ -11,6 +11,7 @@ A meeting page shows the meeting's title, agency and time, a timeline of where t
 - `meeting-no-agenda` shows "No agenda yet" for a meeting that has no agenda version. Every seeded meeting has one, so add a meeting to `scripts/seed.sql` to see it.
 - `meeting-recording-empty` shows "No recording yet" under "Recording and transcript".
 - `meeting-transcript` shows "What happened" with the summary, then "Transcript" with "Jump to" times, then the folded agenda.
+- `meeting-audio` shows "Listen" first in the links and a player docked to the bottom once pressed. It needs stored audio, which the seed and a run do not have, so a baseline run shows no "Listen".
 - `meeting-outline` shows "On this page": a sticky rail at 1024px and wider that marks the part in view, and a closed list above the agenda on narrower screens.
 - `meeting-not-found` returns 404 for an unknown id.
 
@@ -38,4 +39,5 @@ Preconditions:
 ## Gotchas
 
 - Summaries, agenda change notes, recordings and transcripts are produced by the worker, which a run never starts. To show a state the seed lacks (a revised agenda, a transcript), add rows to `scripts/seed.sql`. If you can't, report the journey as blocked by that precondition.
+- To drive the player, start an `adobe/s3mock` container, upload an MP3 encoded as the worker does (`-write_xing 0`; without it Chromium jumps to the wrong place), set `recordings.audio_key` and `audio_expires_at` for `5555…`, and restart the run's API with the `STORAGE_*` variables. Mute the browser.
 - An id that is not a UUID is a 404 from the web app before the API is called, so it does not prove the API's 404.
