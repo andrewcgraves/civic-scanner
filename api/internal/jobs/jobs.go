@@ -36,6 +36,7 @@ type Config struct {
 	Extractor      TextExtractor
 	Clock          clock.Clock
 	CheckHourUTC   int
+	Heartbeat      Heartbeat
 	AgendaGrace    time.Duration
 	Enabled        featureflags.Func
 	FollowUp       FollowUp
@@ -55,6 +56,7 @@ type Config struct {
 	WebhookQueue   string
 	Queue          string
 	NoPeriodicJobs bool
+	Alerter        Alerter
 }
 
 func (c Config) withDefaults(logger *slog.Logger, st *store.Store) Config {
@@ -272,16 +274,28 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		enabled:  cfg.Enabled,
 	})
 	river.AddWorker(workers, &EnqueueAgencyChecksWorker{
-		logger:  logger,
-		store:   st,
-		enabled: cfg.Enabled,
-		queue:   cfg.Queue,
+		logger:    logger,
+		store:     st,
+		enabled:   cfg.Enabled,
+		queue:     cfg.Queue,
+		heartbeat: cfg.Heartbeat,
 	})
 	river.AddWorker(workers, &DeleteOldWebhookAttemptsWorker{
 		logger:  logger,
 		store:   st,
 		clock:   cfg.Clock,
 		enabled: cfg.Enabled,
+	})
+	river.AddWorker(workers, &MeasureQueuesWorker{
+		logger: logger,
+		store:  st,
+		clock:  cfg.Clock,
+		thresholds: map[string]queueThreshold{
+			cfg.Queue:        defaultQueueThreshold,
+			cfg.AudioQueue:   audioQueueThreshold,
+			cfg.WebhookQueue: webhookQueueThreshold,
+		},
+		alerter: cfg.Alerter,
 	})
 
 	var periodic []*river.PeriodicJob
@@ -325,6 +339,11 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 			attemptRetention,
 			periodicWebhookAttemptRetention(attemptRetention, cfg.Clock, cfg.Queue),
 			&river.PeriodicJobOpts{ID: DeleteOldWebhookAttemptsArgs{}.Kind(), RunOnStart: true},
+		))
+		periodic = append(periodic, river.NewPeriodicJob(
+			river.PeriodicInterval(queueMeasureInterval),
+			periodicQueueMeasure(cfg.Clock, cfg.Queue),
+			&river.PeriodicJobOpts{ID: MeasureQueuesArgs{}.Kind(), RunOnStart: true},
 		))
 	}
 

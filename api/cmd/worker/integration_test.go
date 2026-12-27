@@ -111,3 +111,14 @@ func TestRunFailsWhenTheHealthPortIsTaken(t *testing.T) {
 		t.Fatalf("run = %v, want the worker health listen error", err)
 	}
 }
+
+func TestRunInitialisesFeatureFlags(t *testing.T) {
+	t.Setenv("DATABASE_URL", testdb.URL(t))
+	t.Setenv("LOG_LEVEL", "error")
+	t.Setenv("POSTHOG_API_KEY", "phc_test")
+	t.Setenv("POSTHOG_HOST", "://not-a-url")
+	err := run(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "feature flags") {
+		t.Fatalf("run() = %v, want a feature flags error", err)
+	}
+}

@@ -42,45 +42,58 @@ func (h ContentHash) IsZero() bool {
 }
 
 type AgendaVersionInput struct {
-	MeetingID        uuid.UUID
-	SourceURL        string
-	Text             string
-	ContentHash      ContentHash
-	ETag             string
-	LastModified     string
-	Equivalent       func(latestText string) bool
-	DeferChangeEvent bool
+	MeetingID         uuid.UUID
+	SourceURL         string
+	Text              string
+	ContentHash       ContentHash
+	ETag              string
+	LastModified      string
+	SourcePublishedAt time.Time
+	Equivalent        func(latestText string) bool
+	DeferChangeEvent  bool
 }
 
 type AgendaVersion struct {
-	ID           uuid.UUID
-	MeetingID    uuid.UUID
-	Version      int
-	SourceURL    string
-	Text         string
-	ContentHash  ContentHash
-	Summary      *string
-	ChangeNote   *string
-	ETag         string
-	LastModified string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID                uuid.UUID
+	MeetingID         uuid.UUID
+	Version           int
+	SourceURL         string
+	Text              string
+	ContentHash       ContentHash
+	Summary           *string
+	ChangeNote        *string
+	ETag              string
+	LastModified      string
+	SourcePublishedAt time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 
 	ChangeEventPending bool
 	RefreshedInPlace   bool
 	MovedFromURL       string
 }
 
-const agendaVersionColumns = `id, meeting_id, version, source_url, extracted_text, content_hash, summary, change_note, COALESCE(etag, ''), COALESCE(last_modified, ''), created_at, updated_at, change_event_pending`
+const agendaVersionColumns = `id, meeting_id, version, source_url, extracted_text, content_hash, summary, change_note, COALESCE(etag, ''), COALESCE(last_modified, ''), source_published_at, created_at, updated_at, change_event_pending`
 
 func scanAgendaVersion(row pgx.Row) (AgendaVersion, error) {
 	var (
-		v    AgendaVersion
-		hash string
+		v         AgendaVersion
+		hash      string
+		published *time.Time
 	)
-	err := row.Scan(&v.ID, &v.MeetingID, &v.Version, &v.SourceURL, &v.Text, &hash, &v.Summary, &v.ChangeNote, &v.ETag, &v.LastModified, &v.CreatedAt, &v.UpdatedAt, &v.ChangeEventPending)
+	err := row.Scan(&v.ID, &v.MeetingID, &v.Version, &v.SourceURL, &v.Text, &hash, &v.Summary, &v.ChangeNote, &v.ETag, &v.LastModified, &published, &v.CreatedAt, &v.UpdatedAt, &v.ChangeEventPending)
 	v.ContentHash = ContentHash{hex: hash}
+	if published != nil {
+		v.SourcePublishedAt = published.UTC()
+	}
 	return v, err
+}
+
+func (in AgendaVersionInput) nullableSourcePublishedAt() *time.Time {
+	if in.SourcePublishedAt.IsZero() {
+		return nil
+	}
+	return &in.SourcePublishedAt
 }
 
 func (s *Store) AddAgendaVersion(ctx context.Context, in AgendaVersionInput) (AgendaVersion, bool, error) {
@@ -148,10 +161,10 @@ func addAgendaVersion(ctx context.Context, q querier, in AgendaVersionInput) (Ag
 		}
 	}
 	v, err := scanAgendaVersion(q.QueryRow(ctx, `
-INSERT INTO agenda_versions (meeting_id, version, source_url, extracted_text, content_hash, change_event_pending, etag, last_modified)
-VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''))
+INSERT INTO agenda_versions (meeting_id, version, source_url, extracted_text, content_hash, change_event_pending, etag, last_modified, source_published_at)
+VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9)
 RETURNING `+agendaVersionColumns,
-		in.MeetingID, number, in.SourceURL, in.Text, in.ContentHash.String(), pending, in.ETag, in.LastModified))
+		in.MeetingID, number, in.SourceURL, in.Text, in.ContentHash.String(), pending, in.ETag, in.LastModified, in.nullableSourcePublishedAt()))
 	if err != nil {
 		return AgendaVersion{}, false, fmt.Errorf("insert agenda version: %w", err)
 	}
@@ -167,9 +180,9 @@ RETURNING `+agendaVersionColumns,
 func refreshAgendaVersion(ctx context.Context, q querier, versionID uuid.UUID, in AgendaVersionInput) (AgendaVersion, bool, error) {
 	v, err := scanAgendaVersion(q.QueryRow(ctx, `
 UPDATE agenda_versions
-SET extracted_text = $2, content_hash = $3, source_url = $4, etag = NULLIF($5, ''), last_modified = NULLIF($6, ''), updated_at = clock_timestamp()
+SET extracted_text = $2, content_hash = $3, source_url = $4, etag = NULLIF($5, ''), last_modified = NULLIF($6, ''), source_published_at = $7, updated_at = clock_timestamp()
 WHERE id = $1
-RETURNING `+agendaVersionColumns, versionID, in.Text, in.ContentHash.String(), in.SourceURL, in.ETag, in.LastModified))
+RETURNING `+agendaVersionColumns, versionID, in.Text, in.ContentHash.String(), in.SourceURL, in.ETag, in.LastModified, in.nullableSourcePublishedAt()))
 	if err != nil {
 		return AgendaVersion{}, false, fmt.Errorf("refresh agenda version: %w", err)
 	}
@@ -178,14 +191,14 @@ RETURNING `+agendaVersionColumns, versionID, in.Text, in.ContentHash.String(), i
 }
 
 func revalidateAgendaVersion(ctx context.Context, q querier, latest AgendaVersion, in AgendaVersionInput) (AgendaVersion, bool, error) {
-	if latest.ETag == in.ETag && latest.LastModified == in.LastModified {
+	if latest.ETag == in.ETag && latest.LastModified == in.LastModified && latest.SourcePublishedAt.Equal(in.SourcePublishedAt) {
 		return latest, false, nil
 	}
 	v, err := scanAgendaVersion(q.QueryRow(ctx, `
 UPDATE agenda_versions
-SET etag = NULLIF($2, ''), last_modified = NULLIF($3, '')
+SET etag = NULLIF($2, ''), last_modified = NULLIF($3, ''), source_published_at = $4
 WHERE id = $1
-RETURNING `+agendaVersionColumns, latest.ID, in.ETag, in.LastModified))
+RETURNING `+agendaVersionColumns, latest.ID, in.ETag, in.LastModified, in.nullableSourcePublishedAt()))
 	if err != nil {
 		return AgendaVersion{}, false, fmt.Errorf("revalidate agenda version: %w", err)
 	}
@@ -195,9 +208,9 @@ RETURNING `+agendaVersionColumns, latest.ID, in.ETag, in.LastModified))
 func moveAgendaVersion(ctx context.Context, q querier, latest AgendaVersion, in AgendaVersionInput) (AgendaVersion, bool, error) {
 	v, err := scanAgendaVersion(q.QueryRow(ctx, `
 UPDATE agenda_versions
-SET source_url = $2, etag = NULLIF($3, ''), last_modified = NULLIF($4, ''), updated_at = clock_timestamp()
+SET source_url = $2, etag = NULLIF($3, ''), last_modified = NULLIF($4, ''), source_published_at = $5, updated_at = clock_timestamp()
 WHERE id = $1
-RETURNING `+agendaVersionColumns, latest.ID, in.SourceURL, in.ETag, in.LastModified))
+RETURNING `+agendaVersionColumns, latest.ID, in.SourceURL, in.ETag, in.LastModified, in.nullableSourcePublishedAt()))
 	if err != nil {
 		return AgendaVersion{}, false, fmt.Errorf("move agenda version: %w", err)
 	}

@@ -28,5 +28,5 @@ Preconditions: baseline (the seed user exists with role `user`).
 
 ## Gotchas
 
-- The effect on the admin pages cannot be shown here: `/admin/agency-submissions` needs a WorkOS session. The `users.role` row is the proof. See the site skill's `features/signed-in.md`.
+- The effect on the admin pages cannot be shown here: `/admin/agency-submissions` needs a WorkOS session. The `users.role` row is the proof. See `features/signed-in.md` in the `verify` skill.
 - Users exist only after a first sign-in, so the seed user is the only one. Do not insert others mid-journey.

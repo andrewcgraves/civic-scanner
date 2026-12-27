@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-verify="$root/.claude/skills/verify-civic-scanner/scripts/civic-verify"
+verify="$root/.claude/skills/verify/scripts/civic-verify"
 run_id="smoke-$(date +%Y%m%d-%H%M%S)-$$"
 upcoming="11111111-1111-4111-8111-111111111111"
 past="22222222-2222-4222-8222-222222222222"

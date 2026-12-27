@@ -86,33 +86,35 @@ func TestOCTABoardMeetingsFromRecordedResponse(t *testing.T) {
 
 	got := octaMeetings(t, a, wideWindow())
 
-	held := func(id, clip int, day time.Time, startsAt time.Time) sources.Meeting {
+	held := func(id, clip int, day, startsAt, agendaPublishedAt time.Time) sources.Meeting {
 		return sources.Meeting{
-			SourceID:     strconv.Itoa(id),
-			Title:        "Board",
-			StartsAt:     startsAt,
-			Status:       sources.StatusHeld,
-			PageURL:      octaPage(id),
-			AgendaURL:    octaAgenda(id, day),
-			RecordingURL: octaClip(clip),
+			SourceID:          strconv.Itoa(id),
+			Title:             "Board",
+			StartsAt:          startsAt,
+			Status:            sources.StatusHeld,
+			PageURL:           octaPage(id),
+			AgendaURL:         octaAgenda(id, day),
+			AgendaPublishedAt: agendaPublishedAt,
+			RecordingURL:      octaClip(clip),
 		}
 	}
 	day := func(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 0, time.UTC) }
 	want := []sources.Meeting{
 		{
-			SourceID:  "2900",
-			Title:     "Board",
-			StartsAt:  time.Date(2026, 8, 10, 16, 30, 0, 0, time.UTC),
-			Status:    sources.StatusCancelled,
-			PageURL:   octaPage(2900),
-			AgendaURL: octaAgenda(2900, day(8, 10)),
+			SourceID:          "2900",
+			Title:             "Board",
+			StartsAt:          time.Date(2026, 8, 10, 16, 30, 0, 0, time.UTC),
+			Status:            sources.StatusCancelled,
+			PageURL:           octaPage(2900),
+			AgendaURL:         octaAgenda(2900, day(8, 10)),
+			AgendaPublishedAt: time.Date(2026, 7, 14, 16, 27, 57, 270_000_000, time.UTC),
 		},
-		held(2901, 3288, day(8, 24), time.Date(2026, 8, 24, 16, 30, 0, 0, time.UTC)),
-		held(2902, 3297, day(9, 14), time.Date(2026, 9, 14, 16, 30, 0, 0, time.UTC)),
-		held(2903, 3307, day(9, 28), time.Date(2026, 9, 28, 16, 30, 0, 0, time.UTC)),
-		held(2904, 3314, day(10, 12), time.Date(2026, 10, 12, 16, 30, 0, 0, time.UTC)),
-		held(2905, 3325, day(10, 26), time.Date(2026, 10, 26, 16, 30, 0, 0, time.UTC)),
-		held(2906, 3339, day(11, 9), time.Date(2026, 11, 9, 17, 30, 0, 0, time.UTC)),
+		held(2901, 3288, day(8, 24), time.Date(2026, 8, 24, 16, 30, 0, 0, time.UTC), time.Date(2026, 8, 25, 16, 23, 46, 603_000_000, time.UTC)),
+		held(2902, 3297, day(9, 14), time.Date(2026, 9, 14, 16, 30, 0, 0, time.UTC), time.Date(2026, 9, 10, 20, 17, 31, 467_000_000, time.UTC)),
+		held(2903, 3307, day(9, 28), time.Date(2026, 9, 28, 16, 30, 0, 0, time.UTC), time.Date(2026, 9, 24, 22, 56, 32, 420_000_000, time.UTC)),
+		held(2904, 3314, day(10, 12), time.Date(2026, 10, 12, 16, 30, 0, 0, time.UTC), time.Date(2026, 10, 8, 21, 47, 44, 700_000_000, time.UTC)),
+		held(2905, 3325, day(10, 26), time.Date(2026, 10, 26, 16, 30, 0, 0, time.UTC), time.Date(2026, 10, 21, 21, 59, 24, 837_000_000, time.UTC)),
+		held(2906, 3339, day(11, 9), time.Date(2026, 11, 9, 17, 30, 0, 0, time.UTC), time.Date(2026, 11, 6, 23, 19, 50, 827_000_000, time.UTC)),
 	}
 	assertMeetings(t, got, want)
 }

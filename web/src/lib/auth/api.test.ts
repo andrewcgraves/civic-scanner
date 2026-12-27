@@ -107,6 +107,21 @@ describe("callApiAsUser", () => {
     expect(mocks.refreshSession).not.toHaveBeenCalled();
   });
 
+  it("forwards the visitor's address with the shared secret", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    mocks.requestHeaders = new Headers({ "x-real-ip": "203.0.113.9" });
+    const { callApiAsUser, fetchMock } = await load([apiResponse(200, ME)]);
+
+    await callApiAsUser((api) => api.GET("/me"));
+
+    const sent = new Headers(sentAuthorization(fetchMock, 0).init.headers);
+    expect(sent.get("x-visitor-address")).toBe("203.0.113.9");
+    expect(sent.get("x-visitor-secret")).toBe(
+      "0123456789abcdef0123456789abcdef",
+    );
+    expect(sent.get("authorization")).toBe("Bearer token-1");
+  });
+
   it("is signed out without a session, and sends nothing", async () => {
     mocks.withAuth.mockResolvedValue({ user: null });
     const { callApiAsUser, fetchMock } = await load([]);

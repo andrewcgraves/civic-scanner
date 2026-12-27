@@ -168,7 +168,7 @@ func checkAgency(ctx context.Context, args []string, stdout, stderr io.Writer, q
 		return err
 	}
 
-	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger)
+	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger, featureflags.WithLastKnown(store.New(pool)))
 	if err != nil {
 		return err
 	}

@@ -41,6 +41,7 @@ async function call(
 describe("agency feed route", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("serves the API's feed with its validators", async () => {
@@ -74,6 +75,23 @@ describe("agency feed route", () => {
     const sent = new Headers(init?.headers);
     expect([...sent.keys()]).toEqual(["if-none-match"]);
     expect(sent.get("if-none-match")).toBe('"old"');
+  });
+
+  it("forwards the reader's address with the shared secret", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    const { fetchMock } = await call(
+      "GET",
+      "octa",
+      () => Promise.resolve(upstreamFeed()),
+      { "x-real-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1" },
+    );
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    const sent = new Headers(init?.headers);
+    expect(sent.get("x-visitor-address")).toBe("203.0.113.9");
+    expect(sent.get("x-visitor-secret")).toBe(
+      "0123456789abcdef0123456789abcdef",
+    );
+    expect(sent.get("x-forwarded-for")).toBeNull();
   });
 
   it("does not send If-None-Match when the reader sent none", async () => {

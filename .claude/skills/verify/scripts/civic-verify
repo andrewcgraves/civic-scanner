@@ -13,7 +13,9 @@ say() { echo "civic-verify: $*" >&2; }
 usage() {
   cat >&2 <<'EOF'
 usage: civic-verify <command> [args]
-  up [run-id]                 start a disposable stack (Postgres container, API, web) and seed it
+  up [run-id]                 start a disposable stack (Postgres, API, web) and seed it
+                              Postgres runs in Docker, or natively when Docker is absent
+                              (CIVIC_VERIFY_PG=docker|native|auto, CIVIC_VERIFY_PG_BIN=<bin dir>)
   doctor <run-id>             read-only health check of a run
   list                        list runs and whether they are alive
   fetch <run-id> <web|api> <path> <name>
@@ -66,8 +68,99 @@ wait_for() {
   die "$what was not ready after ${seconds}s"
 }
 
+pg_bin() {
+  if [ -n "${CIVIC_VERIFY_PG_BIN:-}" ]; then
+    echo "$CIVIC_VERIFY_PG_BIN"
+  elif command -v initdb >/dev/null; then
+    dirname "$(command -v initdb)"
+  else
+    { find /usr/lib/postgresql/*/bin -maxdepth 0 2>/dev/null || true; } | sort -V | tail -n 1
+  fi
+}
+
+docker_usable() { command -v docker >/dev/null && docker info >/dev/null 2>&1; }
+
+choose_pg_backend() {
+  case "${CIVIC_VERIFY_PG:-auto}" in
+    docker) docker_usable || die "CIVIC_VERIFY_PG=docker but the Docker daemon is not running"; echo docker ;;
+    native) [ -x "$(pg_bin)/initdb" ] || die "CIVIC_VERIFY_PG=native but no initdb found; set CIVIC_VERIFY_PG_BIN"; echo native ;;
+    auto)
+      if docker_usable; then
+        echo docker
+      elif [ -x "$(pg_bin)/initdb" ]; then
+        echo native
+      else
+        die "neither a running Docker daemon nor a local Postgres (initdb) is available"
+      fi
+      ;;
+    *) die "CIVIC_VERIFY_PG must be docker, native or auto" ;;
+  esac
+}
+
+as_pg() {
+  if [ "$(id -u)" = 0 ]; then
+    runuser -u postgres -- "$@"
+  else
+    "$@"
+  fi
+}
+
+pg_psql() {
+  if [ "$PG_BACKEND" = docker ]; then
+    docker exec -i "$PG_CONTAINER" psql -h 127.0.0.1 -U civic -d civic "$@"
+  else
+    "$PG_BIN/psql" -h 127.0.0.1 -p "$PG_PORT" -U civic -d civic "$@"
+  fi
+}
+
+pg_start() {
+  if [ "$PG_BACKEND" = docker ]; then
+    say "run $RUN_ID: starting Postgres container $PG_CONTAINER on 127.0.0.1:$PG_PORT"
+    docker run -d --name "$PG_CONTAINER" --label civic-verify="$RUN_ID" \
+      -e POSTGRES_DB=civic -e POSTGRES_USER=civic -e POSTGRES_PASSWORD=civic \
+      -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
+  else
+    say "run $RUN_ID: starting a native Postgres ($PG_BIN) in $PG_DATA on 127.0.0.1:$PG_PORT"
+    as_pg "$PG_BIN/initdb" -D "$PG_DATA/data" -U civic --auth=trust >"$LOGS/initdb.log" 2>&1 \
+      || { cat "$LOGS/initdb.log" >&2; die "initdb failed"; }
+    as_pg "$PG_BIN/pg_ctl" -D "$PG_DATA/data" -o "-p $PG_PORT -h 127.0.0.1 -k $PG_DATA/data" \
+      -l "$PG_DATA/postgres.log" start -w >/dev/null || die "Postgres did not start; see $PG_DATA/postgres.log"
+    "$PG_BIN/createdb" -h 127.0.0.1 -p "$PG_PORT" -U civic civic
+  fi
+}
+
+pg_running() {
+  if [ "$PG_BACKEND" = docker ]; then
+    grep -qx true <<<"$(docker inspect -f '{{.State.Running}}' "$PG_CONTAINER")"
+  else
+    as_pg "$PG_BIN/pg_ctl" -D "$PG_DATA/data" status
+  fi
+}
+
+pg_remove() {
+  if [ "$PG_BACKEND" = docker ]; then
+    if docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
+      say "removing container $PG_CONTAINER"
+      docker rm -f -v "$PG_CONTAINER" >/dev/null
+    fi
+  elif [ -d "$PG_DATA" ]; then
+    say "stopping the native Postgres in $PG_DATA"
+    as_pg "$PG_BIN/pg_ctl" -D "$PG_DATA/data" stop -m fast >/dev/null 2>&1 || true
+    cp "$PG_DATA/postgres.log" "$EVIDENCE/" 2>/dev/null || true
+    rm -rf "$PG_DATA"
+  fi
+}
+
+pg_label() {
+  if [ "$PG_BACKEND" = docker ]; then
+    echo "container $PG_CONTAINER"
+  else
+    echo "native server in $PG_DATA"
+  fi
+}
+
 pg_ready() {
-  grep -qx 1 <<<"$(docker exec "$PG_CONTAINER" psql -h 127.0.0.1 -U civic -d civic -tAc "select 1")"
+  grep -qx 1 <<<"$(pg_psql -tAc "select 1")"
 }
 
 api_ready() {
@@ -105,8 +198,8 @@ other_web_run() {
 }
 
 cmd_up() {
-  command -v docker >/dev/null || die "docker is not installed"
-  docker info >/dev/null 2>&1 || die "the Docker daemon is not running; start Docker Desktop first"
+  PG_BACKEND="$(choose_pg_backend)"
+  PG_BIN="$(pg_bin)"
   [ -d "$ROOT/web/node_modules" ] || die "web dependencies are missing; run make install"
 
   local busy
@@ -129,6 +222,16 @@ cmd_up() {
   EVIDENCE="$dir/evidence"
   LOGS="$dir/logs"
   PG_CONTAINER="civic-verify-$RUN_ID"
+  PG_DATA=""
+  if [ "$PG_BACKEND" = native ]; then
+    if [ "$(id -u)" = 0 ]; then
+      PG_DATA="$(mktemp -d "${TMPDIR:-/tmp}/civic-verify-pg.XXXXXX")"
+      chown postgres "$PG_DATA"
+    else
+      PG_DATA="$dir/state/pg"
+      mkdir -p "$PG_DATA"
+    fi
+  fi
   PG_PORT="$(free_port)"
   API_PORT="$(free_port)"
   WEB_PORT="$(free_port)"
@@ -140,10 +243,7 @@ cmd_up() {
   WORKER_PID=""
   write_state
 
-  say "run $RUN_ID: starting Postgres container $PG_CONTAINER on 127.0.0.1:$PG_PORT"
-  docker run -d --name "$PG_CONTAINER" --label civic-verify="$RUN_ID" \
-    -e POSTGRES_DB=civic -e POSTGRES_USER=civic -e POSTGRES_PASSWORD=civic \
-    -p "127.0.0.1:$PG_PORT:5432" "$PG_IMAGE" >/dev/null
+  pg_start
   wait_for "Postgres" 60 pg_ready
 
   say "building api, migrate, worker and extract ($VERSION)"
@@ -154,7 +254,7 @@ cmd_up() {
     || { cat "$LOGS/migrate.log" >&2; die "migrations failed"; }
 
   say "seeding"
-  docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U civic -d civic <"$SCRIPT_DIR/seed.sql" >"$LOGS/seed.log" 2>&1 \
+  pg_psql -v ON_ERROR_STOP=1 <"$SCRIPT_DIR/seed.sql" >"$LOGS/seed.log" 2>&1 \
     || { cat "$LOGS/seed.log" >&2; die "seeding failed"; }
 
   set -m
@@ -190,7 +290,10 @@ RUN_ID='$RUN_ID'
 CHECKOUT='$CHECKOUT'
 EVIDENCE='$EVIDENCE'
 LOGS='$LOGS'
+PG_BACKEND='$PG_BACKEND'
+PG_BIN='$PG_BIN'
 PG_CONTAINER='$PG_CONTAINER'
+PG_DATA='$PG_DATA'
 PG_PORT='$PG_PORT'
 API_PORT='$API_PORT'
 WEB_PORT='$WEB_PORT'
@@ -227,7 +330,23 @@ port_pids() {
     if command -v ss >/dev/null 2>&1; then
       ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 || true
     fi
+    proc_port_pids "$1"
   } | sort -u
+}
+
+proc_port_pids() {
+  local hex inode fd
+  [ -r /proc/net/tcp ] || return 0
+  hex="$(printf ':%04X ' "$1")"
+  awk -v p="$hex" 'index($2 " ", p) && $4 == "0A" { print $10 }' /proc/net/tcp /proc/net/tcp6 2>/dev/null \
+    | while read -r inode; do
+      for fd in /proc/[0-9]*/fd/*; do
+        if [ "$(readlink "$fd" 2>/dev/null)" = "socket:[$inode]" ]; then
+          fd="${fd#/proc/}"
+          echo "${fd%%/*}"
+        fi
+      done
+    done
 }
 
 port_owned_by() {
@@ -254,16 +373,15 @@ check() {
 }
 
 same_checkout() { [ "$CHECKOUT" = "$ROOT" ]; }
-pg_running() { grep -qx true <<<"$(docker inspect -f '{{.State.Running}}' "$PG_CONTAINER")"; }
 api_version() { grep -q "\"version\":\"$VERSION\"" <<<"$(curl -fsS "http://127.0.0.1:$API_PORT/v1/healthz")"; }
 seed_present() {
-  [ "$(docker exec "$PG_CONTAINER" psql -U civic -d civic -tAc "select count(*) from meetings where source_id like 'verify-seed-%'")" = 3 ]
+  [ "$(pg_psql -tAc "select count(*) from meetings where source_id like 'verify-seed-%'")" = 3 ]
 }
 
 cmd_doctor() {
   load "${1:-}"
   check "checkout is $CHECKOUT" same_checkout
-  check "Postgres container $PG_CONTAINER running" pg_running
+  check "Postgres $(pg_label) running" pg_running
   check "Postgres answers on its TCP listener" pg_ready
   check "API process $API_PID alive" alive "$API_PID"
   check "API port $API_PORT owned by this run" port_owned_by "$API_PORT" "$API_PID"
@@ -316,7 +434,7 @@ cmd_sql() {
   local query="${2:-}" name
   [ -n "$query" ] || usage
   name="sql-$(date +%H%M%S)-$$"
-  docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U civic -d civic -c "$query" | tee "$EVIDENCE/$name.txt"
+  pg_psql -v ON_ERROR_STOP=1 -c "$query" | tee "$EVIDENCE/$name.txt"
   printf '%s\n' "$query" >"$EVIDENCE/$name.query"
 }
 
@@ -377,10 +495,7 @@ cmd_down() {
   stop_tree worker "${WORKER_PID:-}"
   stop_tree web "$WEB_PID" "${WEB_SERVER_PID:-}"
   stop_tree api "$API_PID"
-  if docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
-    say "removing container $PG_CONTAINER"
-    docker rm -f -v "$PG_CONTAINER" >/dev/null
-  fi
+  pg_remove
   cp "$LOGS"/*.log "$EVIDENCE/" 2>/dev/null || true
   rm -rf "$(run_dir "$RUN_ID")/state" "$LOGS"
   say "run $RUN_ID stopped; evidence kept in $EVIDENCE"
