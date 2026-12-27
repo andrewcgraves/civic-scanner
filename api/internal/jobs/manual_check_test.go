@@ -27,6 +27,7 @@ func TestScheduledArgsEncodeAsBeforeSoTheirUniqueKeysAreUnchanged(t *testing.T) 
 		{CheckAgencyArgs{AgencySlug: "la-metro", Manual: true}, `{"agency_slug":"la-metro","manual":true}`},
 		{ProcessAgendaArgs{MeetingID: meetingID, AgendaURL: "https://a.test/x.pdf"}, `{"meeting_id":"` + meetingID.String() + `","agenda_url":"https://a.test/x.pdf"}`},
 		{ProcessAgendaArgs{MeetingID: meetingID, AgendaURL: "https://a.test/x.pdf", Manual: true}, `{"meeting_id":"` + meetingID.String() + `","agenda_url":"https://a.test/x.pdf","manual":true}`},
+		{ProcessAgendaArgs{MeetingID: meetingID, AgendaURL: "https://a.test/x.pdf", AgendaPublishedAt: time.Date(2026, 11, 6, 23, 19, 50, 827_000_000, time.UTC)}, `{"meeting_id":"` + meetingID.String() + `","agenda_url":"https://a.test/x.pdf","agenda_published_at":"2026-11-06T23:19:50.827Z"}`},
 	}
 	for _, tc := range cases {
 		got, err := json.Marshal(tc.args)
