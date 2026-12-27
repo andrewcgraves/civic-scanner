@@ -27,11 +27,14 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/transcribe"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
+	"github.com/andrewcgraves/civic-scanner/api/migrations"
 )
 
 const (
-	jobDrainTimeout = 20 * time.Second
-	cleanupTimeout  = 6 * time.Second
+	jobDrainTimeout    = 20 * time.Second
+	cleanupTimeout     = 6 * time.Second
+	schemaWaitTimeout  = 10 * time.Minute
+	schemaWaitInterval = 5 * time.Second
 )
 
 var version = "dev"
@@ -88,6 +91,10 @@ func run(ctx context.Context) error {
 		return err
 	}
 	cleanups = append(cleanups, pool.Close)
+
+	if err := migrations.WaitUntilCurrent(ctx, pool, schemaWaitTimeout, schemaWaitInterval, logger); err != nil {
+		return err
+	}
 
 	shutdownFlags, err := featureflags.Init(ctx, cfg.FeatureFlags, logger, featureflags.WithLastKnown(store.New(pool)))
 	if err != nil {
