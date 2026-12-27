@@ -35,6 +35,15 @@ const ok = (body: unknown) => () => Promise.resolve(Response.json(body));
 const status = (code: number) => () =>
   Promise.resolve(Response.json({ code: "x", message: "x" }, { status: code }));
 
+function nextOptions(request: Request | undefined): unknown {
+  return (request as (Request & { next?: unknown }) | undefined)?.next;
+}
+
+function expectRevalidated(request: Request | undefined) {
+  expect(request?.cache).not.toBe("no-store");
+  expect(nextOptions(request)).toEqual({ revalidate: 300 });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -43,26 +52,24 @@ afterEach(() => {
 });
 
 describe("API loaders", () => {
-  it("load the agencies, uncached and dynamic", async () => {
-    const { loadAgencies, requests } = await loadWith(
-      ok({ agencies: [AGENCY] }),
-    );
+  it("load the agencies, revalidated every five minutes", async () => {
+    const { loadAgencies, requests, PUBLIC_LIST_REVALIDATE_SECONDS } =
+      await loadWith(ok({ agencies: [AGENCY] }));
 
     expect(await loadAgencies()).toEqual({ ok: true, data: [AGENCY] });
     const [request] = requests();
     expect(request?.url).toBe("http://localhost:8080/v1/agencies");
-    expect(request?.cache).toBe("no-store");
+    expect(PUBLIC_LIST_REVALIDATE_SECONDS).toBe(300);
+    expectRevalidated(request);
     expect(request?.signal).toBeInstanceOf(AbortSignal);
-    expect(next.connection).toHaveBeenCalled();
+    expect(next.connection).not.toHaveBeenCalled();
   });
 
-  it("forward the visitor's address with the shared secret", async () => {
+  it("forward the visitor's address with the shared secret on uncached reads", async () => {
     vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
-    const { loadAgencies, requests } = await loadWith(
-      ok({ agencies: [AGENCY] }),
-    );
+    const { loadMeeting, requests } = await loadWith(ok(MEETING));
 
-    await loadAgencies();
+    await loadMeeting(MEETING_ID);
     const [request] = requests();
     expect(request?.headers.get("x-visitor-address")).toBe("203.0.113.9");
     expect(request?.headers.get("x-visitor-secret")).toBe(
@@ -70,8 +77,8 @@ describe("API loaders", () => {
     );
   });
 
-  it("forward no visitor address without the shared secret", async () => {
-    vi.stubEnv("VISITOR_ADDRESS_SECRET", "");
+  it("forward no visitor address on cached list reads", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
     const { loadAgencies, requests } = await loadWith(
       ok({ agencies: [AGENCY] }),
     );
@@ -82,13 +89,25 @@ describe("API loaders", () => {
     expect(request?.headers.get("x-visitor-secret")).toBeNull();
   });
 
-  it("load one agency by slug", async () => {
+  it("forward no visitor address without the shared secret", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "");
+    const { loadMeeting, requests } = await loadWith(ok(MEETING));
+
+    await loadMeeting(MEETING_ID);
+    const [request] = requests();
+    expect(request?.headers.get("x-visitor-address")).toBeNull();
+    expect(request?.headers.get("x-visitor-secret")).toBeNull();
+  });
+
+  it("load one agency by slug, revalidated every five minutes", async () => {
     const { loadAgency, requests } = await loadWith(ok(AGENCY));
 
     expect(await loadAgency("la-metro")).toEqual({ ok: true, data: AGENCY });
     expect(requests()[0]?.url).toBe(
       "http://localhost:8080/v1/agencies/la-metro",
     );
+    expectRevalidated(requests()[0]);
+    expect(next.connection).not.toHaveBeenCalled();
   });
 
   it("load a page of an agency's meetings with cursor and limit", async () => {
@@ -102,6 +121,8 @@ describe("API loaders", () => {
     expect(requests()[0]?.url).toBe(
       "http://localhost:8080/v1/agencies/la-metro/meetings?cursor=abc&limit=20",
     );
+    expectRevalidated(requests()[0]);
+    expect(next.connection).not.toHaveBeenCalled();
   });
 
   it("load the first page of meetings without query parameters", async () => {
@@ -114,13 +135,17 @@ describe("API loaders", () => {
     );
   });
 
-  it("load a meeting by id", async () => {
+  it("load a meeting by id, uncached and dynamic", async () => {
     const { loadMeeting, requests } = await loadWith(ok(MEETING));
 
     expect(await loadMeeting(MEETING_ID)).toEqual({ ok: true, data: MEETING });
-    expect(requests()[0]?.url).toBe(
+    const [request] = requests();
+    expect(request?.url).toBe(
       `http://localhost:8080/v1/meetings/${MEETING_ID}`,
     );
+    expect(request?.cache).toBe("no-store");
+    expect(nextOptions(request)).toBeUndefined();
+    expect(next.connection).toHaveBeenCalled();
   });
 
   it.each([404, 400])("call notFound on a %i", async (code) => {

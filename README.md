@@ -50,6 +50,7 @@ Unfinished work ships dark behind a boolean flag that defaults to off. Both side
 - **API and worker:** `featureflags.Enabled(ctx, "key")`.
 - **Locally:** `FEATURE_FLAGS` (API) and `NEXT_PUBLIC_FEATURE_FLAGS` (web) take a comma-separated list, or `*` for all. They are ignored when a PostHog key is set.
 - Create every new flag in PostHog, off.
+- The website reads its flags, all for the `anonymous` identity, through the Next.js data cache, refreshed every 30 seconds and kept when PostHog fails: a switch reaches the public pages within about a minute, without a deploy.
 
 ## Migrations
 
@@ -67,6 +68,7 @@ Merging to `main` deploys:
 
 - **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). Each runs `/app/migrate up` before deploying and waits for CI.
 - **Web on Vercel** at https://agendawire.app (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
+  - Vercel builds every commit on `main`, but a GitHub check in the project's Deployment Checks settings holds promotion to the production domain until `ci-ok` passes on that commit. Previews are not held.
 
 When Railway reports a successful production deploy, the `Deploy check` workflow checks that production `/v1/healthz` is healthy at that commit and the home page loads. It skips until the `PRODUCTION_API_BASE_URL` (with `/v1`) and `PRODUCTION_WEB_URL` repository variables are set.
 
@@ -80,6 +82,8 @@ Run an agency check now instead of waiting for the daily one:
 railway ssh --service civic-scanner-worker -- /app/worker check-agency la-metro
 railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 ```
+
+**Daily check heartbeat.** Set `INGEST_HEARTBEAT_URL` on `civic-scanner-worker` to a dead-man's-switch URL; the worker sends it a GET after each completed daily agency check, and the service alerts when a day is missed.
 
 **Rotating the webhook key.** On `civic-scanner`, move the old `WEBHOOK_SECRET_KEY` to `WEBHOOK_SECRET_KEY_PREVIOUS` and set a new key. Once both services have redeployed, run `railway ssh --service civic-scanner-worker -- /app/worker reseal-webhook-secrets`, then remove `WEBHOOK_SECRET_KEY_PREVIOUS` when it exits 0.
 
