@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * List tracked agencies
-     * @description Returns every live agency the tracker follows.
+     * @description Returns every live agency the tracker follows. Caches may reuse the response for five minutes; supports conditional requests with `If-None-Match`.
      */
     get: operations["listAgencies"];
     put?: never;
@@ -53,7 +53,7 @@ export interface paths {
     };
     /**
      * Get a tracked agency
-     * @description Returns one live agency by slug. An unknown slug and an agency that is not live both return the same 404.
+     * @description Returns one live agency by slug. An unknown slug and an agency that is not live both return the same 404. Caches may reuse the response for five minutes; supports conditional requests with `If-None-Match`.
      */
     get: operations["getAgency"];
     put?: never;
@@ -73,7 +73,7 @@ export interface paths {
     };
     /**
      * List an agency's meetings
-     * @description Returns a live agency's meetings, newest first by start time, ties broken by meeting id. Pages are keyset-paginated: pass `nextCursor` from one page as `cursor` to get the next. A meeting added between requests never causes another meeting to be skipped or repeated. An unknown slug and an agency that is not live both return the same 404; a live agency with no meetings returns an empty list.
+     * @description Returns a live agency's meetings, newest first by start time, ties broken by meeting id. Pages are keyset-paginated: pass `nextCursor` from one page as `cursor` to get the next. A meeting added between requests never causes another meeting to be skipped or repeated. An unknown slug and an agency that is not live both return the same 404; a live agency with no meetings returns an empty list. Caches may reuse a page for five minutes; supports conditional requests with `If-None-Match`.
      */
     get: operations["listAgencyMeetings"];
     put?: never;
@@ -948,7 +948,7 @@ export interface components {
         "application/rss+xml; charset=utf-8": string;
       };
     };
-    /** @description The feed has not changed since the ETag the client sent. */
+    /** @description The response has not changed since the ETag the client sent. */
     NotModified: {
       headers: {
         ETag: components["headers"]["ETag"];
@@ -1235,15 +1235,17 @@ export interface components {
     AgencySlug: string;
     /** @description The submitted agency's id. */
     AgencySubmissionId: string;
-    /** @description ETags from earlier responses. When one matches the current feed, the response is 304 with no body. */
+    /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
     IfNoneMatch: string;
   };
   requestBodies: never;
   headers: {
-    /** @description Strong validator of the feed body; changes whenever the body does. */
+    /** @description Strong validator of the response body; changes whenever the body does. */
     ETag: string;
     /** @description How long caches and feed readers may reuse the response. */
     CacheControl: string;
+    /** @description Always `public, max-age=300`. */
+    PublicListCache: string;
     /** @description Always `no-store`. */
     NoStore: string;
   };
@@ -1284,7 +1286,10 @@ export interface operations {
   listAgencies: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1293,12 +1298,15 @@ export interface operations {
       /** @description The tracked agencies. */
       200: {
         headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["PublicListCache"];
           [name: string]: unknown;
         };
         content: {
           "application/json": components["schemas"]["AgencyList"];
         };
       };
+      304: components["responses"]["NotModified"];
       405: components["responses"]["MethodNotAllowed"];
       /** @description Unexpected error. */
       default: {
@@ -1314,7 +1322,10 @@ export interface operations {
   getAgency: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
       path: {
         /** @description The agency's slug, e.g. `la-metro`. */
         slug: components["parameters"]["AgencySlug"];
@@ -1326,12 +1337,15 @@ export interface operations {
       /** @description The agency. */
       200: {
         headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["PublicListCache"];
           [name: string]: unknown;
         };
         content: {
           "application/json": components["schemas"]["Agency"];
         };
       };
+      304: components["responses"]["NotModified"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       /** @description Unexpected error. */
@@ -1353,7 +1367,10 @@ export interface operations {
         /** @description Maximum number of meetings to return. */
         limit?: number;
       };
-      header?: never;
+      header?: {
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
       path: {
         /** @description The agency's slug, e.g. `la-metro`. */
         slug: components["parameters"]["AgencySlug"];
@@ -1365,12 +1382,15 @@ export interface operations {
       /** @description One page of the agency's meetings. */
       200: {
         headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["PublicListCache"];
           [name: string]: unknown;
         };
         content: {
           "application/json": components["schemas"]["MeetingList"];
         };
       };
+      304: components["responses"]["NotModified"];
       400: components["responses"]["BadRequest"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
@@ -1389,7 +1409,7 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        /** @description ETags from earlier responses. When one matches the current feed, the response is 304 with no body. */
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
         "If-None-Match"?: components["parameters"]["IfNoneMatch"];
       };
       path: {
@@ -1419,7 +1439,7 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        /** @description ETags from earlier responses. When one matches the current feed, the response is 304 with no body. */
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
         "If-None-Match"?: components["parameters"]["IfNoneMatch"];
       };
       path: {
