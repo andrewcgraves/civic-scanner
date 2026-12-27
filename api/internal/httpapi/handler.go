@@ -58,6 +58,9 @@ type Handler struct {
 
 	stripeEvents       StripeEventReceiver
 	submissionFollowUp store.SubmissionFollowUp
+
+	limits        *rateLimiter
+	visitorSecret string
 }
 
 var _ v1.StrictServerInterface = (*Handler)(nil)
@@ -77,7 +80,7 @@ func WithSubmissionFollowUp(f store.SubmissionFollowUp) HandlerOption {
 func NewHandler(s Store, logger *slog.Logger, version string, opts ...HandlerOption) *Handler {
 	h := &Handler{
 		store: s, logger: logger, version: version, auth: &auth.Verifier{}, enabled: featureflags.Enabled, feeds: newFeedCache(), billing: &billing.Service{}, stripeEvents: &billing.Webhook{},
-		clock: clock.System{},
+		clock: clock.System{}, limits: newRateLimiter(),
 	}
 	for _, opt := range opts {
 		opt(h)
