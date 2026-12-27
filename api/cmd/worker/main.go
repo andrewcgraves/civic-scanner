@@ -119,6 +119,10 @@ func run(ctx context.Context) error {
 			return err
 		}
 	}
+	var heartbeat jobs.Heartbeat
+	if cfg.Ingest.HeartbeatURL.IsSet() {
+		heartbeat = jobs.URLHeartbeat{URL: cfg.Ingest.HeartbeatURL.Reveal()}
+	}
 	client, err := jobs.NewClient(pool, logger, jobs.Config{
 		Registry:     registry,
 		Fetcher:      fetcher,
@@ -127,6 +131,7 @@ func run(ctx context.Context) error {
 		Extractor:    &extract.Extractor{PDF: pdfExtractor},
 		CheckHourUTC: cfg.Ingest.CheckHourUTC,
 		AgendaGrace:  cfg.Ingest.AgendaRefreshGrace,
+		Heartbeat:    heartbeat,
 		Storage:      bucket,
 		Audio:        audio,
 		AudioTimeout: cfg.Audio.Timeout,
@@ -163,6 +168,7 @@ func run(ctx context.Context) error {
 		})
 	}
 	logger.InfoContext(ctx, "worker started", "version", version, "source_adapters", registry.Slugs(), "check_hour_utc", cfg.Ingest.CheckHourUTC,
+		"heartbeat_configured", heartbeat != nil,
 		"agenda_refresh_grace", cfg.Ingest.AgendaRefreshGrace.String(),
 		"pdf_extractor", pdfExtractor.Binary, "agenda_summary_tier", cfg.Summary.AgendaTier, "llm_configured", summarizer != nil, "llm_provider", cfg.LLM.Provider,
 		"audio_limit", audio.Tool.Limit, "ffmpeg", audio.Tool.FFmpeg, "yt_dlp", audio.Tool.YTDLP,
