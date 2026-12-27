@@ -38,6 +38,7 @@ export default defineRailway(() => {
       DATABASE_URL: db.env.DATABASE_URL,
       APP_ENV: "production",
       LOG_LEVEL: "info",
+      PUBLIC_WEB_URL: "https://agendawire.app",
       PORT: "8080",
       WORKOS_CLIENT_ID: "client_01M7Y1P3QQEZPGPAKDAQQ9YCGT",
       STRIPE_SECRET_KEY: preserve(),
