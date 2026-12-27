@@ -1,8 +1,10 @@
 package legistar
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -107,19 +109,19 @@ func (c Config) resolve() (Config, *time.Location, error) {
 }
 
 type event struct {
-	EventID                int     `json:"EventId"`
-	EventBodyID            int     `json:"EventBodyId"`
-	EventBodyName          string  `json:"EventBodyName"`
-	EventDate              string  `json:"EventDate"`
-	EventTime              *string `json:"EventTime"`
-	EventAgendaStatusName  *string `json:"EventAgendaStatusName"`
-	EventMinutesStatusName *string `json:"EventMinutesStatusName"`
-	EventAgendaFile        *string `json:"EventAgendaFile"`
-	EventMinutesFile       *string `json:"EventMinutesFile"`
-	EventInSiteURL         *string `json:"EventInSiteURL"`
-	EventMedia             *string `json:"EventMedia"`
-	EventVideoPath         *string `json:"EventVideoPath"`
-	EventComment           *string `json:"EventComment"`
+	EventID                int     `json:"EventId" xml:"EventId"`
+	EventBodyID            int     `json:"EventBodyId" xml:"EventBodyId"`
+	EventBodyName          string  `json:"EventBodyName" xml:"EventBodyName"`
+	EventDate              string  `json:"EventDate" xml:"EventDate"`
+	EventTime              *string `json:"EventTime" xml:"EventTime"`
+	EventAgendaStatusName  *string `json:"EventAgendaStatusName" xml:"EventAgendaStatusName"`
+	EventMinutesStatusName *string `json:"EventMinutesStatusName" xml:"EventMinutesStatusName"`
+	EventAgendaFile        *string `json:"EventAgendaFile" xml:"EventAgendaFile"`
+	EventMinutesFile       *string `json:"EventMinutesFile" xml:"EventMinutesFile"`
+	EventInSiteURL         *string `json:"EventInSiteURL" xml:"EventInSiteURL"`
+	EventMedia             *string `json:"EventMedia" xml:"EventMedia"`
+	EventVideoPath         *string `json:"EventVideoPath" xml:"EventVideoPath"`
+	EventComment           *string `json:"EventComment" xml:"EventComment"`
 }
 
 type item struct {
@@ -215,25 +217,61 @@ func (a *Adapter) items(ctx context.Context, window sources.Window) ([]item, err
 
 func (a *Adapter) page(ctx context.Context, window sources.Window, skip int) ([]item, error) {
 	target := a.eventsURL(window, skip)
-	resp, err := a.fetcher.Fetch(ctx, fetch.Request{URL: target})
+	resp, err := a.fetcher.Fetch(ctx, fetch.Request{URL: target, RawHTML: true})
 	if err != nil {
 		return nil, fmt.Errorf("legistar %s events: %w", a.cfg.Client, err)
 	}
-	var raws []json.RawMessage
-	if err := json.Unmarshal(resp.Body, &raws); err != nil {
+	page, err := decodeEvents(resp.Body)
+	if err != nil {
 		return nil, fmt.Errorf("%w: %s events: %w", ErrMalformed, a.cfg.Client, err)
+	}
+	return page, nil
+}
+
+func decodeEvents(body []byte) ([]item, error) {
+	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("<")) {
+		return decodeXMLEvents(body)
+	}
+	return decodeJSONEvents(body)
+}
+
+func decodeJSONEvents(body []byte) ([]item, error) {
+	var raws []json.RawMessage
+	if err := json.Unmarshal(body, &raws); err != nil {
+		return nil, err
 	}
 	page := make([]item, len(raws))
 	for i, raw := range raws {
-		var it item
-		it.err = json.Unmarshal(raw, &it.event)
-		it.decoded = it.err == nil
-		if it.decoded && it.EventID <= 0 {
-			it.err = errors.New("event without an id")
-		}
-		page[i] = it
+		page[i] = decodeEvent(raw, json.Unmarshal)
 	}
 	return page, nil
+}
+
+func decodeXMLEvents(body []byte) ([]item, error) {
+	var list struct {
+		XMLName xml.Name `xml:"ArrayOfGranicusEvent"`
+		Events  []struct {
+			Fields string `xml:",innerxml"`
+		} `xml:"GranicusEvent"`
+	}
+	if err := xml.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	page := make([]item, len(list.Events))
+	for i, e := range list.Events {
+		page[i] = decodeEvent([]byte("<GranicusEvent>"+e.Fields+"</GranicusEvent>"), xml.Unmarshal)
+	}
+	return page, nil
+}
+
+func decodeEvent(raw []byte, unmarshal func([]byte, any) error) item {
+	var it item
+	it.err = unmarshal(raw, &it.event)
+	it.decoded = it.err == nil
+	if it.decoded && it.EventID <= 0 {
+		it.err = errors.New("event without an id")
+	}
+	return it
 }
 
 func (a *Adapter) eventsURL(window sources.Window, skip int) string {
