@@ -160,12 +160,12 @@ func preview(t *testing.T, env webhookEnv, body string) (int, v1.WebhookTemplate
 func TestPreviewWebhookTemplate(t *testing.T) {
 	clock := &testClock{now: time.Date(2026, 11, 20, 12, 30, 0, 0, time.UTC)}
 	env := newWebhookEnv(t, store.PlanPaid, bothWebhookFlags, WithClock(clock))
-	template := `{"t":"{{event.label}} | {{meeting.title}} | {{agency.name}} ({{agency.slug}}) | {{agenda.version}} | {{agenda.changeNote}} | {{event.test}} | {{meeting.link}}","n":1.5}`
+	template := `{"t":"{{event.label}} | {{meeting.title}} | {{agency.name}} ({{agency.slug}}) | {{agenda.version}} | {{agenda.changeNote}} | {{event.test}} | {{meeting.link}} | {{message.text}}","n":1.5}`
 	status, out, _ := preview(t, env, `{"type":"agenda_changed","template":`+jsonString(t, template)+`}`)
 	if status != http.StatusOK || out.Type != v1.WebhookAgendaChanged {
 		t.Fatalf("status %d, %+v", status, out)
 	}
-	want := `{"t":"Test: Agenda changed | ` + webhooks.SampleMeetingTitle + ` | Sample agency (sample-agency) | 2 | ` + webhooks.SampleChangeNote + ` | true | ","n":1.5}`
+	want := `{"t":"Test: Agenda changed | ` + webhooks.SampleMeetingTitle + ` | Sample agency (sample-agency) | 2 | ` + webhooks.SampleChangeNote + ` | true |  | ` + webhooks.SampleMessage + `","n":1.5}`
 	if out.Body != want {
 		t.Errorf("body\n got %s\nwant %s", out.Body, want)
 	}

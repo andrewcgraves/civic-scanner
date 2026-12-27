@@ -44,6 +44,7 @@ const (
 	PlaceholderEventTest        = "event.test"
 	PlaceholderAgendaVersion    = "agenda.version"
 	PlaceholderAgendaChangeNote = "agenda.changeNote"
+	PlaceholderMessageText      = "message.text"
 )
 
 var placeholderNames = []string{
@@ -62,6 +63,7 @@ var placeholderNames = []string{
 	PlaceholderEventTest,
 	PlaceholderAgendaVersion,
 	PlaceholderAgendaChangeNote,
+	PlaceholderMessageText,
 }
 
 var ErrRenderedTemplateTooLarge = errors.New("the rendered template is too large")
@@ -327,9 +329,13 @@ func templateValues(e Event) (map[string]string, error) {
 		PlaceholderEventTest:        strconv.FormatBool(e.Test),
 		PlaceholderAgendaVersion:    "",
 		PlaceholderAgendaChangeNote: "",
+		PlaceholderMessageText:      "",
 	}
 	if ev.Meeting.SourceUrl != nil {
 		values[PlaceholderMeetingSourceURL] = *ev.Meeting.SourceUrl
+	}
+	if ev.Message != nil {
+		values[PlaceholderMessageText] = ev.Message.Text
 	}
 	if ev.Agenda != nil {
 		values[PlaceholderAgendaVersion] = strconv.Itoa(ev.Agenda.Version)

@@ -301,6 +301,55 @@ func TestDeliverCarriesOnlyARelevantDirectedMessage(t *testing.T) {
 	}
 }
 
+func TestDeliverFillsACustomTemplateWithTheDirectedMessage(t *testing.T) {
+	template := `{"message":"{{message.text}}"}`
+	for _, tc := range []struct {
+		outcome store.DirectedOutcome
+		message string
+		want    string
+	}{
+		{store.DirectedRelevant, "Item 4 sets the bus fares.", `{"message":"Item 4 sets the bus fares."}`},
+		{store.DirectedFailed, "", `{"message":""}`},
+	} {
+		f := newDeliveryFixture(t)
+		f.setTemplate(store.WebhookFormatCustom, &template)
+		if _, err := f.st.RecordDirectedRun(t.Context(), store.DirectedRunInput{
+			SubscriptionID: f.sub.ID, EventID: f.event.ID, Outcome: tc.outcome, Message: tc.message,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.deliver(1, false); got.Kind != webhooks.Sent || len(f.sender.sent()) != 1 {
+			t.Fatalf("%s: outcome %+v, requests %d", tc.outcome, got, len(f.sender.sent()))
+		}
+		if body := string(f.sender.sent()[0].Body); body != tc.want {
+			t.Errorf("%s: body %s, want %s", tc.outcome, body, tc.want)
+		}
+	}
+}
+
+func TestTestSendFillsACustomTemplateWithTheSampleMessage(t *testing.T) {
+	f := newDeliveryFixture(t)
+	template := `{"message":"{{message.text}}"}`
+	f.setTemplate(store.WebhookFormatCustom, &template)
+	if _, err := f.test(store.EventAgendaPublished); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`UPDATE webhook_subscriptions SET prompt = $2 WHERE id = $1`, f.sub.ID, "Tell me about bus fares")
+	if _, err := f.test(store.EventAgendaPublished); err != nil {
+		t.Fatal(err)
+	}
+	requests := f.sender.sent()
+	if len(requests) != 2 {
+		t.Fatalf("requests = %d, want 2", len(requests))
+	}
+	if body := string(requests[0].Body); body != `{"message":""}` {
+		t.Errorf("without a prompt: body %s", body)
+	}
+	if body, want := string(requests[1].Body), `{"message":"`+webhooks.SampleMessage+`"}`; body != want {
+		t.Errorf("with a prompt: body %s, want %s", body, want)
+	}
+}
+
 func TestDeliverSkipsWhatShouldNotBeSent(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
