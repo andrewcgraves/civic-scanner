@@ -50,6 +50,7 @@ Unfinished work ships dark behind a boolean flag that defaults to off. Both side
 - **API and worker:** `featureflags.Enabled(ctx, "key")`.
 - **Locally:** `FEATURE_FLAGS` (API) and `NEXT_PUBLIC_FEATURE_FLAGS` (web) take a comma-separated list, or `*` for all. They are ignored when a PostHog key is set.
 - Create every new flag in PostHog, off.
+- The website reads its flags, all for the `anonymous` identity, through the Next.js data cache, refreshed every 30 seconds and kept when PostHog fails: a switch reaches the public pages within about a minute, without a deploy.
 
 ## Migrations
 

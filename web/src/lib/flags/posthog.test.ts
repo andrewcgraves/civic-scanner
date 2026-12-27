@@ -2,7 +2,7 @@ import { OpenFeature } from "@openfeature/server-sdk";
 import { PostHog } from "posthog-node";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PostHogProvider } from "./posthog";
+import { askPostHog, PostHogProvider, type ReadFlagAnswers } from "./posthog";
 
 type Answer = boolean | string;
 
@@ -40,40 +40,48 @@ function requestsTo(fetchMock: ReturnType<typeof stubPostHog>) {
   }));
 }
 
-async function flagsClient() {
+function askAnonymous() {
+  return askPostHog({
+    key: "phc_test",
+    host: "https://eu.i.posthog.com",
+    distinctId: "anonymous",
+  });
+}
+
+async function flagsClient(read: ReadFlagAnswers) {
   await OpenFeature.setProviderAndWait(
     "posthog-test",
-    new PostHogProvider({
-      key: "phc_test",
-      host: "https://eu.i.posthog.com",
-      distinctId: "anonymous",
-    }),
+    new PostHogProvider(read),
   );
   return OpenFeature.getClient("posthog-test");
 }
 
-describe("PostHogProvider", () => {
-  afterEach(async () => {
-    await OpenFeature.clearProviders();
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+afterEach(async () => {
+  await OpenFeature.clearProviders();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
-  it("answers every flag from one PostHog request for the identity", async () => {
+describe("askPostHog", () => {
+  it("reads every flag of the identity in one PostHog request", async () => {
     const fetchMock = stubPostHog(() =>
       Promise.resolve(
-        flagsResponse({ "new-search": true, "meeting-alerts": false }),
+        flagsResponse({
+          "new-search": true,
+          "meeting-alerts": false,
+          experiment: "variant-b",
+        }),
       ),
     );
-    const client = await flagsClient();
 
-    const answers = await Promise.all([
-      client.getBooleanValue("new-search", false),
-      client.getBooleanValue("meeting-alerts", false),
-    ]);
+    const answers = await askAnonymous()();
 
-    expect(answers).toEqual([true, false]);
+    expect(answers).toEqual({
+      "new-search": true,
+      "meeting-alerts": false,
+      experiment: "variant-b",
+    });
     const requests = requestsTo(fetchMock);
     expect(requests).toHaveLength(1);
     expect(requests[0]?.url).toMatch(/^https:\/\/eu\.i\.posthog\.com\/flags\//);
@@ -84,44 +92,16 @@ describe("PostHogProvider", () => {
     expect(requests[0]?.body).not.toHaveProperty("flag_keys_to_evaluate");
   });
 
-  it("asks PostHog at most once every 30 seconds", async () => {
-    vi.useFakeTimers();
+  it("asks PostHog again on every read and keeps no answers of its own", async () => {
     const fetchMock = stubPostHog(() =>
       Promise.resolve(flagsResponse({ "new-search": true })),
     );
-    const client = await flagsClient();
+    const ask = askAnonymous();
 
-    expect(await client.getBooleanValue("new-search", false)).toBe(true);
-    vi.advanceTimersByTime(29_999);
-    expect(await client.getBooleanValue("new-search", false)).toBe(true);
-    expect(await client.getBooleanValue("meeting-alerts", false)).toBe(false);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    await ask();
+    await ask();
 
-    vi.advanceTimersByTime(1);
-    await client.getBooleanValue("new-search", false);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("turns off a flag PostHog does not know", async () => {
-    stubPostHog(() => Promise.resolve(flagsResponse({ "new-search": true })));
-    const client = await flagsClient();
-
-    const details = await client.getBooleanDetails("new-search-v2", false);
-
-    expect(details.value).toBe(false);
-    expect(details.errorCode).toBe("FLAG_NOT_FOUND");
-  });
-
-  it("turns off a multivariate flag", async () => {
-    stubPostHog(() =>
-      Promise.resolve(flagsResponse({ "new-search": "variant-b" })),
-    );
-    const client = await flagsClient();
-
-    const details = await client.getBooleanDetails("new-search", false);
-
-    expect(details.value).toBe(false);
-    expect(details.errorCode).toBe("TYPE_MISMATCH");
   });
 
   it("sends PostHog nothing but the flag request", async () => {
@@ -129,9 +109,8 @@ describe("PostHogProvider", () => {
     const fetchMock = stubPostHog(() =>
       Promise.resolve(flagsResponse({ "new-search": true })),
     );
-    const client = await flagsClient();
 
-    await client.getBooleanValue("new-search", false);
+    await askAnonymous()();
     for (let second = 0; second < 60; second += 1) {
       await vi.advanceTimersByTimeAsync(1_000);
     }
@@ -140,7 +119,7 @@ describe("PostHogProvider", () => {
     expect(requestsTo(fetchMock)[0]?.url).toContain("/flags/");
   });
 
-  it("turns every flag off and reports it when PostHog fails, without retrying", async () => {
+  it("fails and reports it when PostHog answers with an error, without retrying", async () => {
     vi.useFakeTimers();
     const consoleError = vi
       .spyOn(console, "error")
@@ -148,16 +127,26 @@ describe("PostHogProvider", () => {
     const fetchMock = stubPostHog(() =>
       Promise.resolve(new Response("bad gateway", { status: 502 })),
     );
-    const client = await flagsClient();
 
-    const answer = client.getBooleanValue("new-search", false);
+    const answers = askAnonymous()();
+    const settled = expect(answers).rejects.toThrow(
+      "PostHog answered with no flags",
+    );
     await vi.advanceTimersByTimeAsync(10_000);
 
-    await expect(answer).resolves.toBe(false);
+    await settled;
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(consoleError).toHaveBeenCalledWith(
       "Feature flags could not be evaluated",
       expect.anything(),
+    );
+  });
+
+  it("fails when PostHog answers with no flags at all", async () => {
+    stubPostHog(() => Promise.resolve(flagsResponse({})));
+
+    await expect(askAnonymous()()).rejects.toThrow(
+      "PostHog answered with no flags",
     );
   });
 
@@ -172,33 +161,91 @@ describe("PostHogProvider", () => {
           });
         }),
     );
-    const client = await flagsClient();
 
-    const check = {
-      settled: false,
-      result: client.getBooleanValue("new-search", false),
-    };
-    void check.result.finally(() => {
-      check.settled = true;
-    });
+    const check = { settled: false, result: askAnonymous()() };
+    void check.result
+      .catch(() => undefined)
+      .finally(() => {
+        check.settled = true;
+      });
     await vi.advanceTimersByTimeAsync(400);
     expect(check.settled).toBe(false);
     await vi.advanceTimersByTimeAsync(200);
 
     expect(check.settled).toBe(true);
-    await expect(check.result).resolves.toBe(false);
+    await expect(check.result).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("turns every flag off and reports it when the PostHog client throws", async () => {
+  it("fails when the PostHog client throws", async () => {
+    const failure = new Error("client bug");
+    vi.spyOn(PostHog.prototype, "evaluateFlags").mockRejectedValue(failure);
+
+    await expect(askAnonymous()()).rejects.toBe(failure);
+  });
+});
+
+describe("PostHogProvider", () => {
+  it("answers each flag from one read of the answers", async () => {
+    const read = vi.fn<ReadFlagAnswers>(() =>
+      Promise.resolve({ "new-search": true, "meeting-alerts": false }),
+    );
+    const client = await flagsClient(read);
+
+    const answers = await Promise.all([
+      client.getBooleanValue("new-search", false),
+      client.getBooleanValue("meeting-alerts", true),
+    ]);
+
+    expect(answers).toEqual([true, false]);
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("reads the answers again once the last read is done", async () => {
+    const read = vi
+      .fn<ReadFlagAnswers>()
+      .mockResolvedValueOnce({ "new-search": true })
+      .mockResolvedValueOnce({ "new-search": false });
+    const client = await flagsClient(read);
+
+    expect(await client.getBooleanValue("new-search", false)).toBe(true);
+    expect(await client.getBooleanValue("new-search", true)).toBe(false);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("turns off a flag the answers do not include", async () => {
+    const client = await flagsClient(() =>
+      Promise.resolve({ "new-search": true }),
+    );
+
+    const details = await client.getBooleanDetails("new-search-v2", false);
+
+    expect(details.value).toBe(false);
+    expect(details.errorCode).toBe("FLAG_NOT_FOUND");
+  });
+
+  it("turns off a multivariate flag", async () => {
+    const client = await flagsClient(() =>
+      Promise.resolve({ "new-search": "variant-b" }),
+    );
+
+    const details = await client.getBooleanDetails("new-search", false);
+
+    expect(details.value).toBe(false);
+    expect(details.errorCode).toBe("TYPE_MISMATCH");
+  });
+
+  it("turns every flag off and reports it when there are no answers to read", async () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
-    const failure = new Error("client bug");
-    vi.spyOn(PostHog.prototype, "evaluateFlags").mockRejectedValue(failure);
-    const client = await flagsClient();
+    const failure = new Error("PostHog answered with no flags");
+    const client = await flagsClient(() => Promise.reject(failure));
 
-    expect(await client.getBooleanValue("new-search", false)).toBe(false);
+    const details = await client.getBooleanDetails("new-search", false);
+
+    expect(details.value).toBe(false);
+    expect(details.errorCode).toBe("FLAG_NOT_FOUND");
     expect(consoleError).toHaveBeenCalledWith(
       "Feature flags could not be evaluated",
       failure,
