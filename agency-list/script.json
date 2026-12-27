@@ -1,0 +1,207 @@
+{
+  "feature": "agency-list",
+  "passed": true,
+  "url": "http://127.0.0.1:28327/",
+  "endState": "home page at 390px, carousel at VCTC",
+  "checks": [
+    {
+      "id": "home-heading",
+      "step": "Home page",
+      "description": "the home page heading is shown",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "home-cards",
+      "step": "Home page",
+      "description": "the carousel has the six agencies in order",
+      "ok": true,
+      "detail": "la-metro, metrolink, octa, rctc, sbcta, vctc"
+    },
+    {
+      "id": "home-start",
+      "step": "Home page",
+      "description": "at the start only Scroll back is disabled and LA Metro is in view",
+      "ok": true,
+      "detail": "scrolled 0px"
+    },
+    {
+      "id": "home-no-badges",
+      "step": "Home page",
+      "description": "the home page has no Coming soon badge",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "card-focus",
+      "step": "Home page",
+      "description": "Tab reaches the first card and marks it visibly",
+      "ok": true,
+      "detail": "focused true, outline solid 2px"
+    },
+    {
+      "id": "carousel-end",
+      "step": "Page forward",
+      "description": "paging forward ends at VCTC with only Scroll forward disabled",
+      "ok": true,
+      "detail": "1 presses, scrolled 748px, card in view true"
+    },
+    {
+      "id": "carousel-back",
+      "step": "Page back",
+      "description": "paging back ends at LA Metro with only Scroll back disabled",
+      "ok": true,
+      "detail": "1 presses, scrolled 0px, card in view true"
+    },
+    {
+      "id": "arrows-stop-scroll",
+      "step": "Automatic scroll",
+      "description": "using the arrows stopped the automatic scroll",
+      "ok": true,
+      "detail": "moved 0px"
+    },
+    {
+      "id": "scroll-runs",
+      "step": "Automatic scroll",
+      "description": "the carousel scrolls by itself",
+      "ok": true,
+      "detail": "moved 14px in 1500ms"
+    },
+    {
+      "id": "scroll-paused",
+      "step": "Automatic scroll",
+      "description": "Pause scrolling stops it",
+      "ok": true,
+      "detail": "moved 0px in 1500ms"
+    },
+    {
+      "id": "scroll-restarts",
+      "step": "Automatic scroll",
+      "description": "Start scrolling moves it again",
+      "ok": true,
+      "detail": "moved 14px in 1500ms"
+    },
+    {
+      "id": "list-page",
+      "step": "Agency list",
+      "description": "/agencies opens and lists the six agencies",
+      "ok": true,
+      "detail": "la-metro, metrolink, octa, rctc, sbcta, vctc"
+    },
+    {
+      "id": "list-badges",
+      "step": "Agency list",
+      "description": "exactly the five agencies without meetings say Coming soon",
+      "ok": true,
+      "detail": "metrolink, octa, rctc, sbcta, vctc"
+    },
+    {
+      "id": "list-note",
+      "step": "Agency list",
+      "description": "the note explains the badge",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "agency-names",
+      "step": "Agency list",
+      "description": "every agency's page is headed with its name from the list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "metrolink-page",
+      "step": "Open Metrolink",
+      "description": "the Metrolink page opens",
+      "ok": true,
+      "detail": "/agencies/metrolink"
+    },
+    {
+      "id": "phone-start",
+      "step": "Phone carousel",
+      "description": "at 390px the carousel starts at LA Metro and the page does not scroll sideways",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "phone-end",
+      "step": "Phone carousel",
+      "description": "at 390px paging forward ends at VCTC with only Scroll forward disabled",
+      "ok": true,
+      "detail": "2 presses, scrolled 662px, card in view true"
+    },
+    {
+      "id": "no-errors",
+      "step": "Phone carousel",
+      "description": "no console error and no 5xx response during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "home-start.png",
+      "step": "Home page",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "carousel-end.png",
+      "step": "Page forward",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "carousel-back.png",
+      "step": "Page back",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "scroll-paused.png",
+      "step": "Automatic scroll",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "agencies-list.png",
+      "step": "Agency list",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "metrolink.png",
+      "step": "Open Metrolink",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "phone-start.png",
+      "step": "Phone carousel",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "phone-end.png",
+      "step": "Phone carousel",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}

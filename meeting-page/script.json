@@ -1,8 +1,8 @@
 {
   "feature": "meeting-page",
   "passed": true,
-  "url": "http://127.0.0.1:37612/meetings/22222222-2222-4222-8222-222222222222#what-happened",
-  "endState": "meeting 22222222-2222-4222-8222-222222222222 at #what-happened, desktop width, rail visible",
+  "url": "http://127.0.0.1:28327/meetings/66666666-6666-4666-8666-666666666666",
+  "endState": "meeting 66666666-6666-4666-8666-666666666666, desktop width",
   "checks": [
     {
       "id": "home-loaded",
@@ -24,6 +24,20 @@
       "description": "past meeting page opens from the agency page",
       "ok": true,
       "detail": "true"
+    },
+    {
+      "id": "breadcrumb",
+      "step": "Open the meeting",
+      "description": "the breadcrumb's LA Metro link goes to LA Metro",
+      "ok": true,
+      "detail": "/agencies/la-metro"
+    },
+    {
+      "id": "jump-links",
+      "step": "Open the meeting",
+      "description": "every time in the transcript and the rail links to that time",
+      "ok": true,
+      "detail": ""
     },
     {
       "id": "rail-visible",
@@ -89,11 +103,32 @@
       "detail": "hash #what-happened, top 24px"
     },
     {
+      "id": "phone-agenda",
+      "step": "Outline disclosure",
+      "description": "the agenda opens, says Hide agenda and fits the phone",
+      "ok": true,
+      "detail": "\"Hide agenda\", 0px too wide"
+    },
+    {
       "id": "desktop-rail-returns",
       "step": "Outline disclosure",
       "description": "back at desktop width the rail is visible again",
       "ok": true,
       "detail": "true"
+    },
+    {
+      "id": "upcoming-timeline",
+      "step": "Other states",
+      "description": "an upcoming meeting is at Agenda found, with the meeting still ahead",
+      "ok": true,
+      "detail": "marked [Latest: Agenda found], steps [Agenda found,Meeting,Recording,Transcript and summary]"
+    },
+    {
+      "id": "cancelled-timeline",
+      "step": "Other states",
+      "description": "a cancelled meeting's timeline stops at Cancelled",
+      "ok": true,
+      "detail": "marked [Stopped: Cancelled], steps [Agenda found,Cancelled]"
     }
   ],
   "screenshots": [
@@ -129,6 +164,30 @@
       "viewport": {
         "width": 390,
         "height": 844
+      }
+    },
+    {
+      "file": "phone-agenda.png",
+      "step": "Outline disclosure",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "upcoming.png",
+      "step": "Other states",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    },
+    {
+      "file": "cancelled.png",
+      "step": "Other states",
+      "viewport": {
+        "width": 1440,
+        "height": 900
       }
     }
   ]

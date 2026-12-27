@@ -1,0 +1,49 @@
+{"at":0,"kind":"page","source":"driver","label":"Page \"Agendawire\"","url":"/"}
+{"at":0,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":631,"kind":"inventory","source":"driver","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","button \"Pause scrolling\"","button \"Scroll forward\"","link \"LA Metro\"","link \"Metrolink\"","link \"OCTA\"","link \"RCTC\"","link \"SBCTA\"","link \"VCTC\""],"url":"/"}
+{"at":743,"kind":"page","source":"driver","label":"Page \"Agendawire\"","url":"/"}
+{"at":743,"kind":"resize","source":"driver","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":833,"kind":"chapter","source":"script","label":"Home page: The carousel at its start","url":"/"}
+{"at":1445,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","button \"Pause scrolling\"","button \"Scroll forward\"","link \"LA Metro\"","link \"Metrolink\"","link \"OCTA\"","link \"RCTC\"","link \"SBCTA\"","link \"VCTC\""],"url":"/"}
+{"at":2439,"kind":"check","source":"script","ok":true,"label":"the home page heading is shown","url":"/"}
+{"at":3149,"kind":"check","source":"script","ok":true,"label":"the carousel has the six agencies in order","url":"/"}
+{"at":3861,"kind":"check","source":"script","ok":true,"label":"at the start only Scroll back is disabled and LA Metro is in view","url":"/"}
+{"at":4565,"kind":"check","source":"script","ok":true,"label":"the home page has no Coming soon badge","url":"/"}
+{"at":5311,"kind":"key","source":"script","label":"Press Tab on button \"Pause scrolling\"","url":"/"}
+{"at":5313,"kind":"key","source":"script","label":"Press Tab on button \"Scroll forward\"","url":"/"}
+{"at":5318,"kind":"check","source":"script","ok":true,"label":"Tab reaches the first card and marks it visibly","url":"/"}
+{"at":6022,"kind":"chapter","source":"script","label":"Page forward: To the last agency","url":"/"}
+{"at":8183,"kind":"click","source":"script","label":"Click button \"Scroll forward\"","x":1128,"y":309.7799987792969,"url":"/"}
+{"at":9260,"kind":"check","source":"script","ok":true,"label":"paging forward ends at VCTC with only Scroll forward disabled","url":"/"}
+{"at":10002,"kind":"chapter","source":"script","label":"Page back: To the first agency","url":"/"}
+{"at":12149,"kind":"click","source":"script","label":"Click button \"Scroll back\"","x":1088,"y":309.7799987792969,"url":"/"}
+{"at":13224,"kind":"check","source":"script","ok":true,"label":"paging back ends at LA Metro with only Scroll back disabled","url":"/"}
+{"at":13951,"kind":"chapter","source":"script","label":"Automatic scroll: Pause it and start it again","url":"/"}
+{"at":17060,"kind":"check","source":"script","ok":true,"label":"using the arrows stopped the automatic scroll","url":"/"}
+{"at":18315,"kind":"click","source":"script","label":"Click button \"Start scrolling\"","x":1048,"y":309.7799987792969,"url":"/"}
+{"at":20276,"kind":"check","source":"script","ok":true,"label":"the carousel scrolls by itself","url":"/"}
+{"at":21549,"kind":"click","source":"script","label":"Click button \"Pause scrolling\"","x":1048,"y":309.7799987792969,"url":"/"}
+{"at":23510,"kind":"check","source":"script","ok":true,"label":"Pause scrolling stops it","url":"/"}
+{"at":24800,"kind":"click","source":"script","label":"Click button \"Start scrolling\"","x":1048,"y":309.7799987792969,"url":"/"}
+{"at":26762,"kind":"check","source":"script","ok":true,"label":"Start scrolling moves it again","url":"/"}
+{"at":27463,"kind":"chapter","source":"script","label":"Agency list: /agencies with its Coming soon badges","url":"/"}
+{"at":29632,"kind":"click","source":"script","label":"Click link \"Agencies\"","x":438.9200134277344,"y":26,"url":"/"}
+{"at":30091,"kind":"check","source":"script","ok":true,"label":"/agencies opens and lists the six agencies","url":"/agencies"}
+{"at":30802,"kind":"check","source":"script","ok":true,"label":"exactly the five agencies without meetings say Coming soon","url":"/agencies"}
+{"at":31506,"kind":"check","source":"script","ok":true,"label":"the note explains the badge","url":"/agencies"}
+{"at":32394,"kind":"check","source":"script","ok":true,"label":"every agency's page is headed with its name from the list","url":"/agencies"}
+{"at":33136,"kind":"chapter","source":"script","label":"Open Metrolink: From the list","url":"/agencies"}
+{"at":35281,"kind":"click","source":"script","label":"Click link \"Metrolink\"","x":720,"y":369.1400146484375,"url":"/agencies"}
+{"at":35736,"kind":"check","source":"script","ok":true,"label":"the Metrolink page opens","url":"/agencies/metrolink"}
+{"at":36592,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/agencies/metrolink"}
+{"at":36962,"kind":"page","source":"script","label":"Page \"Agendawire\"","url":"/"}
+{"at":36962,"kind":"resize","source":"script","label":"Viewport 390x844","width":390,"height":844,"url":"/"}
+{"at":37048,"kind":"chapter","source":"script","label":"Phone carousel: 390 px wide, paged to its end","url":"/"}
+{"at":37664,"kind":"inventory","source":"script","label":"controls","controls":["link \"Skip to main content\"","link \"Agendawire\"","link \"Agencies\"","button \"Pause scrolling\"","button \"Scroll forward\"","link \"LA Metro\"","link \"Metrolink\"","link \"OCTA\"","link \"RCTC\"","link \"SBCTA\"","link \"VCTC\""],"url":"/"}
+{"at":38670,"kind":"check","source":"script","ok":true,"label":"at 390px the carousel starts at LA Metro and the page does not scroll sideways","url":"/"}
+{"at":39948,"kind":"click","source":"script","label":"Click button \"Scroll forward\"","x":358,"y":317.6700134277344,"url":"/"}
+{"at":41350,"kind":"click","source":"script","label":"Click button \"Scroll forward\"","x":358,"y":317.6700134277344,"url":"/"}
+{"at":42227,"kind":"check","source":"script","ok":true,"label":"at 390px paging forward ends at VCTC with only Scroll forward disabled","url":"/"}
+{"at":42966,"kind":"check","source":"script","ok":true,"label":"no console error and no 5xx response during the run","url":"/"}
+{"at":43810,"kind":"resize","source":"script","label":"Viewport 1440x900","width":1440,"height":900,"url":"/"}
+{"at":43835,"kind":"card","source":"script","label":"agency-list: works","url":"/"}
