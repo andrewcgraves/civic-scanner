@@ -181,6 +181,7 @@ func TestRootMiddlewareOrderKeepsTheGateLast(t *testing.T) {
 		"middleware.RequestID",
 		"httpapi.requestLogger.func1",
 		"httpapi.recoverer.func1",
+		"httpapi.(*Handler).rateLimit-fm",
 		"httpapi.joinHeaderLines.func1",
 		"httpapi.captureBody.func1",
 		"httpapi.authenticate.func1",

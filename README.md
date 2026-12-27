@@ -50,6 +50,7 @@ Unfinished work ships dark behind a boolean flag that defaults to off. Both side
 - **API and worker:** `featureflags.Enabled(ctx, "key")`.
 - **Locally:** `FEATURE_FLAGS` (API) and `NEXT_PUBLIC_FEATURE_FLAGS` (web) take a comma-separated list, or `*` for all. They are ignored when a PostHog key is set.
 - Create every new flag in PostHog, off.
+- The website reads its flags, all for the `anonymous` identity, through the Next.js data cache, refreshed every 30 seconds and kept when PostHog fails: a switch reaches the public pages within about a minute, without a deploy.
 
 ## Migrations
 
@@ -67,10 +68,11 @@ Merging to `main` deploys:
 
 - **API and worker on Railway** (`civic-scanner`, `civic-scanner-worker`, `Postgres`). Each runs `/app/migrate up` before deploying and waits for CI.
 - **Web on Vercel** at https://agendawire.app (root `web`), with a preview per pull request. `web/vercel.json` holds the build settings (region `iad1`); environment variables are set in the Vercel dashboard or with `vercel env add <name> production`.
+  - Vercel builds every commit on `main`, but a GitHub check in the project's Deployment Checks settings holds promotion to the production domain until `ci-ok` passes on that commit. Previews are not held.
 
 When Railway reports a successful production deploy, the `Deploy check` workflow checks that production `/v1/healthz` is healthy at that commit and the home page loads. It skips until the `PRODUCTION_API_BASE_URL` (with `/v1`) and `PRODUCTION_WEB_URL` repository variables are set.
 
-Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it after merge once a reviewer approves. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`.
+Change Railway settings in `.railway/railway.ts` through a pull request, never in the dashboard. The `Railway config` workflow comments the plan on the pull request and applies it on merge. An apply that would delete anything fails unless the pull request has the `railway-destructive` label. Secrets are declared with `preserve()` and set in the dashboard. A preserved variable with no value fails the apply unless `.railway/expected-unset.json` lists it. Webhook subscriptions cannot be created until `WEBHOOK_SECRET_KEY` (`openssl rand -base64 32`) is set on `civic-scanner`. Set `VISITOR_ADDRESS_SECRET` (`openssl rand -base64 32`) to the same value on `civic-scanner` and on Vercel so the API rate limits each visitor rather than the website as a whole.
 
 ## Operations
 
@@ -81,15 +83,19 @@ railway ssh --service civic-scanner-worker -- /app/worker check-agency la-metro
 railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 ```
 
+**Daily check heartbeat.** Set `INGEST_HEARTBEAT_URL` on `civic-scanner-worker` to a dead-man's-switch URL; the worker sends it a GET after each completed daily agency check, and the service alerts when a day is missed.
+
 **Rotating the webhook key.** On `civic-scanner`, move the old `WEBHOOK_SECRET_KEY` to `WEBHOOK_SECRET_KEY_PREVIOUS` and set a new key. Once both services have redeployed, run `railway ssh --service civic-scanner-worker -- /app/worker reseal-webhook-secrets`, then remove `WEBHOOK_SECRET_KEY_PREVIOUS` when it exits 0.
 
 **Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`) to the `paid-plan-granted` flag in PostHog.
+
+**Queue alerts.** Every 15 minutes the worker logs each River queue's oldest available job age and jobs discarded in the last day, and logs `river queue alert` at error level when a threshold is crossed; set `QUEUE_ALERT_URL` on `civic-scanner-worker` to also POST each alert as JSON.
 
 **Backups.** Railway volume backups of `postgres-volume`: daily (kept 6 days) and weekly (kept 27 days). The schedule is not in `.railway/railway.ts`; manage it with `railway postgres pitr schedule list|set --service Postgres`. Take one by hand before a risky migration with `railway postgres pitr backup create --service Postgres`. The `audio` bucket is not backed up.
 
 **Restoring.** Restore from the `Postgres` service's Backups tab. This mounts a new, date-stamped volume. Until it is reconciled:
 
-1. Merge nothing that touches `.railway/` and approve no `Railway config` apply. The file still declares `postgres-volume`, so an apply would remount the old volume.
+1. Merge nothing that touches `.railway/`. The file still declares `postgres-volume`, so an apply would remount the old volume.
 2. Check the data with `railway connect Postgres`, then redeploy both services so migrations roll forward.
 3. Check that the backup schedule survived the restore.
 4. Rename the volumes so the restored one is `postgres-volume`, temporarily declare the old one, and confirm `railway config plan` shows no destroy or remount before applying.

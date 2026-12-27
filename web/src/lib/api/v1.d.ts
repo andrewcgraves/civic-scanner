@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * List tracked agencies
-     * @description Returns every live agency the tracker follows.
+     * @description Returns every live agency the tracker follows. Caches may reuse the response for five minutes; supports conditional requests with `If-None-Match`.
      */
     get: operations["listAgencies"];
     put?: never;
@@ -53,7 +53,7 @@ export interface paths {
     };
     /**
      * Get a tracked agency
-     * @description Returns one live agency by slug. An unknown slug and an agency that is not live both return the same 404.
+     * @description Returns one live agency by slug. An unknown slug and an agency that is not live both return the same 404. Caches may reuse the response for five minutes; supports conditional requests with `If-None-Match`.
      */
     get: operations["getAgency"];
     put?: never;
@@ -73,7 +73,7 @@ export interface paths {
     };
     /**
      * List an agency's meetings
-     * @description Returns a live agency's meetings, newest first by start time, ties broken by meeting id. Pages are keyset-paginated: pass `nextCursor` from one page as `cursor` to get the next. A meeting added between requests never causes another meeting to be skipped or repeated. An unknown slug and an agency that is not live both return the same 404; a live agency with no meetings returns an empty list.
+     * @description Returns a live agency's meetings, newest first by start time, ties broken by meeting id. Pages are keyset-paginated: pass `nextCursor` from one page as `cursor` to get the next. A meeting added between requests never causes another meeting to be skipped or repeated. An unknown slug and an agency that is not live both return the same 404; a live agency with no meetings returns an empty list. Caches may reuse a page for five minutes; supports conditional requests with `If-None-Match`.
      */
     get: operations["listAgencyMeetings"];
     put?: never;
@@ -391,7 +391,7 @@ export interface paths {
     put?: never;
     /**
      * Queue a test webhook
-     * @description Queues one sample event for one of the signed-in user's subscriptions and answers 202 at once with the test's id. A worker then signs and sends it exactly as a real delivery, with the subscription's URL, format, payload version and current secret at that moment. A `standard` body has `test: true`; a Discord or Slack message's label starts with `Test: `; a `custom` body is the subscription's template rendered as `previewWebhookTemplate` renders it. The test's id is the event's id, sent as `webhook-id`; the meeting, agenda and transcript ids in it are new random ids that exist nowhere else. A paused subscription can be tested too. The URL's addresses are checked before sending, as when saving it; a refused URL is recorded as a failure and nothing is sent. Each test is tried once, is never retried and never counts toward pausing the subscription. Its result appears in `listWebhookDeliveries` with `test: true` under the id answered here; poll that list for it. A user may queue at most 10 tests a minute across all their subscriptions (429). The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
+     * @description Queues one sample event for one of the signed-in user's subscriptions and answers 202 at once with the test's id. A worker then signs and sends it exactly as a real delivery, with the subscription's URL, format, payload version and current secret at that moment. A `standard` body has `test: true`; a Discord or Slack message's label starts with `Test: `; a `custom` body is the subscription's template rendered as `previewWebhookTemplate` renders it, except that `{{message.text}}` is empty when the subscription has no prompt. The test's id is the event's id, sent as `webhook-id`; the meeting, agenda and transcript ids in it are new random ids that exist nowhere else. A paused subscription can be tested too. The URL's addresses are checked before sending, as when saving it; a refused URL is recorded as a failure and nothing is sent. Each test is tried once, is never retried and never counts toward pausing the subscription. Its result appears in `listWebhookDeliveries` with `test: true` under the id answered here; poll that list for it. A user may queue at most 10 tests a minute across all their subscriptions (429). The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
      */
     post: operations["sendWebhookTest"];
     delete?: never;
@@ -411,7 +411,7 @@ export interface paths {
     put?: never;
     /**
      * Render a custom webhook template against a sample event
-     * @description Checks a `custom` template as saving it would and, when it is valid, renders it against a sample event of the given type, exactly as a test send of a `custom` subscription would render it: the meeting is `Sample meeting for a test webhook`, the ids are new random UUIDs, `{{event.test}}` is `true`, `{{event.label}}` starts with `Test: ` and `{{meeting.link}}` is empty. The agency is the live agency `agency` names, or `Sample agency` (`sample-agency`) without one. Nothing is stored or sent. An invalid template is a 400 whose `code` and `message` name the problem. The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
+     * @description Checks a `custom` template as saving it would and, when it is valid, renders it against a sample event of the given type, exactly as a test send of a `custom` subscription would render it: the meeting is `Sample meeting for a test webhook`, the ids are new random UUIDs, `{{event.test}}` is `true`, `{{event.label}}` starts with `Test: `, `{{meeting.link}}` is empty and `{{message.text}}` is a sample message. The agency is the live agency `agency` names, or `Sample agency` (`sample-agency`) without one. Nothing is stored or sent. An invalid template is a 400 whose `code` and `message` name the problem. The checks are the same for every webhook subscription route: the token (401, or 503 when it cannot be checked), then the `accounts` and `webhook-subscriptions` flags for that user (404), then the plan (402 on the free plan). Every response carries `Cache-Control: no-store`.
      */
     post: operations["previewWebhookTemplate"];
     delete?: never;
@@ -653,7 +653,7 @@ export interface components {
       /** @description A new directed prompt, with the same rules as when creating. An empty string, or one of only white space, removes the prompt, and the subscription is sent standard deliveries again. */
       prompt?: string;
     };
-    /** @description A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner. */
+    /** @description A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus, which a `custom` template shows through `{{message.text}}`; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner. */
     WebhookPrompt: string;
     /**
      * @description The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.
@@ -667,7 +667,7 @@ export interface components {
      * @enum {string}
      */
     WebhookFormat: "standard" | "discord" | "slack" | "custom";
-    /** @description A JSON object of at most 8,192 bytes (UTF-8) to send as a `custom` subscription's body. Placeholders go inside string values, written `{{name}}` (spaces inside the braces are allowed), and are replaced with text; a string may hold several, alongside other text. The names are a fixed set: `agency.name`, `agency.slug`, `meeting.id`, `meeting.title`, `meeting.startsAt`, `meeting.sourceUrl` (empty when unknown), `meeting.link` (the meeting's page, empty when there is none), `event.id`, `event.type`, `event.label` (such as `Agenda changed`), `event.summary` (one sentence, such as `The agenda changed (now version 2).`), `event.occurredAt`, `event.test` (`true` or `false`), `agenda.version` (empty for `transcript_ready`) and `agenda.changeNote` (empty when there is none). Times are RFC 3339 in UTC. There are no expressions, conditions or loops, and a `{{` must start one of these placeholders. Each value is JSON-escaped where it lands, so the body is always valid JSON whatever the agency's text holds. Numbers, booleans and null in the template are sent as written. The body is sent compact, with the keys in the template's order, and is signed like every other format. */
+    /** @description A JSON object of at most 8,192 bytes (UTF-8) to send as a `custom` subscription's body. Placeholders go inside string values, written `{{name}}` (spaces inside the braces are allowed), and are replaced with text; a string may hold several, alongside other text. The names are a fixed set: `agency.name`, `agency.slug`, `meeting.id`, `meeting.title`, `meeting.startsAt`, `meeting.sourceUrl` (empty when unknown), `meeting.link` (the meeting's page, empty when there is none), `event.id`, `event.type`, `event.label` (such as `Agenda changed`), `event.summary` (one sentence, such as `The agenda changed (now version 2).`), `event.occurredAt`, `event.test` (`true` or `false`), `agenda.version` (empty for `transcript_ready`), `agenda.changeNote` (empty when there is none) and `message.text` (the message the subscription's directed prompt wrote, empty without a prompt). Times are RFC 3339 in UTC. There are no expressions, conditions or loops, and a `{{` must start one of these placeholders. Each value is JSON-escaped where it lands, so the body is always valid JSON whatever the agency's text holds. Numbers, booleans and null in the template are sent as written. The body is sent compact, with the keys in the template's order, and is signed like every other format. */
     WebhookTemplate: string;
     WebhookTemplatePreviewInput: {
       template: components["schemas"]["WebhookTemplate"];
@@ -948,7 +948,7 @@ export interface components {
         "application/rss+xml; charset=utf-8": string;
       };
     };
-    /** @description The feed has not changed since the ETag the client sent. */
+    /** @description The response has not changed since the ETag the client sent. */
     NotModified: {
       headers: {
         ETag: components["headers"]["ETag"];
@@ -1124,10 +1124,12 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user already has as many submissions awaiting review as one user may have. `code` is `submission_limit_reached`. Waiting does not help; the limit frees up as submissions are reviewed. */
+    /** @description The user already has as many submissions awaiting review as one user may have. `code` is `submission_limit_reached`. Waiting does not help; the limit frees up as submissions are reviewed. Too many requests from one address are also a 429, with `code` `rate_limited` and a `Retry-After` (see `RateLimited`). */
     SubmissionLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
+        /** @description Seconds until a request from this address is allowed again. */
+        "Retry-After"?: number;
         [name: string]: unknown;
       };
       content: {
@@ -1164,17 +1166,19 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user already has 25 subscriptions. `code` is `subscription_limit_reached`; deleting one frees a place. */
+    /** @description The user already has 25 subscriptions. `code` is `subscription_limit_reached`; deleting one frees a place. Too many requests from one address are also a 429, with `code` `rate_limited` and a `Retry-After` (see `RateLimited`). */
     WebhookSubscriptionLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
+        /** @description Seconds until a request from this address is allowed again. */
+        "Retry-After"?: number;
         [name: string]: unknown;
       };
       content: {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The user has queued 10 tests in the last minute. `code` is `test_limit_reached`; `Retry-After` says when the next one is allowed. */
+    /** @description The user has queued 10 tests in the last minute. `code` is `test_limit_reached`; `Retry-After` says when the next one is allowed. Too many requests from one address are also a 429, with `code` `rate_limited` (see `RateLimited`). */
     WebhookTestLimit: {
       headers: {
         "Cache-Control": components["headers"]["NoStore"];
@@ -1216,6 +1220,18 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
+    /** @description Too many requests came from one client address. `code` is `rate_limited`; `Retry-After` says how many seconds to wait. Every route but the health check and the Stripe webhook is limited per address, and submitting an agency, starting checkout, and queuing a webhook test have tighter limits of their own. */
+    RateLimited: {
+      headers: {
+        /** @description Seconds until a request from this address is allowed again. */
+        "Retry-After": number;
+        "Cache-Control": components["headers"]["NoStore"];
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["Error"];
+      };
+    };
     /** @description The path does not support the requested method. */
     MethodNotAllowed: {
       headers: {
@@ -1235,15 +1251,17 @@ export interface components {
     AgencySlug: string;
     /** @description The submitted agency's id. */
     AgencySubmissionId: string;
-    /** @description ETags from earlier responses. When one matches the current feed, the response is 304 with no body. */
+    /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
     IfNoneMatch: string;
   };
   requestBodies: never;
   headers: {
-    /** @description Strong validator of the feed body; changes whenever the body does. */
+    /** @description Strong validator of the response body; changes whenever the body does. */
     ETag: string;
     /** @description How long caches and feed readers may reuse the response. */
     CacheControl: string;
+    /** @description Always `public, max-age=300`. */
+    PublicListCache: string;
     /** @description Always `no-store`. */
     NoStore: string;
   };
@@ -1284,7 +1302,10 @@ export interface operations {
   listAgencies: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1293,13 +1314,17 @@ export interface operations {
       /** @description The tracked agencies. */
       200: {
         headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["PublicListCache"];
           [name: string]: unknown;
         };
         content: {
           "application/json": components["schemas"]["AgencyList"];
         };
       };
+      304: components["responses"]["NotModified"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1314,7 +1339,10 @@ export interface operations {
   getAgency: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
       path: {
         /** @description The agency's slug, e.g. `la-metro`. */
         slug: components["parameters"]["AgencySlug"];
@@ -1326,14 +1354,18 @@ export interface operations {
       /** @description The agency. */
       200: {
         headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["PublicListCache"];
           [name: string]: unknown;
         };
         content: {
           "application/json": components["schemas"]["Agency"];
         };
       };
+      304: components["responses"]["NotModified"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1353,7 +1385,10 @@ export interface operations {
         /** @description Maximum number of meetings to return. */
         limit?: number;
       };
-      header?: never;
+      header?: {
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
       path: {
         /** @description The agency's slug, e.g. `la-metro`. */
         slug: components["parameters"]["AgencySlug"];
@@ -1365,15 +1400,19 @@ export interface operations {
       /** @description One page of the agency's meetings. */
       200: {
         headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["PublicListCache"];
           [name: string]: unknown;
         };
         content: {
           "application/json": components["schemas"]["MeetingList"];
         };
       };
+      304: components["responses"]["NotModified"];
       400: components["responses"]["BadRequest"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1389,7 +1428,7 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        /** @description ETags from earlier responses. When one matches the current feed, the response is 304 with no body. */
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
         "If-None-Match"?: components["parameters"]["IfNoneMatch"];
       };
       path: {
@@ -1404,6 +1443,7 @@ export interface operations {
       304: components["responses"]["NotModified"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1419,7 +1459,7 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
-        /** @description ETags from earlier responses. When one matches the current feed, the response is 304 with no body. */
+        /** @description ETags from earlier responses. When one matches the current response, the response is 304 with no body. */
         "If-None-Match"?: components["parameters"]["IfNoneMatch"];
       };
       path: {
@@ -1434,6 +1474,7 @@ export interface operations {
       304: components["responses"]["NotModified"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1469,6 +1510,7 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       /** @description Unexpected error. */
       default: {
         headers: {
@@ -1502,6 +1544,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1580,6 +1623,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1624,6 +1668,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["ReviewConflict"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1664,6 +1709,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["ReviewConflict"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1690,6 +1736,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["BillingConflict"];
+      429: components["responses"]["RateLimited"];
       502: components["responses"]["BillingFailed"];
       503: components["responses"]["BillingUnavailable"];
       /** @description Unexpected error. */
@@ -1717,6 +1764,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["BillingConflict"];
+      429: components["responses"]["RateLimited"];
       502: components["responses"]["BillingFailed"];
       503: components["responses"]["BillingUnavailable"];
       /** @description Unexpected error. */
@@ -1793,6 +1841,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1874,6 +1923,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1911,6 +1961,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1955,6 +2006,7 @@ export interface operations {
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
       409: components["responses"]["WebhookSubscriptionExists"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -1994,6 +2046,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["WebhooksUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -2038,6 +2091,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {
@@ -2122,6 +2176,7 @@ export interface operations {
       402: components["responses"]["PaymentRequired"];
       404: components["responses"]["WebhookSubscriptionNotFound"];
       405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
       503: components["responses"]["AuthUnavailable"];
       /** @description Unexpected error. */
       default: {

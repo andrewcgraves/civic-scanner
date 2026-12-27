@@ -54,6 +54,8 @@ func TestMalformedResponsesArePermanent(t *testing.T) {
 	}{
 		{"not json", []byte("<html>Service Unavailable</html>")},
 		{"an object, not a list", []byte(`{"Message":"An error has occurred."}`)},
+		{"truncated xml", []byte(strings.TrimSuffix(string(fixture(t, "octa_board_events.xml")), "</ArrayOfGranicusEvent>"))},
+		{"xml that is not a list", []byte("<Error><Message>An error has occurred.</Message></Error>")},
 		{"wrong field type", []byte(`[{"EventId":"one"}]`)},
 		{"event without an id", encode(t, good.with("EventId", 0))},
 		{"unparseable date", encode(t, good.with("EventDate", "22/10/2026"))},

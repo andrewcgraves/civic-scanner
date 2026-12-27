@@ -724,7 +724,7 @@ type WebhookMessageSource string
 // WebhookPayloadVersion The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.
 type WebhookPayloadVersion string
 
-// WebhookPrompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
+// WebhookPrompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus, which a `custom` template shows through `{{message.text}}`; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
 type WebhookPrompt = string
 
 // WebhookSubscription defines model for WebhookSubscription.
@@ -749,7 +749,7 @@ type WebhookSubscription struct {
 	// PayloadVersion The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.
 	PayloadVersion WebhookPayloadVersion `json:"payloadVersion"`
 
-	// Prompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
+	// Prompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus, which a `custom` template shows through `{{message.text}}`; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
 	Prompt *WebhookPrompt `json:"prompt,omitempty"`
 
 	// SecretRotatedAt When the current signing secret was made.
@@ -779,7 +779,7 @@ type WebhookSubscriptionInput struct {
 	// PayloadVersion The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.
 	PayloadVersion *WebhookPayloadVersion `json:"payloadVersion,omitempty"`
 
-	// Prompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
+	// Prompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus, which a `custom` template shows through `{{message.text}}`; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
 	Prompt *WebhookPrompt `json:"prompt,omitempty"`
 
 	// Template The `custom` format's template; see `WebhookTemplate`. Required when `format` is `custom`, and stored with any format, so switching to a preset and back keeps it.
@@ -843,7 +843,7 @@ type WebhookSubscriptionWithSecret struct {
 	// PayloadVersion The version of the `standard` payload to send. `v1` is the only one. The `discord` and `slack` formats ignore it.
 	PayloadVersion WebhookPayloadVersion `json:"payloadVersion"`
 
-	// Prompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
+	// Prompt A directed prompt: what this subscription is to focus on, for example fare changes or a particular rail line, in at most 500 characters after trimming. With a prompt, each agenda or transcript is read against it and the delivery carries a `message` covering only that focus, which a `custom` template shows through `{{message.text}}`; when nothing in it is relevant, nothing is sent. Empty or absent means standard deliveries. Private to its owner: it is returned only on these routes, to the subscription's owner.
 	Prompt *WebhookPrompt `json:"prompt,omitempty"`
 
 	// Secret The signing secret, `whsec_` followed by 32 random bytes in standard base64. Returned only in this response; store it now.
@@ -865,7 +865,7 @@ type WebhookSubscriptionWithSecret struct {
 	Url string `json:"url"`
 }
 
-// WebhookTemplate A JSON object of at most 8,192 bytes (UTF-8) to send as a `custom` subscription's body. Placeholders go inside string values, written `{{name}}` (spaces inside the braces are allowed), and are replaced with text; a string may hold several, alongside other text. The names are a fixed set: `agency.name`, `agency.slug`, `meeting.id`, `meeting.title`, `meeting.startsAt`, `meeting.sourceUrl` (empty when unknown), `meeting.link` (the meeting's page, empty when there is none), `event.id`, `event.type`, `event.label` (such as `Agenda changed`), `event.summary` (one sentence, such as `The agenda changed (now version 2).`), `event.occurredAt`, `event.test` (`true` or `false`), `agenda.version` (empty for `transcript_ready`) and `agenda.changeNote` (empty when there is none). Times are RFC 3339 in UTC. There are no expressions, conditions or loops, and a `{{` must start one of these placeholders. Each value is JSON-escaped where it lands, so the body is always valid JSON whatever the agency's text holds. Numbers, booleans and null in the template are sent as written. The body is sent compact, with the keys in the template's order, and is signed like every other format.
+// WebhookTemplate A JSON object of at most 8,192 bytes (UTF-8) to send as a `custom` subscription's body. Placeholders go inside string values, written `{{name}}` (spaces inside the braces are allowed), and are replaced with text; a string may hold several, alongside other text. The names are a fixed set: `agency.name`, `agency.slug`, `meeting.id`, `meeting.title`, `meeting.startsAt`, `meeting.sourceUrl` (empty when unknown), `meeting.link` (the meeting's page, empty when there is none), `event.id`, `event.type`, `event.label` (such as `Agenda changed`), `event.summary` (one sentence, such as `The agenda changed (now version 2).`), `event.occurredAt`, `event.test` (`true` or `false`), `agenda.version` (empty for `transcript_ready`), `agenda.changeNote` (empty when there is none) and `message.text` (the message the subscription's directed prompt wrote, empty without a prompt). Times are RFC 3339 in UTC. There are no expressions, conditions or loops, and a `{{` must start one of these placeholders. Each value is JSON-escaped where it lands, so the body is always valid JSON whatever the agency's text holds. Numbers, booleans and null in the template are sent as written. The body is sent compact, with the keys in the template's order, and is signed like every other format.
 type WebhookTemplate = string
 
 // WebhookTemplatePreview defines model for WebhookTemplatePreview.
@@ -882,7 +882,7 @@ type WebhookTemplatePreviewInput struct {
 	// Agency The slug of a live agency to use as the sample's agency. Without it, the sample agency is `Sample agency` (`sample-agency`).
 	Agency *string `json:"agency,omitempty"`
 
-	// Template A JSON object of at most 8,192 bytes (UTF-8) to send as a `custom` subscription's body. Placeholders go inside string values, written `{{name}}` (spaces inside the braces are allowed), and are replaced with text; a string may hold several, alongside other text. The names are a fixed set: `agency.name`, `agency.slug`, `meeting.id`, `meeting.title`, `meeting.startsAt`, `meeting.sourceUrl` (empty when unknown), `meeting.link` (the meeting's page, empty when there is none), `event.id`, `event.type`, `event.label` (such as `Agenda changed`), `event.summary` (one sentence, such as `The agenda changed (now version 2).`), `event.occurredAt`, `event.test` (`true` or `false`), `agenda.version` (empty for `transcript_ready`) and `agenda.changeNote` (empty when there is none). Times are RFC 3339 in UTC. There are no expressions, conditions or loops, and a `{{` must start one of these placeholders. Each value is JSON-escaped where it lands, so the body is always valid JSON whatever the agency's text holds. Numbers, booleans and null in the template are sent as written. The body is sent compact, with the keys in the template's order, and is signed like every other format.
+	// Template A JSON object of at most 8,192 bytes (UTF-8) to send as a `custom` subscription's body. Placeholders go inside string values, written `{{name}}` (spaces inside the braces are allowed), and are replaced with text; a string may hold several, alongside other text. The names are a fixed set: `agency.name`, `agency.slug`, `meeting.id`, `meeting.title`, `meeting.startsAt`, `meeting.sourceUrl` (empty when unknown), `meeting.link` (the meeting's page, empty when there is none), `event.id`, `event.type`, `event.label` (such as `Agenda changed`), `event.summary` (one sentence, such as `The agenda changed (now version 2).`), `event.occurredAt`, `event.test` (`true` or `false`), `agenda.version` (empty for `transcript_ready`), `agenda.changeNote` (empty when there is none) and `message.text` (the message the subscription's directed prompt wrote, empty without a prompt). Times are RFC 3339 in UTC. There are no expressions, conditions or loops, and a `{{` must start one of these placeholders. Each value is JSON-escaped where it lands, so the body is always valid JSON whatever the agency's text holds. Numbers, booleans and null in the template are sent as written. The body is sent compact, with the keys in the template's order, and is signed like every other format.
 	Template WebhookTemplate `json:"template"`
 
 	// Type What happened to the meeting. `agenda_published`: its first agenda was found. `agenda_changed`: a later agenda differs from the one before. `transcript_ready`: a recording's transcript and its summary are ready. New types may be added; receivers must ignore types they do not know.
@@ -967,6 +967,9 @@ type PayloadTooLarge = Error
 // PaymentRequired defines model for PaymentRequired.
 type PaymentRequired = Error
 
+// RateLimited defines model for RateLimited.
+type RateLimited = Error
+
 // ReviewConflict defines model for ReviewConflict.
 type ReviewConflict = Error
 
@@ -1000,15 +1003,27 @@ type WebhookTestLimit = Error
 // WebhooksUnavailable defines model for WebhooksUnavailable.
 type WebhooksUnavailable = Error
 
+// ListAgenciesParams defines parameters for ListAgencies.
+type ListAgenciesParams struct {
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// GetAgencyParams defines parameters for GetAgency.
+type GetAgencyParams struct {
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetAgencyFeedParams defines parameters for GetAgencyFeed.
 type GetAgencyFeedParams struct {
-	// IfNoneMatch ETags from earlier responses. When one matches the current feed, the response is 304 with no body.
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // HeadAgencyFeedParams defines parameters for HeadAgencyFeed.
 type HeadAgencyFeedParams struct {
-	// IfNoneMatch ETags from earlier responses. When one matches the current feed, the response is 304 with no body.
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
@@ -1019,6 +1034,9 @@ type ListAgencyMeetingsParams struct {
 
 	// Limit Maximum number of meetings to return.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IfNoneMatch ETags from earlier responses. When one matches the current response, the response is 304 with no body.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // ReceiveStripeEventParams defines parameters for ReceiveStripeEvent.
@@ -1164,10 +1182,10 @@ type ServerInterface interface {
 	RejectAgencySubmission(w http.ResponseWriter, r *http.Request, id AgencySubmissionId)
 	// ListAgencies List tracked agencies
 	// (GET /agencies)
-	ListAgencies(w http.ResponseWriter, r *http.Request)
+	ListAgencies(w http.ResponseWriter, r *http.Request, params ListAgenciesParams)
 	// GetAgency Get a tracked agency
 	// (GET /agencies/{slug})
-	GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug)
+	GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyParams)
 	// GetAgencyFeed Get an agency's RSS feed
 	// (GET /agencies/{slug}/feed.xml)
 	GetAgencyFeed(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyFeedParams)
@@ -1251,13 +1269,13 @@ func (_ Unimplemented) RejectAgencySubmission(w http.ResponseWriter, r *http.Req
 
 // ListAgencies List tracked agencies
 // (GET /agencies)
-func (_ Unimplemented) ListAgencies(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) ListAgencies(w http.ResponseWriter, r *http.Request, params ListAgenciesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetAgency Get a tracked agency
 // (GET /agencies/{slug})
-func (_ Unimplemented) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug) {
+func (_ Unimplemented) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1453,8 +1471,35 @@ func (siw *ServerInterfaceWrapper) RejectAgencySubmission(w http.ResponseWriter,
 // ListAgencies operation middleware
 func (siw *ServerInterfaceWrapper) ListAgencies(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgenciesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgencies(w, r)
+		siw.Handler.ListAgencies(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1479,8 +1524,32 @@ func (siw *ServerInterfaceWrapper) GetAgency(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAgencyParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAgency(w, r, slug)
+		siw.Handler.GetAgency(w, r, slug, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1632,6 +1701,27 @@ func (siw *ServerInterfaceWrapper) ListAgencyMeetings(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2340,6 +2430,16 @@ type PaymentRequiredJSONResponse struct {
 	Headers PaymentRequiredResponseHeaders
 }
 
+type RateLimitedResponseHeaders struct {
+	CacheControl *string
+	RetryAfter   int
+}
+type RateLimitedJSONResponse struct {
+	Body Error
+
+	Headers RateLimitedResponseHeaders
+}
+
 type ReviewConflictResponseHeaders struct {
 	CacheControl *string
 }
@@ -2355,6 +2455,7 @@ type StripeWebhookNotConfiguredJSONResponse Error
 
 type SubmissionLimitResponseHeaders struct {
 	CacheControl *string
+	RetryAfter   *int
 }
 type SubmissionLimitJSONResponse struct {
 	Body Error
@@ -2392,6 +2493,7 @@ type WebhookSubscriptionExistsJSONResponse struct {
 
 type WebhookSubscriptionLimitResponseHeaders struct {
 	CacheControl *string
+	RetryAfter   *int
 }
 type WebhookSubscriptionLimitJSONResponse struct {
 	Body Error
@@ -2520,6 +2622,24 @@ func (response ListPendingAgencySubmissions405JSONResponse) VisitListPendingAgen
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPendingAgencySubmissions429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListPendingAgencySubmissions429JSONResponse) VisitListPendingAgencySubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2691,6 +2811,24 @@ func (response ApproveAgencySubmission409JSONResponse) VisitApproveAgencySubmiss
 	return err
 }
 
+type ApproveAgencySubmission429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ApproveAgencySubmission429JSONResponse) VisitApproveAgencySubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ApproveAgencySubmission503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response ApproveAgencySubmission503JSONResponse) VisitApproveAgencySubmissionResponse(w http.ResponseWriter) error {
@@ -2854,6 +2992,24 @@ func (response RejectAgencySubmission409JSONResponse) VisitRejectAgencySubmissio
 	return err
 }
 
+type RejectAgencySubmission429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response RejectAgencySubmission429JSONResponse) VisitRejectAgencySubmissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RejectAgencySubmission503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response RejectAgencySubmission503JSONResponse) VisitRejectAgencySubmissionResponse(w http.ResponseWriter) error {
@@ -2889,24 +3045,52 @@ func (response RejectAgencySubmissiondefaultJSONResponse) VisitRejectAgencySubmi
 }
 
 type ListAgenciesRequestObject struct {
+	Params ListAgenciesParams
 }
 
 type ListAgenciesResponseObject interface {
 	VisitListAgenciesResponse(w http.ResponseWriter) error
 }
 
-type ListAgencies200JSONResponse AgencyList
+type ListAgencies200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type ListAgencies200JSONResponse struct {
+	Body    AgencyList
+	Headers ListAgencies200ResponseHeaders
+}
 
 func (response ListAgencies200JSONResponse) VisitListAgenciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListAgencies304Response = NotModifiedResponse
+
+func (response ListAgencies304Response) VisitListAgenciesResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type ListAgencies405JSONResponse struct{ MethodNotAllowedJSONResponse }
@@ -2922,6 +3106,24 @@ func (response ListAgencies405JSONResponse) VisitListAgenciesResponse(w http.Res
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgencies429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListAgencies429JSONResponse) VisitListAgenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2944,25 +3146,53 @@ func (response ListAgenciesdefaultJSONResponse) VisitListAgenciesResponse(w http
 }
 
 type GetAgencyRequestObject struct {
-	Slug AgencySlug `json:"slug"`
+	Slug   AgencySlug `json:"slug"`
+	Params GetAgencyParams
 }
 
 type GetAgencyResponseObject interface {
 	VisitGetAgencyResponse(w http.ResponseWriter) error
 }
 
-type GetAgency200JSONResponse Agency
+type GetAgency200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetAgency200JSONResponse struct {
+	Body    Agency
+	Headers GetAgency200ResponseHeaders
+}
 
 func (response GetAgency200JSONResponse) VisitGetAgencyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type GetAgency304Response = NotModifiedResponse
+
+func (response GetAgency304Response) VisitGetAgencyResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type GetAgency404JSONResponse struct{ NotFoundJSONResponse }
@@ -2992,6 +3222,24 @@ func (response GetAgency405JSONResponse) VisitGetAgencyResponse(w http.ResponseW
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgency429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetAgency429JSONResponse) VisitGetAgencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3091,6 +3339,24 @@ func (response GetAgencyFeed405JSONResponse) VisitGetAgencyFeedResponse(w http.R
 	return err
 }
 
+type GetAgencyFeed429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetAgencyFeed429JSONResponse) VisitGetAgencyFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAgencyFeeddefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -3186,6 +3452,24 @@ func (response HeadAgencyFeed405JSONResponse) VisitHeadAgencyFeedResponse(w http
 	return err
 }
 
+type HeadAgencyFeed429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response HeadAgencyFeed429JSONResponse) VisitHeadAgencyFeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type HeadAgencyFeeddefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -3212,18 +3496,45 @@ type ListAgencyMeetingsResponseObject interface {
 	VisitListAgencyMeetingsResponse(w http.ResponseWriter) error
 }
 
-type ListAgencyMeetings200JSONResponse MeetingList
+type ListAgencyMeetings200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type ListAgencyMeetings200JSONResponse struct {
+	Body    MeetingList
+	Headers ListAgencyMeetings200ResponseHeaders
+}
 
 func (response ListAgencyMeetings200JSONResponse) VisitListAgencyMeetingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListAgencyMeetings304Response = NotModifiedResponse
+
+func (response ListAgencyMeetings304Response) VisitListAgencyMeetingsResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.ETag != nil {
+		w.Header().Set("ETag", fmt.Sprint(*response.Headers.ETag))
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type ListAgencyMeetings400JSONResponse struct{ BadRequestJSONResponse }
@@ -3267,6 +3578,24 @@ func (response ListAgencyMeetings405JSONResponse) VisitListAgencyMeetingsRespons
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgencyMeetings429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListAgencyMeetings429JSONResponse) VisitListAgencyMeetingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3451,6 +3780,9 @@ func (response CreateAgencySubmission429JSONResponse) VisitCreateAgencySubmissio
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
@@ -3576,6 +3908,24 @@ func (response CreateCheckoutSession409JSONResponse) VisitCreateCheckoutSessionR
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCheckoutSession429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response CreateCheckoutSession429JSONResponse) VisitCreateCheckoutSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3717,6 +4067,24 @@ func (response CreateBillingPortalSession409JSONResponse) VisitCreateBillingPort
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBillingPortalSession429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response CreateBillingPortalSession429JSONResponse) VisitCreateBillingPortalSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4007,6 +4375,24 @@ func (response GetMe405JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type GetMe429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetMe429JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMe503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
@@ -4104,6 +4490,24 @@ func (response GetMeeting405JSONResponse) VisitGetMeetingResponse(w http.Respons
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeeting429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetMeeting429JSONResponse) VisitGetMeetingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4223,6 +4627,24 @@ func (response ListWebhookSubscriptions405JSONResponse) VisitListWebhookSubscrip
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhookSubscriptions429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListWebhookSubscriptions429JSONResponse) VisitListWebhookSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4416,6 +4838,9 @@ func (response CreateWebhookSubscription429JSONResponse) VisitCreateWebhookSubsc
 	if response.Headers.CacheControl != nil {
 		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
@@ -4562,6 +4987,24 @@ func (response DeleteWebhookSubscription405JSONResponse) VisitDeleteWebhookSubsc
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWebhookSubscription429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response DeleteWebhookSubscription429JSONResponse) VisitDeleteWebhookSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4713,6 +5156,24 @@ func (response GetWebhookSubscription405JSONResponse) VisitGetWebhookSubscriptio
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWebhookSubscription429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response GetWebhookSubscription429JSONResponse) VisitGetWebhookSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4893,6 +5354,24 @@ func (response UpdateWebhookSubscription409JSONResponse) VisitUpdateWebhookSubsc
 	return err
 }
 
+type UpdateWebhookSubscription429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response UpdateWebhookSubscription429JSONResponse) VisitUpdateWebhookSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateWebhookSubscription503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response UpdateWebhookSubscription503JSONResponse) VisitUpdateWebhookSubscriptionResponse(w http.ResponseWriter) error {
@@ -5045,6 +5524,24 @@ func (response ListWebhookDeliveries405JSONResponse) VisitListWebhookDeliveriesR
 	return err
 }
 
+type ListWebhookDeliveries429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response ListWebhookDeliveries429JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWebhookDeliveries503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response ListWebhookDeliveries503JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
@@ -5192,6 +5689,24 @@ func (response RotateWebhookSubscriptionSecret405JSONResponse) VisitRotateWebhoo
 		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
 	}
 	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateWebhookSubscriptionSecret429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response RotateWebhookSubscriptionSecret429JSONResponse) VisitRotateWebhookSubscriptionSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5533,6 +6048,24 @@ func (response PreviewWebhookTemplate405JSONResponse) VisitPreviewWebhookTemplat
 	return err
 }
 
+type PreviewWebhookTemplate429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response PreviewWebhookTemplate429JSONResponse) VisitPreviewWebhookTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewWebhookTemplate503JSONResponse struct{ AuthUnavailableJSONResponse }
 
 func (response PreviewWebhookTemplate503JSONResponse) VisitPreviewWebhookTemplateResponse(w http.ResponseWriter) error {
@@ -5766,8 +6299,10 @@ func (sh *strictHandler) RejectAgencySubmission(w http.ResponseWriter, r *http.R
 }
 
 // ListAgencies operation middleware
-func (sh *strictHandler) ListAgencies(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListAgencies(w http.ResponseWriter, r *http.Request, params ListAgenciesParams) {
 	var request ListAgenciesRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListAgencies(ctx, request.(ListAgenciesRequestObject))
@@ -5790,10 +6325,11 @@ func (sh *strictHandler) ListAgencies(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetAgency operation middleware
-func (sh *strictHandler) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug) {
+func (sh *strictHandler) GetAgency(w http.ResponseWriter, r *http.Request, slug AgencySlug, params GetAgencyParams) {
 	var request GetAgencyRequestObject
 
 	request.Slug = slug
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetAgency(ctx, request.(GetAgencyRequestObject))

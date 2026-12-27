@@ -43,12 +43,13 @@ func (a CheckAgencyArgs) InsertOpts() river.InsertOpts {
 }
 
 type UpsertedMeeting struct {
-	Meeting       store.Meeting
-	Created       bool
-	AgendaURL     string
-	AgendaSettled bool
-	RecordingURL  string
-	Manual        bool
+	Meeting           store.Meeting
+	Created           bool
+	AgendaURL         string
+	AgendaPublishedAt time.Time
+	AgendaSettled     bool
+	RecordingURL      string
+	Manual            bool
 }
 
 type FollowUp interface {
@@ -179,12 +180,13 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 				counts.agendasEnqueued++
 			}
 			if err := w.followUp.MeetingUpserted(ctx, tx, UpsertedMeeting{
-				Meeting:       stored,
-				Created:       isNew,
-				AgendaURL:     m.AgendaURL,
-				AgendaSettled: settled,
-				RecordingURL:  m.RecordingURL,
-				Manual:        refresh.manual,
+				Meeting:           stored,
+				Created:           isNew,
+				AgendaURL:         m.AgendaURL,
+				AgendaPublishedAt: m.AgendaPublishedAt,
+				AgendaSettled:     settled,
+				RecordingURL:      m.RecordingURL,
+				Manual:            refresh.manual,
 			}); err != nil {
 				return fmt.Errorf("follow up meeting %s: %w", m.SourceID, err)
 			}
