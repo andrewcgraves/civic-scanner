@@ -4,6 +4,14 @@ covers:
   - web/src/app/agencies/page.tsx
   - web/src/components/agency-list.tsx
   - web/src/components/agency-carousel.tsx
+script: agency-list.mjs
+pages:
+  - /agencies/la-metro
+  - /agencies/metrolink
+  - /agencies/octa
+  - /agencies/rctc
+  - /agencies/sbcta
+  - /agencies/vctc
 ---
 
 # Home and agency list
@@ -17,6 +25,8 @@ The home page explains Agendawire and shows every agency it covers as a card in 
 - `list-links` lists every live agency as a link to `/agencies/<slug>` with its website hostname.
 - `list-coming-soon` on `/agencies` badges every agency with no meetings "Coming soon" and shows the note that explains the badge.
 - `agencies-page` shows the same list at `/agencies` under the heading "Agencies".
+
+`agency-list.mjs` drives `home-render`, `home-carousel`, `list-links`, `list-coming-soon` and `agencies-page`, except the hostnames, the five features, the touch and focus holds, the automatic return and reduced motion.
 
 ## How to get to it (user POV)
 

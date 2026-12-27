@@ -10,14 +10,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cdpPort } from "./cdp-port.mjs";
+import { loadPlaywright, option } from "./tools.mjs";
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const OVERLAY = join(dirname(SCRIPT), "overlay.js");
+const BODY_CHARS = 200;
 const VIEWPORT = { width: 1440, height: 900 };
 
 function usage() {
@@ -28,23 +29,6 @@ function usage() {
   status <out-dir>   print the CDP URL and whether the browser is alive
   stop <out-dir>     stop recording, close the browser, keep video.webm and actions.jsonl`);
   process.exit(2);
-}
-
-function loadPlaywright() {
-  const require = createRequire(import.meta.url);
-  try {
-    return require("playwright");
-  } catch {
-    console.error(
-      "verify-browser: Playwright 1.61 or later is not resolvable. Install it with `npm i -g playwright@^1.63` and `npx playwright install chromium`, or set NODE_PATH.",
-    );
-    process.exit(1);
-  }
-}
-
-function option(args, name, fallback) {
-  const index = args.indexOf(name);
-  return index === -1 ? fallback : args[index + 1];
 }
 
 const stateFile = (out) => join(out, "browser.json");
@@ -72,6 +56,16 @@ async function portFree(port) {
   } catch {
     return true;
   }
+}
+
+async function answersHere(context, page, port) {
+  const session = await context.newCDPSession(page);
+  const { targetInfo } = await session.send("Target.getTargetInfo");
+  await session.detach();
+  const targets = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) })
+    .then((response) => response.json())
+    .catch(() => []);
+  return targets.some((target) => target.id === targetInfo.targetId);
 }
 
 async function start(out, args) {
@@ -106,10 +100,45 @@ async function start(out, args) {
     if (!alive(child.pid)) break;
     await sleep(250);
   }
+  if (alive(child.pid)) process.kill(child.pid, "SIGTERM");
+  await sleep(500);
+  rmSync(join(out, "profile"), { recursive: true, force: true, maxRetries: 5 });
   console.error(
     `verify-browser: the browser did not become ready; see ${join(out, "browser.log")}`,
   );
   process.exit(1);
+}
+
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+const shortBody = async (response) => {
+  const body = await response.text().catch(() => "");
+  return /^\s*</.test(body) ? "" : oneLine(body).slice(0, BODY_CHARS);
+};
+
+function watch(page, problem) {
+  const path = (url) => {
+    const { pathname, hash } = new URL(url);
+    return pathname + hash;
+  };
+  const place = (url) => (new URL(url).origin === new URL(page.url()).origin ? path(url) : url);
+  const from = (stack = "") => stack.split("\n").find((line) => /^\s*at /.test(line))?.trim() ?? "";
+  page.on("pageerror", (error) => problem("uncaught error", error.message, path(page.url()), from(error.stack)));
+  page.on("console", (message) => {
+    if (message.type() !== "error" || message.text().startsWith("Failed to load resource")) return;
+    const { url, line } = message.location();
+    problem("console error", message.text().split("\n")[0], path(page.url()), url ? `${url}:${line}` : "");
+  });
+  page.on("response", async (response) => {
+    if (!response.url().startsWith("http") || response.status() < 400) return;
+    const on = path(page.url());
+    const what = `${response.request().method()} ${place(response.url())}`;
+    problem(`HTTP ${response.status()}`, what, on, await shortBody(response));
+  });
+  page.on("requestfailed", (request) => {
+    const reason = request.failure()?.errorText ?? "";
+    if (!request.url().startsWith("http") || reason === "net::ERR_ABORTED") return;
+    problem("request failed", `${request.method()} ${place(request.url())} ${reason}`, path(page.url()));
+  });
 }
 
 async function serve(out, args) {
@@ -129,12 +158,30 @@ async function serve(out, args) {
     args: [`--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1"],
   });
   let started = 0;
-  await context.exposeBinding("__verifyReport", (_source, entry) => {
+  const problems = [];
+  const log = (entry) => {
     const at = started === 0 ? 0 : Date.now() - started;
     appendFileSync(actions, `${JSON.stringify({ at, ...entry })}\n`);
+  };
+  const problem = (rule, detail, url, more = "") => {
+    const label = `${rule}: ${detail}`.slice(0, 300);
+    if (problems.includes(label)) return;
+    problems.push(label);
+    log({ kind: "problem", source: "recorder", rule, label, url, ...(more && { more }) });
+  };
+  await context.exposeBinding("__verifyReport", (_source, entry) => {
+    if (entry.kind === "problem") problem(entry.rule, entry.label, entry.url);
+    else log(entry);
   });
+  await context.exposeBinding("__verifyProblems", () => problems);
   await context.addInitScript({ path: OVERLAY });
   const page = context.pages()[0] ?? (await context.newPage());
+  if (!(await answersHere(context, page, port))) {
+    console.error(`verify-browser: another browser took port ${port} first; stop it or pass another VERIFY_CDP_PORT`);
+    await context.close();
+    process.exit(1);
+  }
+  watch(page, problem);
   await page.goto(startUrl);
   await page.screencast.start({ path: video, size: VIEWPORT });
   started = Date.now();

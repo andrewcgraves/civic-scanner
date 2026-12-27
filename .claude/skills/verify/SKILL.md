@@ -1,15 +1,17 @@
 ---
 name: verify
-description: Prove a change to Agendawire works the way a visitor sees it, on the real stack (Go API and Next.js web on a disposable Postgres), and produce the checks, screenshots and optional video for its pull request. Use before opening or updating a pull request that touches web/, api/, migrations or the seed, or when asked to verify, demo, record or drive the site end to end. Picks the features to run from the diff, runs each feature's script, proves it against the base branch, has you look at the screenshots, then has you explore each feature on a recorded browser through the chrome-devtools MCP server.
+description: Prove a change to Agendawire works the way a visitor sees it, on the real stack (Go API and Next.js web on a disposable Postgres), and produce the checks, screenshots and optional video for its pull request. Use before opening or updating a pull request that touches web/, api/, migrations or the seed, or when asked to verify, demo, record or drive the site end to end. Picks the features to run from the diff, runs each feature's script, proves it against the base branch, has you look at the screenshots, then has you explore each feature on a recorded browser. To only show a feature on video, read video.md.
 ---
 
 # Verify
 
 This file holds the loop. Each feature's recipe lives in `features/<id>.md`, with its script beside it as `<id>.mjs` when it has one, and you read a feature file only when it is selected. `stack.md` documents the stack, driving a feature by hand and the proof standards; read it when a step below sends you there. Run everything from the repo root with `V=.claude/skills/verify`. `civic-verify` below means `$V/scripts/civic-verify`.
 
+When someone only wants to see a feature working, do steps 2 and 7 here and follow `video.md` in between.
+
 To verify ingestion or the worker's commands, use the `verify-civic-worker` skill.
 
-Prerequisites: Go, Node 26, pnpm, `make install` done in this checkout, Docker or a local Postgres, and Playwright 1.61 or later resolvable from Node (`require("playwright")`, with Chromium installed). Packaging a video also needs ffmpeg.
+Prerequisites: `make install` done in this checkout, and `node $V/scripts/verify-setup.mjs` run once on this machine. It installs pinned versions of Playwright, Chromium and the chrome-devtools server outside the repo, then checks Go, Node, pnpm, Postgres and ffmpeg. `--check` only checks. `setup.md` covers cloud agents.
 
 ## 1. Select
 
@@ -67,42 +69,9 @@ Read every screenshot listed in `$OUT/script.json` and look at it as a visitor w
 
 ## 6. Explore on the recorded browser
 
-A script proves what someone wrote down. Exploring finds what nobody did: you drive the feature yourself, differently each run, and check its rules as you go. Do this for every selected feature whose file has an `## Explore` section, after its script passes or after you have driven its recipe by hand. A feature whose Explore section says it is explored over HTTP needs no browser: use `civic-verify fetch`, then write `explore.md` the same way.
+A script proves what someone wrote down. Exploring finds what nobody did. Do this for every selected feature whose file has an `## Explore` section, following `video.md`: it records the script and your exploring in one browser and packages the result. A feature whose Explore section says it is explored over HTTP needs no browser: use `civic-verify fetch`, then write `explore.md` with the columns `Rule`, `What it did` and `Result`.
 
-```bash
-node $V/scripts/verify-browser.mjs start "$OUT" --url "$WEB_URL"       # prints CDP_URL
-```
-
-`verify-browser` starts one Chromium that records everything to `$OUT/video.webm`, with an overlay that draws the cursor, a ripple on every click and a caption naming each action, and an action log in `$OUT/actions.jsonl`. The `chrome-devtools` MCP server in `.mcp.json` and `.cursor/mcp.json` attaches to the same browser, because the CDP port is derived from the checkout's path. Two worktrees can do this at once.
-
-1. Call `evaluate_script` with `() => window.__verifyOverlay.setSource("agent")`, so captions and the log say the agent acted.
-2. Take up to 25 actions, unless the person asks for more: a hover, click, fill, key press, resize or navigation each. Work toward the feature's **Goals**, and change what its **Vary** list names: pick a different order, input, viewport or input device than the last run, and note what you picked. Act by uid from `take_snapshot`, never by coordinates, and `hover` before each `click` so the cursor reaches the target on the video. Take a snapshot only when you need a uid or need to see what changed; snapshots are the costly part.
-3. After each action that changes the page, check the baseline rules in `features/README.md` and the feature's own **Rules**.
-4. Stop at the budget or at the first broken rule. A broken rule is a finding. Keep the browser open long enough to capture it, then stop.
-
-```bash
-node $V/scripts/verify-browser.mjs stop "$OUT"
-```
-
-Write `$OUT/explore.md`: one line on what you varied, then a table with the columns `Rule`, `What you did` and `Result`, one row per rule, with `pass`, `fail` or `not run` as the last cell. Under a failure, list the last few actions that led to it; `actions.jsonl` has all of them. When a failure can be stated as an exact value, add it as a check to the feature's script in the same change, so it stays fixed.
-
-If the `chrome-devtools` server is not loaded (MCP servers load when a session starts, once approved), report Explore as not run. Do not switch to another browser tool: the Claude browser pane and Cursor's browser are different, unrecorded browsers.
-
-To put the script on the same video, run it against this browser before you explore:
-
-```bash
-node $V/features/<id>.mjs --web-url "$WEB_URL" --out "$OUT" --cdp "$CDP_URL"
-```
-
-The script paces itself for the camera when it is given `--cdp`.
-
-Package the video only when the change is about motion or timing, when someone asks for video, or when a finding needs to be seen:
-
-```bash
-node $V/scripts/package-evidence.mjs "$OUT"                            # video.mp4, preview.gif, timeline.md
-```
-
-`package-evidence` fails when `video.mp4` is over 3 MB or `preview.gif` is over 5 MB: record fewer steps instead of raising the limits.
+A step you could not run is `not run`, with the reason. Do not switch to another browser tool: only this one is recorded.
 
 ## 7. Confirm and report
 
@@ -122,4 +91,4 @@ It commits each feature directory's `script.json`, `proof.json`, screenshots, `v
 
 - Inconclusive is not a pass, and a different path is not the same entry point. A step you could not run is reported as not run, with the reason.
 - Never weaken a script to make it pass. A script that no longer matches the app is fixed in its own commit, with the reason.
-- Kill only what you started: `verify-browser stop`, `verify-base down`, `civic-verify down`.
+- Kill only what you started: `verify-video finish` or `verify-browser stop`, `verify-base down`, `civic-verify down`.

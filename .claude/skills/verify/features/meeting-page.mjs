@@ -2,6 +2,8 @@
 import { DESKTOP, PHONE, run } from "../scripts/drive-lib.mjs";
 
 const PAST_MEETING = "22222222-2222-4222-8222-222222222222";
+const UPCOMING_MEETING = "11111111-1111-4111-8111-111111111111";
+const CANCELLED_MEETING = "66666666-6666-4666-8666-666666666666";
 const OUTLINE = "On this page";
 const RAIL = `nav[aria-label="${OUTLINE}"]`;
 const NEAR_TOP_PX = 200;
@@ -15,6 +17,16 @@ await run("meeting-page", process.argv.slice(2), async (steps) => {
     (await rail.locator('a[aria-current="location"]').allInnerTexts()).map((text) => text.trim());
   const topOf = (id) => page.locator(`[id="${id}"]`).evaluate((element) => Math.round(element.getBoundingClientRect().top));
   const hash = () => page.evaluate(() => location.hash);
+  const agenda = page.locator("#agenda details");
+  const agendaLabel = async () => (await agenda.locator("summary").innerText()).trim();
+  const timeline = page.getByRole("list", { name: "Timeline" });
+  const timelineSteps = async (selector) =>
+    (await timeline.locator(`${selector} > p:first-of-type`).allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim());
+  const timelineReads = async (current, all) => {
+    const marked = await timelineSteps('li[aria-current="step"]');
+    const labels = (await timelineSteps("li")).map((text) => text.split(": ").pop());
+    return { ok: marked.join() === current && labels.join() === all.join(), detail: `marked [${marked}], steps [${labels}]` };
+  };
   const jumped = async (expectedHash, expectedCurrent) => {
     const current = await currentRailLinks();
     const at = await hash();
@@ -41,6 +53,20 @@ await run("meeting-page", process.argv.slice(2), async (steps) => {
       .getByRole("heading", { level: 1, name: "Verify Seed Past Committee Meeting" })
       .count()) === 1,
   );
+
+  await check("breadcrumb", "the breadcrumb's LA Metro link goes to LA Metro", async () => {
+    const href = await page.locator("header").getByRole("link", { name: "LA Metro", exact: true }).getAttribute("href");
+    return { ok: href === "/agencies/la-metro", detail: href };
+  });
+  await check("jump-links", "every time in the transcript and the rail links to that time", async () => {
+    const wrong = await page.locator('a[href^="#transcript-1-"]').evaluateAll((links) =>
+      links
+        .map((link) => [link.innerText.match(/\d+:\d\d(:\d\d)?/)?.[0], Number(link.getAttribute("href").split("-").pop())])
+        .filter(([text, seconds]) => text && text.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) !== seconds)
+        .map(([text, seconds]) => `${text} goes to ${seconds}s`),
+    );
+    return { ok: wrong.length === 0, detail: wrong.join(", ") };
+  });
 
   await chapter("Outline rail", "Desktop width");
   await check("rail-visible", "the On this page rail is visible at desktop width", async () =>
@@ -99,10 +125,30 @@ await run("meeting-page", process.argv.slice(2), async (steps) => {
   });
   await shot("phone-what-happened");
 
+  await click(agenda.locator("summary"));
+  await check("phone-agenda", "the agenda opens, says Hide agenda and fits the phone", async () => {
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const label = await agendaLabel();
+    return { ok: label === "Hide agenda" && extra <= 0, detail: `"${label}", ${extra}px too wide` };
+  });
+  await shot("phone-agenda", agenda);
+
   await viewport(DESKTOP);
   await check("desktop-rail-returns", "back at desktop width the rail is visible again", async () =>
     (await rail.count()) === 1,
   );
 
-  return `meeting ${PAST_MEETING} at #what-happened, desktop width, rail visible`;
+  await chapter("Other states", "An upcoming and a cancelled meeting");
+  await goto(`${webUrl}/meetings/${UPCOMING_MEETING}`);
+  await check("upcoming-timeline", "an upcoming meeting is at Agenda found, with the meeting still ahead", () =>
+    timelineReads("Latest: Agenda found", ["Agenda found", "Meeting", "Recording", "Transcript and summary"]),
+  );
+  await shot("upcoming");
+  await goto(`${webUrl}/meetings/${CANCELLED_MEETING}`);
+  await check("cancelled-timeline", "a cancelled meeting's timeline stops at Cancelled", () =>
+    timelineReads("Stopped: Cancelled", ["Agenda found", "Cancelled"]),
+  );
+  await shot("cancelled");
+
+  return `meeting ${CANCELLED_MEETING}, desktop width`;
 });

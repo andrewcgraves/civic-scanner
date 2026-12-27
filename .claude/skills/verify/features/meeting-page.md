@@ -2,6 +2,10 @@
 covers:
   - web/src/app/meetings/[id]/**
 script: meeting-page.mjs
+pages:
+  - /meetings/11111111-1111-4111-8111-111111111111
+  - /meetings/22222222-2222-4222-8222-222222222222
+  - /meetings/66666666-6666-4666-8666-666666666666
 ---
 
 # Meeting page
@@ -62,6 +66,10 @@ Preconditions:
 - At most one rail entry has `aria-current="location"`, and it is the part in view.
 - The rail and the disclosure are never both visible.
 - The timeline marks exactly one step with `aria-current="step"`.
+
+**Known**
+
+- Choosing "Agenda" in the desktop rail scrolls to the end of the page but leaves "2:15:00" marked, because the page ends before the agenda reaches the top.
 
 ## Gotchas
 

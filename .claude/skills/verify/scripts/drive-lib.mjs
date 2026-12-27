@@ -1,19 +1,16 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+
+import { loadPlaywright, option } from "./tools.mjs";
 
 const RECORDED_PACE_MS = 450;
 const RECORDED_CHAPTER_MS = 1600;
+const RECORDED_CHECK_MS = 700;
 const CHECK_TIMEOUT_MS = 10000;
 const CHECK_INTERVAL_MS = 250;
 
 export const DESKTOP = { width: 1440, height: 900 };
 export const PHONE = { width: 390, height: 844 };
-
-function option(argv, name) {
-  const index = argv.indexOf(name);
-  return index === -1 ? undefined : argv[index + 1];
-}
 
 export function parseArgs(argv) {
   const webUrl = option(argv, "--web-url");
@@ -23,17 +20,6 @@ export function parseArgs(argv) {
     process.exit(2);
   }
   return { webUrl: webUrl.replace(/\/$/, ""), out: resolve(out), cdpUrl: option(argv, "--cdp") };
-}
-
-function loadPlaywright() {
-  try {
-    return createRequire(import.meta.url)("playwright");
-  } catch {
-    console.error(
-      "verify: Playwright 1.61 or later is not resolvable. Install it with `npm i -g playwright@^1.63` and `npx playwright install chromium`, or set NODE_PATH.",
-    );
-    process.exit(1);
-  }
 }
 
 async function openPage(cdpUrl) {
@@ -105,6 +91,8 @@ function runner(feature, page, out, recorded) {
     }
     checks.push({ id, step: current, description, ok, detail });
     console.log(`${ok ? "ok  " : "FAIL"}  ${id}  ${description}${detail ? `  (${detail})` : ""}`);
+    await page.evaluate(([passed, text]) => window.__verifyOverlay?.check(passed, text), [ok, description]);
+    if (recorded) await page.waitForTimeout(RECORDED_CHECK_MS);
     if (!ok) throw new Error(`check ${id} failed: ${description}`);
   };
 
