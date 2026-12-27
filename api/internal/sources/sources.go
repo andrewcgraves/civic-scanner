@@ -24,13 +24,14 @@ const (
 )
 
 type Meeting struct {
-	SourceID     string
-	Title        string
-	StartsAt     time.Time
-	Status       Status
-	PageURL      string
-	AgendaURL    string
-	RecordingURL string
+	SourceID          string
+	Title             string
+	StartsAt          time.Time
+	Status            Status
+	PageURL           string
+	AgendaURL         string
+	AgendaPublishedAt time.Time
+	RecordingURL      string
 }
 
 type Window struct {

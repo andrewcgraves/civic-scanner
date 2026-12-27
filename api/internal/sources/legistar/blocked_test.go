@@ -73,13 +73,14 @@ func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, rawPage []
 func TestOCTABoardMeetingsArriveWhenLegistarBlocksDirectRequests(t *testing.T) {
 	got := meetingsWhileLegistarBlocksUs(t, legistar.OCTA, fixture(t, "octa_board_events.xml"))
 	assertMeetings(t, got, []sources.Meeting{{
-		SourceID:     "2908",
-		Title:        "Board",
-		StartsAt:     time.Date(2026, 12, 14, 17, 30, 0, 0, time.UTC),
-		Status:       sources.StatusHeld,
-		PageURL:      octaPage(2908),
-		AgendaURL:    "https://octa.legistar1.com/octa/meetings/2026/12/2908_A_Board_26-12-14_Agenda.pdf",
-		RecordingURL: "https://octa.granicus.com/MediaPlayer.php?view_id=2&clip_id=3363",
+		SourceID:          "2908",
+		Title:             "Board",
+		StartsAt:          time.Date(2026, 12, 14, 17, 30, 0, 0, time.UTC),
+		Status:            sources.StatusHeld,
+		PageURL:           octaPage(2908),
+		AgendaURL:         "https://octa.legistar1.com/octa/meetings/2026/12/2908_A_Board_26-12-14_Agenda.pdf",
+		AgendaPublishedAt: time.Date(2026, 12, 10, 20, 12, 28, 477_000_000, time.UTC),
+		RecordingURL:      "https://octa.granicus.com/MediaPlayer.php?view_id=2&clip_id=3363",
 	}})
 }
 
@@ -87,13 +88,14 @@ func TestLAMetroBoardMeetingsArriveWhenLegistarBlocksDirectRequests(t *testing.T
 	got := meetingsWhileLegistarBlocksUs(t, legistar.LAMetro, fixture(t, "metro_board_events.xml"))
 	assertMeetings(t, got, []sources.Meeting{
 		{
-			SourceID:     "3555",
-			Title:        "Board of Directors - Regular Board Meeting",
-			StartsAt:     time.Date(2026, 12, 3, 18, 0, 0, 0, time.UTC),
-			Status:       sources.StatusHeld,
-			PageURL:      metroPage("3555"),
-			AgendaURL:    "https://metro.legistar1.com/metro/meetings/2026/12/3555_A_Board_of_Directors_-_Regular_Board_Meeting_26-12-03_Agenda.pdf",
-			RecordingURL: metroClip("4353"),
+			SourceID:          "3555",
+			Title:             "Board of Directors - Regular Board Meeting",
+			StartsAt:          time.Date(2026, 12, 3, 18, 0, 0, 0, time.UTC),
+			Status:            sources.StatusHeld,
+			PageURL:           metroPage("3555"),
+			AgendaURL:         "https://metro.legistar1.com/metro/meetings/2026/12/3555_A_Board_of_Directors_-_Regular_Board_Meeting_26-12-03_Agenda.pdf",
+			AgendaPublishedAt: time.Date(2026, 12, 1, 22, 38, 36, 240_000_000, time.UTC),
+			RecordingURL:      metroClip("4353"),
 		},
 		{
 			SourceID: "3666",
