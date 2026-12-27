@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -73,6 +74,43 @@ func TestIntegrationRoundTrip(t *testing.T) {
 	}
 	if info.Key != key || info.Size != int64(len("public comment")) || info.LastModified.IsZero() {
 		t.Errorf("Stat = %+v, want key, size 14 and a modified time", info)
+	}
+}
+
+func TestIntegrationPresignGetServesRanges(t *testing.T) {
+	store := realStore(t)
+	key := uniqueKey(t, "meeting.mp3")
+	if err := store.Put(t.Context(), key, strings.NewReader("public comment")); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+
+	link, err := store.PresignGet(t.Context(), key, storage.LinkOptions{Expires: time.Hour, ContentType: "audio/mpeg"})
+	if err != nil {
+		t.Fatalf("PresignGet: %v", err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, link, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Range", "bytes=7-13")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET link: %v", err)
+	}
+	defer resp.Body.Close() //nolint:errcheck
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+
+	if resp.StatusCode != http.StatusPartialContent || string(body) != "comment" {
+		t.Errorf("GET link = %d %q, want 206 comment", resp.StatusCode, body)
+	}
+	if got := resp.Header.Get("Content-Range"); got != "bytes 7-13/14" {
+		t.Errorf("Content-Range = %q, want bytes 7-13/14", got)
+	}
+	if got := resp.Header.Get("Content-Type"); got != "audio/mpeg" {
+		t.Errorf("Content-Type = %q, want audio/mpeg", got)
 	}
 }
 

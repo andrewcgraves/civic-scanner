@@ -184,8 +184,8 @@ func TestBillingOperationsAreNotAdminOnly(t *testing.T) {
 		if _, ok := adminOperations[op]; ok {
 			t.Errorf("%s is admin-only", op)
 		}
-		if !privateOperations[op] {
-			t.Errorf("%s is not in privateOperations", op)
+		if !noStoreOperations[op] {
+			t.Errorf("%s is not in noStoreOperations", op)
 		}
 	}
 }

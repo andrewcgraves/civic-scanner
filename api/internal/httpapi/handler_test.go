@@ -28,6 +28,8 @@ type fakeStore struct {
 	listed      *listMeetingsCall
 	meeting     *store.MeetingDetail
 	meetingErr  error
+	audio       map[uuid.UUID]store.RecordingAudio
+	audioErr    error
 	feeds       map[string]store.AgencyFeed
 	feedErr     error
 	feedCalls   *int
@@ -124,6 +126,17 @@ func (f fakeStore) GetLiveMeetingDetail(_ context.Context, id uuid.UUID) (store.
 		return store.MeetingDetail{}, store.ErrNotFound
 	}
 	return *f.meeting, nil
+}
+
+func (f fakeStore) GetLiveRecordingAudio(_ context.Context, recordingID uuid.UUID) (store.RecordingAudio, error) {
+	if f.audioErr != nil {
+		return store.RecordingAudio{}, f.audioErr
+	}
+	audio, ok := f.audio[recordingID]
+	if !ok {
+		return store.RecordingAudio{}, store.ErrNotFound
+	}
+	return audio, nil
 }
 
 type listMeetingsCall struct {

@@ -25,6 +25,7 @@ type Store interface {
 	GetLiveAgency(ctx context.Context, slug string) (store.Agency, error)
 	ListMeetings(ctx context.Context, agencyID uuid.UUID, params store.ListMeetingsParams) (store.MeetingPage, error)
 	GetLiveMeetingDetail(ctx context.Context, id uuid.UUID) (store.MeetingDetail, error)
+	GetLiveRecordingAudio(ctx context.Context, recordingID uuid.UUID) (store.RecordingAudio, error)
 	GetLiveAgencyFeed(ctx context.Context, slug string) (store.AgencyFeed, error)
 	EnsureUser(ctx context.Context, in store.UserInput) (store.User, bool, error)
 	CreateAgencySubmission(ctx context.Context, in store.AgencySubmissionInput) (store.AgencySubmission, error)
@@ -50,6 +51,7 @@ type Handler struct {
 	webURL  string
 	feeds   *feedCache
 	billing Biller
+	audio   AudioLinker
 
 	webhookSealer    *webhooks.Sealer
 	webhookAddresses webhooks.AddressCheck

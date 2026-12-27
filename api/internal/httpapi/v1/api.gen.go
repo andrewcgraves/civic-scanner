@@ -475,6 +475,11 @@ type PendingAgencySubmissionList struct {
 
 // Recording defines model for Recording.
 type Recording struct {
+	// AudioPath Path of this service's stored copy of the recording's audio, relative to the API's base URL. Absent when there is no stored copy: it is not downloaded yet, or it was deleted by retention.
+	//
+	// Example: /recordings/6f1c2a52-3c1e-4d8e-9b55-0a7c1d2e3f40/audio
+	AudioPath *string `json:"audioPath,omitempty"`
+
 	// FoundAt When the service first found the recording.
 	FoundAt *time.Time `json:"foundAt,omitempty"`
 
@@ -1213,6 +1218,9 @@ type ServerInterface interface {
 	// GetMeeting Get a meeting
 	// (GET /meetings/{id})
 	GetMeeting(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetRecordingAudio Play a recording's stored audio
+	// (GET /recordings/{id}/audio)
+	GetRecordingAudio(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListWebhookSubscriptions List the signed-in user's webhook subscriptions
 	// (GET /webhook-subscriptions)
 	ListWebhookSubscriptions(w http.ResponseWriter, r *http.Request)
@@ -1333,6 +1341,12 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // GetMeeting Get a meeting
 // (GET /meetings/{id})
 func (_ Unimplemented) GetMeeting(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRecordingAudio Play a recording's stored audio
+// (GET /recordings/{id}/audio)
+func (_ Unimplemented) GetRecordingAudio(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1869,6 +1883,32 @@ func (siw *ServerInterfaceWrapper) GetMeeting(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetRecordingAudio operation middleware
+func (siw *ServerInterfaceWrapper) GetRecordingAudio(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecordingAudio(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWebhookSubscriptions operation middleware
 func (siw *ServerInterfaceWrapper) ListWebhookSubscriptions(w http.ResponseWriter, r *http.Request) {
 
@@ -2229,6 +2269,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/meetings/{id}", wrapper.GetMeeting)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/recordings/{id}/audio", wrapper.GetRecordingAudio)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me", wrapper.GetMe)
@@ -4295,6 +4338,92 @@ func (response GetMeetingdefaultJSONResponse) VisitGetMeetingResponse(w http.Res
 	return err
 }
 
+type GetRecordingAudioRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetRecordingAudioResponseObject interface {
+	VisitGetRecordingAudioResponse(w http.ResponseWriter) error
+}
+
+type GetRecordingAudio302ResponseHeaders struct {
+	Location *string
+}
+
+type GetRecordingAudio302Response struct {
+	Headers GetRecordingAudio302ResponseHeaders
+}
+
+func (response GetRecordingAudio302Response) VisitGetRecordingAudioResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		w.Header().Set("Location", fmt.Sprint(*response.Headers.Location))
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type GetRecordingAudio400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetRecordingAudio400JSONResponse) VisitGetRecordingAudioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecordingAudio404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecordingAudio404JSONResponse) VisitGetRecordingAudioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecordingAudio405JSONResponse struct{ MethodNotAllowedJSONResponse }
+
+func (response GetRecordingAudio405JSONResponse) VisitGetRecordingAudioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Allow != nil {
+		w.Header().Set("Allow", fmt.Sprint(*response.Headers.Allow))
+	}
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecordingAudiodefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRecordingAudiodefaultJSONResponse) VisitGetRecordingAudioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWebhookSubscriptionsRequestObject struct {
 }
 
@@ -5784,6 +5913,9 @@ type StrictServerInterface interface {
 	// GetMeeting Get a meeting
 	// (GET /meetings/{id})
 	GetMeeting(ctx context.Context, request GetMeetingRequestObject) (GetMeetingResponseObject, error)
+	// GetRecordingAudio Play a recording's stored audio
+	// (GET /recordings/{id}/audio)
+	GetRecordingAudio(ctx context.Context, request GetRecordingAudioRequestObject) (GetRecordingAudioResponseObject, error)
 	// ListWebhookSubscriptions List the signed-in user's webhook subscriptions
 	// (GET /webhook-subscriptions)
 	ListWebhookSubscriptions(ctx context.Context, request ListWebhookSubscriptionsRequestObject) (ListWebhookSubscriptionsResponseObject, error)
@@ -6248,6 +6380,32 @@ func (sh *strictHandler) GetMeeting(w http.ResponseWriter, r *http.Request, id o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeetingResponseObject); ok {
 		if err := validResponse.VisitGetMeetingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecordingAudio operation middleware
+func (sh *strictHandler) GetRecordingAudio(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetRecordingAudioRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRecordingAudio(ctx, request.(GetRecordingAudioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecordingAudio")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecordingAudioResponseObject); ok {
+		if err := validResponse.VisitGetRecordingAudioResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
