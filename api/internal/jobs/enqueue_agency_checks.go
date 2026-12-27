@@ -32,10 +32,11 @@ func (EnqueueAgencyChecksArgs) InsertOpts() river.InsertOpts {
 type EnqueueAgencyChecksWorker struct {
 	river.WorkerDefaults[EnqueueAgencyChecksArgs]
 
-	logger  *slog.Logger
-	store   *store.Store
-	enabled featureflags.Func
-	queue   string
+	logger    *slog.Logger
+	store     *store.Store
+	enabled   featureflags.Func
+	queue     string
+	heartbeat Heartbeat
 }
 
 func (w *EnqueueAgencyChecksWorker) Work(ctx context.Context, job *river.Job[EnqueueAgencyChecksArgs]) error {
@@ -50,6 +51,7 @@ func (w *EnqueueAgencyChecksWorker) Work(ctx context.Context, job *river.Job[Enq
 	}
 	if len(agencies) == 0 {
 		logger.InfoContext(ctx, "agency checks not enqueued: no live agencies")
+		w.beat(ctx, logger)
 		return nil
 	}
 	client, err := river.ClientFromContextSafely[pgx.Tx](ctx)
@@ -75,7 +77,19 @@ func (w *EnqueueAgencyChecksWorker) Work(ctx context.Context, job *river.Job[Enq
 		}
 	}
 	logger.InfoContext(ctx, "agency checks enqueued", "agencies", len(agencies), "inserted", len(results)-skipped, "duplicates", skipped)
+	w.beat(ctx, logger)
 	return nil
+}
+
+func (w *EnqueueAgencyChecksWorker) beat(ctx context.Context, logger *slog.Logger) {
+	if w.heartbeat == nil {
+		return
+	}
+	if err := w.heartbeat.Beat(ctx); err != nil {
+		logger.WarnContext(ctx, "agency check heartbeat not sent", "error", err)
+		return
+	}
+	logger.InfoContext(ctx, "agency check heartbeat sent")
 }
 
 type dailySchedule struct {
