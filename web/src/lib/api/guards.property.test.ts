@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import type { Agency, MeetingDetail } from "./client";
@@ -87,8 +87,8 @@ const MEETING_FIELDS = [
 ] as const;
 
 describe("API response guards", () => {
-  it("accept every agency the contract allows and none missing a required field", () => {
-    fc.assert(
+  it("accept every agency the contract allows and none missing a required field", async () => {
+    await fc.assert(
       fc.property(agency, fc.constantFrom(...AGENCY_FIELDS), (value, field) => {
         expect(isAgency(value)).toBe(true);
         expect(isAgency(without(value, field))).toBe(false);
@@ -96,8 +96,8 @@ describe("API response guards", () => {
     );
   });
 
-  it("accept every meeting the contract allows and none missing a required field", () => {
-    fc.assert(
+  it("accept every meeting the contract allows and none missing a required field", async () => {
+    await fc.assert(
       fc.property(
         meeting,
         fc.constantFrom(...MEETING_FIELDS),

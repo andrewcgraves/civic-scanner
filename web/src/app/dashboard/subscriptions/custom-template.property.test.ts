@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -36,8 +36,8 @@ const apiMessage = fc.oneof(
 );
 
 describe("custom template problems", () => {
-  it("never throw and point inside the template", () => {
-    fc.assert(
+  it("never throw and point inside the template", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...TEMPLATE_CODES),
         apiMessage,
@@ -59,8 +59,8 @@ describe("custom template problems", () => {
     );
   });
 
-  it("map an API byte offset to the first character boundary at or past it", () => {
-    fc.assert(
+  it("map an API byte offset to the first character boundary at or past it", async () => {
+    await fc.assert(
       fc.property(template, fc.nat({ max: 1000 }), (text, byte) => {
         const index = indexOfByte(text, byte);
         const total = templateBytes(text);
@@ -82,8 +82,8 @@ describe("custom template problems", () => {
 });
 
 describe("prettyBody", () => {
-  it("lays out any JSON body without changing what it means", () => {
-    fc.assert(
+  it("lays out any JSON body without changing what it means", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), (value) => {
         const body = JSON.stringify(value);
         expect(JSON.parse(prettyBody(body))).toEqual(JSON.parse(body));
