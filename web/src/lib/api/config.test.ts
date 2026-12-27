@@ -26,3 +26,21 @@ describe("apiBaseUrl", () => {
     );
   });
 });
+
+describe("visitorAddressSecret", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is empty when unset", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", undefined);
+    const { visitorAddressSecret } = await import("./config");
+    expect(visitorAddressSecret()).toBe("");
+  });
+
+  it("is the configured secret, trimmed", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", " secret ");
+    const { visitorAddressSecret } = await import("./config");
+    expect(visitorAddressSecret()).toBe("secret");
+  });
+});

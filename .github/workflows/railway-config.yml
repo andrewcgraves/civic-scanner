@@ -60,6 +60,7 @@ jobs:
         with:
           command: apply
           railway-token: ${{ secrets.RAILWAY_TOKEN }}
+          confirm-destructive: ${{ contains(github.event.pull_request.labels.*.name, 'railway-destructive') }}
       - name: Fail on preserved variables with no value
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}

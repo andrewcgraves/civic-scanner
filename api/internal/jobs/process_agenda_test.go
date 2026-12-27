@@ -126,6 +126,53 @@ func TestProcessAgendaSendsTheValidatorsOfTheLatestVersionAtTheSameURL(t *testin
 	}
 }
 
+func TestProcessAgendaSkipsOnlyAnAgendaTheSourceHasNotRepublished(t *testing.T) {
+	published := time.Date(2026, 11, 6, 23, 19, 50, 827_000_000, time.UTC)
+	cases := map[string]struct {
+		change  func(args *ProcessAgendaArgs, latest *latestAgenda)
+		fetches int
+	}{
+		"not republished": {func(*ProcessAgendaArgs, *latestAgenda) {}, 0},
+		"same instant in another location": {func(_ *ProcessAgendaArgs, l *latestAgenda) {
+			l.version.SourcePublishedAt = published.In(time.FixedZone("", -8*3600))
+		}, 0},
+		"manual": {func(a *ProcessAgendaArgs, _ *latestAgenda) { a.Manual = true }, 1},
+		"no published time": {func(a *ProcessAgendaArgs, l *latestAgenda) {
+			a.AgendaPublishedAt, l.version.SourcePublishedAt = time.Time{}, time.Time{}
+		}, 1},
+		"moved url":               {func(_ *ProcessAgendaArgs, l *latestAgenda) { l.version.SourceURL = "https://agency.test/old.pdf" }, 1},
+		"read directly, etag":     {func(_ *ProcessAgendaArgs, l *latestAgenda) { l.version.ETag = `"v1"` }, 1},
+		"read directly, modified": {func(_ *ProcessAgendaArgs, l *latestAgenda) { l.version.LastModified = "Fri, 20 Nov 2026 08:30:00 GMT" }, 1},
+		"republished":             {func(a *ProcessAgendaArgs, _ *latestAgenda) { a.AgendaPublishedAt = published.Add(time.Millisecond) }, 1},
+		"stored without its time": {func(_ *ProcessAgendaArgs, l *latestAgenda) { l.version.SourcePublishedAt = time.Time{} }, 1},
+		"no version yet":          {func(_ *ProcessAgendaArgs, l *latestAgenda) { *l = latestAgenda{err: store.ErrNotFound} }, 1},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			job := agendaJob()
+			job.Args.AgendaPublishedAt = published
+			latest := latestAgenda{version: store.AgendaVersion{SourceURL: job.Args.AgendaURL, SourcePublishedAt: published}}
+			tc.change(&job.Args, &latest)
+			var buf strings.Builder
+			fake := fetchtest.Failing(&fetch.Error{StatusCode: 404, Err: errors.New("gone")})
+			w := agendaWorker(fake)
+			w.logger = slog.New(slog.NewTextHandler(&buf, nil))
+			w.store = latest
+			err := w.Work(t.Context(), job)
+			if calls := fake.Calls(); len(calls) != tc.fetches {
+				t.Errorf("fetched %d times, want %d", len(calls), tc.fetches)
+			}
+			skipped := tc.fetches == 0
+			if (err == nil) != skipped {
+				t.Errorf("Work = %v, want nil only for a skipped agenda", err)
+			}
+			if got := strings.Contains(buf.String(), "level=INFO") && strings.Contains(buf.String(), "skipped_unchanged=true"); got != skipped {
+				t.Errorf("logged a skip = %v, want %v:\n%s", got, skipped, buf.String())
+			}
+		})
+	}
+}
+
 func TestProcessAgendaRetriesWhenTheLatestVersionCannotBeRead(t *testing.T) {
 	fake := fetchtest.Returning("<p>agenda</p>")
 	w := agendaWorker(fake)

@@ -109,19 +109,20 @@ func (c Config) resolve() (Config, *time.Location, error) {
 }
 
 type event struct {
-	EventID                int     `json:"EventId" xml:"EventId"`
-	EventBodyID            int     `json:"EventBodyId" xml:"EventBodyId"`
-	EventBodyName          string  `json:"EventBodyName" xml:"EventBodyName"`
-	EventDate              string  `json:"EventDate" xml:"EventDate"`
-	EventTime              *string `json:"EventTime" xml:"EventTime"`
-	EventAgendaStatusName  *string `json:"EventAgendaStatusName" xml:"EventAgendaStatusName"`
-	EventMinutesStatusName *string `json:"EventMinutesStatusName" xml:"EventMinutesStatusName"`
-	EventAgendaFile        *string `json:"EventAgendaFile" xml:"EventAgendaFile"`
-	EventMinutesFile       *string `json:"EventMinutesFile" xml:"EventMinutesFile"`
-	EventInSiteURL         *string `json:"EventInSiteURL" xml:"EventInSiteURL"`
-	EventMedia             *string `json:"EventMedia" xml:"EventMedia"`
-	EventVideoPath         *string `json:"EventVideoPath" xml:"EventVideoPath"`
-	EventComment           *string `json:"EventComment" xml:"EventComment"`
+	EventID                     int     `json:"EventId" xml:"EventId"`
+	EventBodyID                 int     `json:"EventBodyId" xml:"EventBodyId"`
+	EventBodyName               string  `json:"EventBodyName" xml:"EventBodyName"`
+	EventDate                   string  `json:"EventDate" xml:"EventDate"`
+	EventTime                   *string `json:"EventTime" xml:"EventTime"`
+	EventAgendaStatusName       *string `json:"EventAgendaStatusName" xml:"EventAgendaStatusName"`
+	EventMinutesStatusName      *string `json:"EventMinutesStatusName" xml:"EventMinutesStatusName"`
+	EventAgendaFile             *string `json:"EventAgendaFile" xml:"EventAgendaFile"`
+	EventAgendaLastPublishedUTC *string `json:"EventAgendaLastPublishedUTC" xml:"EventAgendaLastPublishedUTC"`
+	EventMinutesFile            *string `json:"EventMinutesFile" xml:"EventMinutesFile"`
+	EventInSiteURL              *string `json:"EventInSiteURL" xml:"EventInSiteURL"`
+	EventMedia                  *string `json:"EventMedia" xml:"EventMedia"`
+	EventVideoPath              *string `json:"EventVideoPath" xml:"EventVideoPath"`
+	EventComment                *string `json:"EventComment" xml:"EventComment"`
 }
 
 type item struct {
@@ -317,15 +318,18 @@ func (a *Adapter) meeting(ctx context.Context, e event, now time.Time) (sources.
 		recordingURL = ""
 	}
 	return sources.Meeting{
-		SourceID:     strconv.Itoa(e.EventID),
-		Title:        title,
-		StartsAt:     startsAt,
-		Status:       a.status(e, cancelled, startsAt, now),
-		PageURL:      pageURL,
-		AgendaURL:    agendaURL,
-		RecordingURL: recordingURL,
+		SourceID:          strconv.Itoa(e.EventID),
+		Title:             title,
+		StartsAt:          startsAt,
+		Status:            a.status(e, cancelled, startsAt, now),
+		PageURL:           pageURL,
+		AgendaURL:         agendaURL,
+		AgendaPublishedAt: a.agendaPublishedAt(ctx, e, agendaURL),
+		RecordingURL:      recordingURL,
 	}, nil
 }
+
+const eventTimestampLayout = "2006-01-02T15:04:05"
 
 var (
 	timeLayouts    = []string{"3:04 PM", "3:04PM", "15:04"}
@@ -333,7 +337,7 @@ var (
 )
 
 func (a *Adapter) startsAt(ctx context.Context, e event) (time.Time, error) {
-	date, err := time.Parse("2006-01-02T15:04:05", e.EventDate)
+	date, err := time.Parse(eventTimestampLayout, e.EventDate)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("event date %q", e.EventDate)
 	}
@@ -351,6 +355,19 @@ func (a *Adapter) startsAt(ctx context.Context, e event) (time.Time, error) {
 		a.logger.WarnContext(ctx, "legistar: unreadable event time, using local midnight", "client", a.cfg.Client, "event_id", e.EventID, "time", text(e.EventTime))
 	}
 	return time.Date(date.Year(), date.Month(), date.Day(), hour, minute, 0, 0, a.loc).UTC(), nil
+}
+
+func (a *Adapter) agendaPublishedAt(ctx context.Context, e event, agendaURL string) time.Time {
+	published := text(e.EventAgendaLastPublishedUTC)
+	if agendaURL == "" || published == "" {
+		return time.Time{}
+	}
+	at, err := time.Parse(eventTimestampLayout, published)
+	if err != nil {
+		a.logger.WarnContext(ctx, "legistar: unreadable agenda published time, leaving it unknown", "client", a.cfg.Client, "event_id", e.EventID, "published", published)
+		return time.Time{}
+	}
+	return at.Truncate(time.Microsecond)
 }
 
 func (a *Adapter) crossCheckAgendaDate(ctx context.Context, e event, date time.Time) {

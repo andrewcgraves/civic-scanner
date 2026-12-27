@@ -288,6 +288,7 @@ func TestFollowUpSeesEachMeetingInsideTheUpsertTransaction(t *testing.T) {
 	seedAgency(t, pool, slug, "live")
 	withAgenda := boardMeeting("agenda", fixedNow.AddDate(0, 0, 7), sources.StatusScheduled)
 	withAgenda.AgendaURL = "https://agency.test/agenda.pdf"
+	withAgenda.AgendaPublishedAt = fixedNow.AddDate(0, 0, -1)
 	withRecording := boardMeeting("recording", fixedNow.AddDate(0, 0, -7), sources.StatusHeld)
 	withRecording.RecordingURL = "https://agency.test/video.mp4"
 	followUp := &recordingFollowUp{pool: pool}
@@ -313,10 +314,10 @@ func TestFollowUpSeesEachMeetingInsideTheUpsertTransaction(t *testing.T) {
 			t.Errorf("follow-up for %s: Created = false on first sight", m.Meeting.SourceID)
 		}
 	}
-	if a := bySource["agenda"]; a.AgendaURL != withAgenda.AgendaURL || a.RecordingURL != "" {
+	if a := bySource["agenda"]; a.AgendaURL != withAgenda.AgendaURL || a.AgendaPublishedAt != withAgenda.AgendaPublishedAt || a.RecordingURL != "" {
 		t.Errorf("agenda follow-up = %+v", a)
 	}
-	if r := bySource["recording"]; r.RecordingURL != withRecording.RecordingURL || r.AgendaURL != "" {
+	if r := bySource["recording"]; r.RecordingURL != withRecording.RecordingURL || r.AgendaURL != "" || !r.AgendaPublishedAt.IsZero() {
 		t.Errorf("recording follow-up = %+v", r)
 	}
 }

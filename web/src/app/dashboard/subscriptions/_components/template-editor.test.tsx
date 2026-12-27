@@ -38,7 +38,13 @@ describe("TemplateEditor", () => {
     const group = screen.getByRole("group", {
       name: "Insert a placeholder at the cursor",
     });
-    expect(group).toHaveTextContent(/^Agency.*Meeting.*Event.*Agenda/);
+    expect(group).toHaveTextContent(/^Agency.*Meeting.*Event.*Agenda.*Prompt/);
+    expect(
+      screen.getByRole("button", { name: "Insert {{message.text}}" }),
+    ).toHaveAttribute(
+      "title",
+      "What your directed prompt wrote; empty without a prompt",
+    );
     const title = screen.getByRole("button", {
       name: "Insert {{meeting.title}}",
     });
