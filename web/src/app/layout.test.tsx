@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FlagKey } from "@/lib/flags/registry";
+import type { SiteFlagKey } from "@/lib/flags/registry";
 
 vi.mock("next/cache", () => ({
   unstable_cache: <T,>(read: () => Promise<T>) => read,
@@ -19,7 +19,7 @@ const WORKOS = {
   NEXT_PUBLIC_WORKOS_REDIRECT_URI: "https://civic.example/auth/callback",
 };
 
-const GATED_FLAG: FlagKey = "meeting-transcripts";
+const GATED_FLAG: SiteFlagKey = "meeting-pages";
 
 const NO_WORKOS = {
   WORKOS_CLIENT_ID: undefined,

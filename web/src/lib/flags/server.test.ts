@@ -1,3 +1,4 @@
+import { sealData } from "iron-session";
 import {
   afterEach,
   beforeEach,
@@ -8,7 +9,7 @@ import {
   vi,
 } from "vitest";
 
-import type { FlagKey } from "./registry";
+import type { FlagKey, SiteFlagKey } from "./registry";
 
 const nextServer = vi.hoisted(() => ({
   connection: vi.fn(() => Promise.resolve()),
@@ -40,13 +41,39 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+const jar = vi.hoisted(() => new Map<string, string>());
+
+const nextHeaders = vi.hoisted(() => ({ cookies: vi.fn() }));
+
+vi.mock("next/headers", () => ({ cookies: nextHeaders.cookies }));
+
 vi.mock("./registry", () => ({
-  FLAG_KEYS: ["new-search", "meeting-alerts"],
+  SITE_FLAG_KEYS: ["new-search", "meeting-alerts"],
+  USER_FLAG_KEYS: ["beta-player", "beta-captions"],
 }));
 
 const NEW_SEARCH = "new-search" as FlagKey;
 const MEETING_ALERTS = "meeting-alerts" as FlagKey;
+const BETA_PLAYER = "beta-player" as FlagKey;
+const BETA_CAPTIONS = "beta-captions" as FlagKey;
 const UNREGISTERED = "not-registered" as FlagKey;
+
+const COOKIE_PASSWORD = "flags-test-cookie-password-0123456789";
+
+const WITH_SIGN_IN = {
+  NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
+  WORKOS_CLIENT_ID: "client_01TEST",
+  WORKOS_COOKIE_PASSWORD: COOKIE_PASSWORD,
+  WORKOS_COOKIE_NAME: undefined,
+  NEXT_PUBLIC_WORKOS_REDIRECT_URI: "https://civic.example/auth/callback",
+};
+
+async function signInAs(id: string) {
+  jar.set(
+    "wos-session",
+    await sealData({ user: { id } }, { password: COOKIE_PASSWORD, ttl: 0 }),
+  );
+}
 
 async function loadServerFlags(env: Record<string, string | undefined>) {
   for (const [name, value] of Object.entries(env)) {
@@ -81,7 +108,33 @@ function stubPostHog(flags: Record<string, boolean>) {
   return fetchMock;
 }
 
+function stubPostHogPerIdentity(
+  answer: (distinctId: string) => Response | Promise<Response>,
+) {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+    const body = typeof init?.body === "string" ? init.body : "{}";
+    const { distinct_id: id } = JSON.parse(body) as { distinct_id: string };
+    asked.push(id);
+    return answer(id);
+  });
+  return asked;
+}
+
+beforeEach(() => {
+  nextHeaders.cookies.mockReset();
+  nextHeaders.cookies.mockImplementation(() =>
+    Promise.resolve({
+      get: (name: string) => {
+        const value = jar.get(name);
+        return value === undefined ? undefined : { name, value };
+      },
+    }),
+  );
+});
+
 afterEach(async () => {
+  jar.clear();
   dataCache.stored = undefined;
   dataCache.created = [];
   const { OpenFeature } = await import("@openfeature/server-sdk");
@@ -93,9 +146,12 @@ afterEach(async () => {
 
 describe("server flags", () => {
   it("accept only registered flag keys", async () => {
-    const { isFlagEnabled } = await loadServerFlags({});
+    const { isFlagEnabled, getFlagsOn } = await loadServerFlags({});
 
     expectTypeOf(isFlagEnabled).parameter(0).toEqualTypeOf<FlagKey>();
+    expectTypeOf(getFlagsOn).returns.resolves.toEqualTypeOf<
+      readonly SiteFlagKey[]
+    >();
   });
 });
 
@@ -107,12 +163,14 @@ describe("server flags in memory", () => {
   it("turns on the registered flags listed in NEXT_PUBLIC_FEATURE_FLAGS", async () => {
     const { isFlagEnabled, getFlagsOn } = await loadServerFlags({
       NEXT_PUBLIC_POSTHOG_KEY: undefined,
-      NEXT_PUBLIC_FEATURE_FLAGS: "new-search, not-registered",
+      NEXT_PUBLIC_FEATURE_FLAGS: "new-search, beta-player, not-registered",
     });
 
     expect(await getFlagsOn()).toEqual(["new-search"]);
     expect(await isFlagEnabled(NEW_SEARCH)).toBe(true);
     expect(await isFlagEnabled(MEETING_ALERTS)).toBe(false);
+    expect(await isFlagEnabled(BETA_PLAYER)).toBe(true);
+    expect(await isFlagEnabled(BETA_CAPTIONS)).toBe(false);
     expect(await isFlagEnabled(UNREGISTERED)).toBe(false);
   });
 
@@ -145,6 +203,7 @@ describe("server flags in memory", () => {
     await isFlagEnabled(NEW_SEARCH);
 
     expect(nextServer.connection).not.toHaveBeenCalled();
+    expect(nextHeaders.cookies).not.toHaveBeenCalled();
   });
 
   it("turns flags off and reports it when the provider fails to start", async () => {
@@ -262,13 +321,14 @@ describe("server flags from PostHog", () => {
 
   it("leaves the page free to render statically", async () => {
     stubPostHog({ "new-search": true });
-    const { getFlagsOn } = await loadServerFlags({
-      NEXT_PUBLIC_POSTHOG_KEY: "phc_test",
-    });
+    const { isFlagEnabled, getFlagsOn } = await loadServerFlags(WITH_SIGN_IN);
+    await signInAs("user_01");
 
     await getFlagsOn();
+    await isFlagEnabled(NEW_SEARCH);
 
     expect(nextServer.connection).not.toHaveBeenCalled();
+    expect(nextHeaders.cookies).not.toHaveBeenCalled();
   });
 
   it("turns every flag off and reports it when PostHog fails with nothing cached", async () => {
@@ -291,4 +351,100 @@ describe("server flags from PostHog", () => {
       expect.objectContaining({ message: "PostHog answered with no flags" }),
     );
   });
+});
+
+describe("user flags from PostHog", () => {
+  function betaPlayerFor(userId: string) {
+    return (distinctId: string) =>
+      flagsResponse({
+        "new-search": distinctId === "anonymous",
+        "beta-player": distinctId === userId,
+        "beta-captions": distinctId === "anonymous",
+      });
+  }
+
+  it("are on for the signed-in visitor PostHog targets", async () => {
+    const asked = stubPostHogPerIdentity(betaPlayerFor("user_01"));
+    const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+    await signInAs("user_01");
+
+    expect(await isFlagEnabled(BETA_PLAYER)).toBe(true);
+    expect(await isFlagEnabled(BETA_CAPTIONS)).toBe(false);
+    expect(new Set(asked)).toEqual(new Set(["user_01"]));
+  });
+
+  it("are off for another signed-in visitor", async () => {
+    stubPostHogPerIdentity(betaPlayerFor("user_01"));
+    const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+    await signInAs("user_02");
+
+    expect(await isFlagEnabled(BETA_PLAYER)).toBe(false);
+  });
+
+  it("have the site-wide answers for a signed-out visitor, from the data cache alone", async () => {
+    const asked = stubPostHogPerIdentity(betaPlayerFor("user_01"));
+    dataCache.stored = { "beta-player": false, "beta-captions": true };
+    const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+
+    expect(await isFlagEnabled(BETA_PLAYER)).toBe(false);
+    expect(await isFlagEnabled(BETA_CAPTIONS)).toBe(true);
+    expect(asked).toEqual([]);
+  });
+
+  it("leave a site-wide flag with its site-wide answer for a signed-in visitor", async () => {
+    const asked = stubPostHogPerIdentity(betaPlayerFor("user_01"));
+    const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+    await signInAs("user_01");
+
+    expect(await isFlagEnabled(NEW_SEARCH)).toBe(true);
+    expect(asked).toEqual(["anonymous"]);
+  });
+
+  it("follow PostHog on the next load, without the data cache", async () => {
+    let targeted = false;
+    stubPostHogPerIdentity(() => flagsResponse({ "beta-player": targeted }));
+    const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+    await signInAs("user_01");
+
+    expect(await isFlagEnabled(BETA_PLAYER)).toBe(false);
+    targeted = true;
+    expect(await isFlagEnabled(BETA_PLAYER)).toBe(true);
+    expect(dataCache.created).toEqual([]);
+  });
+
+  it("do not mix two visitors who load at once", async () => {
+    stubPostHogPerIdentity(betaPlayerFor("user_01"));
+    const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+
+    await signInAs("user_01");
+    const first = isFlagEnabled(BETA_PLAYER);
+    await signInAs("user_02");
+    const second = isFlagEnabled(BETA_PLAYER);
+
+    expect(await Promise.all([first, second])).toEqual([true, false]);
+  });
+
+  it.each([
+    ["an error", () => new Response("bad gateway", { status: 502 })],
+    ["no flags", () => flagsResponse({})],
+    ["nothing at all", () => new Promise<Response>(() => undefined)],
+  ])(
+    "fall back to the site-wide answers and report it when PostHog answers the visitor with %s",
+    async (_case, answer) => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      stubPostHogPerIdentity(answer);
+      dataCache.stored = { "beta-player": true, "beta-captions": false };
+      const { isFlagEnabled } = await loadServerFlags(WITH_SIGN_IN);
+      await signInAs("user_01");
+
+      expect(await isFlagEnabled(BETA_PLAYER)).toBe(true);
+      expect(await isFlagEnabled(BETA_CAPTIONS)).toBe(false);
+      expect(consoleError).toHaveBeenCalledWith(
+        "Feature flags could not be evaluated",
+        expect.anything(),
+      );
+    },
+  );
 });

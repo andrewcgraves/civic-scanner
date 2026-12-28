@@ -5,10 +5,18 @@ import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
+import { signedInUserId } from "@/lib/auth/session";
+
 import { readFlagSource, type FlagSource } from "./config";
 import { memoryProvider } from "./memory";
 import { askPostHog, PostHogProvider } from "./posthog";
-import { FLAG_KEYS, type FlagKey } from "./registry";
+import {
+  SITE_FLAG_KEYS,
+  USER_FLAG_KEYS,
+  type FlagKey,
+  type SiteFlagKey,
+  type UserFlagKey,
+} from "./registry";
 
 const ANONYMOUS_DISTINCT_ID = "anonymous";
 
@@ -22,16 +30,15 @@ function createProvider(source: FlagSource): Provider {
   if (source.kind === "memory") {
     return memoryProvider(source.on);
   }
-  const ask = askPostHog({
-    key: source.key,
-    host: source.host,
-    distinctId: ANONYMOUS_DISTINCT_ID,
+  const ask = askPostHog({ key: source.key, host: source.host });
+  return new PostHogProvider({
+    site: unstable_cache(
+      () => ask(ANONYMOUS_DISTINCT_ID),
+      ["site-flags", source.host, source.key],
+      { revalidate: SITE_FLAGS_REFRESH_SECONDS },
+    ),
+    user: ask,
   });
-  return new PostHogProvider(
-    unstable_cache(ask, ["site-flags", source.host, source.key], {
-      revalidate: SITE_FLAGS_REFRESH_SECONDS,
-    }),
-  );
 }
 
 function registerProvider(): Promise<void> {
@@ -43,17 +50,34 @@ function registerProvider(): Promise<void> {
   return registered;
 }
 
-export const getFlagsOn = cache(async (): Promise<readonly FlagKey[]> => {
+async function flagsOn<Key extends FlagKey>(
+  flags: readonly Key[],
+  userId?: string,
+): Promise<readonly Key[]> {
   await registerProvider();
   const client = OpenFeature.getClient();
+  const context = userId === undefined ? {} : { targetingKey: userId };
   const answers = await Promise.all(
-    FLAG_KEYS.map((flag) => client.getBooleanValue(flag, false)),
+    flags.map((flag) => client.getBooleanValue(flag, false, context)),
   );
-  return FLAG_KEYS.filter((_flag, index) => answers[index]);
-});
+  return flags.filter((_flag, index) => answers[index]);
+}
+
+export const getFlagsOn = cache((): Promise<readonly SiteFlagKey[]> =>
+  flagsOn(SITE_FLAG_KEYS),
+);
+
+const getUserFlagsOn = cache(async (): Promise<readonly UserFlagKey[]> =>
+  flagsOn(USER_FLAG_KEYS, await signedInUserId()),
+);
+
+const userFlagKeys: ReadonlySet<FlagKey> = new Set(USER_FLAG_KEYS);
 
 export async function isFlagEnabled(flag: FlagKey): Promise<boolean> {
-  return (await getFlagsOn()).includes(flag);
+  const on: readonly FlagKey[] = userFlagKeys.has(flag)
+    ? await getUserFlagsOn()
+    : await getFlagsOn();
+  return on.includes(flag);
 }
 
 export async function requireFlag(flag: FlagKey): Promise<void> {
