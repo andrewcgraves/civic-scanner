@@ -1,7 +1,7 @@
 {
   "feature": "meeting-audio",
   "passed": true,
-  "url": "http://127.0.0.1:21558/meetings/22222222-2222-4222-8222-222222222222",
+  "url": "http://127.0.0.1:26583/meetings/22222222-2222-4222-8222-222222222222",
   "endState": "meeting 22222222-2222-4222-8222-222222222222, desktop width, playing",
   "checks": [
     {
@@ -31,6 +31,20 @@
       "description": "the first sentence is highlighted",
       "ok": true,
       "detail": "highlighted sentence [0]"
+    },
+    {
+      "id": "slider-upper-half",
+      "step": "Seek with the slider",
+      "description": "clicking the upper half of the slider moves the audio there",
+      "ok": true,
+      "detail": "at 2682s, expected about 2696s"
+    },
+    {
+      "id": "slider-lower-half",
+      "step": "Seek with the slider",
+      "description": "clicking the lower half of the slider moves the audio there",
+      "ok": true,
+      "detail": "at 5399s, expected about 5391s"
     },
     {
       "id": "timestamp-jumps",
@@ -100,7 +114,7 @@
       "step": "On a phone",
       "description": "the audio resumes from where it stopped",
       "ok": true,
-      "detail": "playing at 3669.3s"
+      "detail": "playing at 3669.8s"
     },
     {
       "id": "phone-sheet",
@@ -121,7 +135,7 @@
       "step": "Leaving the page",
       "description": "going back to LA Metro stops the audio",
       "ok": true,
-      "detail": "http://127.0.0.1:21558/agencies/la-metro"
+      "detail": "http://127.0.0.1:26583/agencies/la-metro"
     },
     {
       "id": "failure-message",
@@ -147,6 +161,11 @@
     {
       "file": "playing.png",
       "step": "Listen to a meeting",
+      "viewport": null
+    },
+    {
+      "file": "slider.png",
+      "step": "Seek with the slider",
       "viewport": null
     },
     {

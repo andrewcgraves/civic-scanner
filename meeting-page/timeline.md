@@ -37,20 +37,18 @@
 | 0:30 | agent | Exploring: An agent tries what the script does not | `/meetings/66666666-6666-4666-8666-666666666666` |
 | 0:32 | agent | Page "Verify Seed Past Committee Meeting — LA Metro \| Agendawire" | `/meetings/22222222-2222-4222-8222-222222222222` |
 | 0:34 | agent | Jumping out of order | `/meetings/22222222-2222-4222-8222-222222222222` |
-| 0:34 | agent | Click link "2:15:00" | `/meetings/22222222-2222-4222-8222-222222222222` |
-| 0:36 | agent | Click link "15:00" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:37 | agent | Opening the agenda, then switching to a phone | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:38 | agent | Click disclosure "Show agenda" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:39 | agent | Page "Verify Seed Past Committee Meeting — LA Metro \| Agendawire" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:41 | agent | On a phone: the disclosure, then a jump | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:41 | agent | Click disclosure "On this page" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:43 | agent | Click link "30:00" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-8100` |
-| 0:45 | agent | An upcoming meeting, with the keyboard | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-1800` |
-| 0:45 | agent | Page "Verify Seed Board Meeting — LA Metro \| Agendawire" | `/meetings/11111111-1111-4111-8111-111111111111` |
-| 0:45 | agent | Press Tab on body "Skip to main content" | `/meetings/11111111-1111-4111-8111-111111111111` |
-| 0:46 | agent | Press Tab on link "Skip to main content" | `/meetings/11111111-1111-4111-8111-111111111111` |
-| 0:47 | agent | Press Tab on link "Agendawire" | `/meetings/11111111-1111-4111-8111-111111111111` |
-| 0:48 | agent | Press Tab on link "Agencies" | `/meetings/11111111-1111-4111-8111-111111111111` |
-| 0:48 | agent | Press Tab on link "Agencies" | `/meetings/11111111-1111-4111-8111-111111111111` |
-| 0:50 | agent | Page "Verify Seed Cancelled Workshop — LA Metro \| Agendawire" | `/meetings/66666666-6666-4666-8666-666666666666` |
-| 0:51 | agent | meeting-page: works | `/meetings/66666666-6666-4666-8666-666666666666` |
+| 0:34 | agent | Click link "2:00:00" | `/meetings/22222222-2222-4222-8222-222222222222` |
+| 0:36 | agent | Click link "30:00" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-7200` |
+| 0:38 | agent | Opening the agenda, then switching to a phone | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-1800` |
+| 0:39 | agent | Click disclosure "Show agenda" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-1800` |
+| 0:41 | agent | Page "Verify Seed Past Committee Meeting — LA Metro \| Agendawire" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-1800` |
+| 0:43 | agent | Click disclosure "On this page" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-1800` |
+| 0:45 | agent | Click link "45:00" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-1800` |
+| 0:47 | agent | An upcoming meeting, with the keyboard | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-2700` |
+| 0:47 | agent | Page "Verify Seed Past Committee Meeting — LA Metro \| Agendawire" | `/meetings/22222222-2222-4222-8222-222222222222#transcript-1-2700` |
+| 0:47 | agent | Page "Verify Seed Board Meeting — LA Metro \| Agendawire" | `/meetings/11111111-1111-4111-8111-111111111111` |
+| 0:49 | agent | Press Tab on body "Skip to main content" | `/meetings/11111111-1111-4111-8111-111111111111` |
+| 0:50 | agent | Press Tab on link "Skip to main content" | `/meetings/11111111-1111-4111-8111-111111111111` |
+| 0:50 | agent | Press Tab on link "Agendawire" | `/meetings/11111111-1111-4111-8111-111111111111` |
+| 0:51 | agent | Page "Verify Seed Cancelled Workshop — LA Metro \| Agendawire" | `/meetings/66666666-6666-4666-8666-666666666666` |
+| 0:53 | agent | meeting-page: works | `/meetings/66666666-6666-4666-8666-666666666666` |
