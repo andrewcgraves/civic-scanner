@@ -2,7 +2,7 @@ import { OpenFeature } from "@openfeature/server-sdk";
 import { PostHog } from "posthog-node";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { askPostHog, PostHogProvider, type ReadFlagAnswers } from "./posthog";
+import { askPostHog, PostHogProvider, type FlagReaders } from "./posthog";
 
 type Answer = boolean | string;
 
@@ -40,18 +40,25 @@ function requestsTo(fetchMock: ReturnType<typeof stubPostHog>) {
   }));
 }
 
-function askAnonymous() {
-  return askPostHog({
+function askAbout(distinctId: string) {
+  const ask = askPostHog({
     key: "phc_test",
     host: "https://eu.i.posthog.com",
-    distinctId: "anonymous",
   });
+  return () => ask(distinctId);
 }
 
-async function flagsClient(read: ReadFlagAnswers) {
+function noUserExpected(): never {
+  throw new Error("no user's flags should be read");
+}
+
+async function flagsClient(
+  site: FlagReaders["site"],
+  user: FlagReaders["user"] = noUserExpected,
+) {
   await OpenFeature.setProviderAndWait(
     "posthog-test",
-    new PostHogProvider(read),
+    new PostHogProvider({ site, user }),
   );
   return OpenFeature.getClient("posthog-test");
 }
@@ -75,7 +82,7 @@ describe("askPostHog", () => {
       ),
     );
 
-    const answers = await askAnonymous()();
+    const answers = await askAbout("anonymous")();
 
     expect(answers).toEqual({
       "new-search": true,
@@ -96,7 +103,7 @@ describe("askPostHog", () => {
     const fetchMock = stubPostHog(() =>
       Promise.resolve(flagsResponse({ "new-search": true })),
     );
-    const ask = askAnonymous();
+    const ask = askAbout("anonymous");
 
     await ask();
     await ask();
@@ -110,7 +117,7 @@ describe("askPostHog", () => {
       Promise.resolve(flagsResponse({ "new-search": true })),
     );
 
-    await askAnonymous()();
+    await askAbout("anonymous")();
     for (let second = 0; second < 60; second += 1) {
       await vi.advanceTimersByTimeAsync(1_000);
     }
@@ -128,7 +135,7 @@ describe("askPostHog", () => {
       Promise.resolve(new Response("bad gateway", { status: 502 })),
     );
 
-    const answers = askAnonymous()();
+    const answers = askAbout("anonymous")();
     const settled = expect(answers).rejects.toThrow(
       "PostHog answered with no flags",
     );
@@ -145,7 +152,7 @@ describe("askPostHog", () => {
   it("fails when PostHog answers with no flags at all", async () => {
     stubPostHog(() => Promise.resolve(flagsResponse({})));
 
-    await expect(askAnonymous()()).rejects.toThrow(
+    await expect(askAbout("anonymous")()).rejects.toThrow(
       "PostHog answered with no flags",
     );
   });
@@ -162,7 +169,7 @@ describe("askPostHog", () => {
         }),
     );
 
-    const check = { settled: false, result: askAnonymous()() };
+    const check = { settled: false, result: askAbout("anonymous")() };
     void check.result
       .catch(() => undefined)
       .finally(() => {
@@ -181,13 +188,13 @@ describe("askPostHog", () => {
     const failure = new Error("client bug");
     vi.spyOn(PostHog.prototype, "evaluateFlags").mockRejectedValue(failure);
 
-    await expect(askAnonymous()()).rejects.toBe(failure);
+    await expect(askAbout("anonymous")()).rejects.toBe(failure);
   });
 });
 
 describe("PostHogProvider", () => {
   it("answers each flag from one read of the answers", async () => {
-    const read = vi.fn<ReadFlagAnswers>(() =>
+    const read = vi.fn<FlagReaders["site"]>(() =>
       Promise.resolve({ "new-search": true, "meeting-alerts": false }),
     );
     const client = await flagsClient(read);
@@ -203,7 +210,7 @@ describe("PostHogProvider", () => {
 
   it("reads the answers again once the last read is done", async () => {
     const read = vi
-      .fn<ReadFlagAnswers>()
+      .fn<FlagReaders["site"]>()
       .mockResolvedValueOnce({ "new-search": true })
       .mockResolvedValueOnce({ "new-search": false });
     const client = await flagsClient(read);
@@ -247,6 +254,78 @@ describe("PostHogProvider", () => {
     expect(details.value).toBe(false);
     expect(details.errorCode).toBe("FLAG_NOT_FOUND");
     expect(consoleError).toHaveBeenCalledWith(
+      "Feature flags could not be evaluated",
+      failure,
+    );
+  });
+
+  it("answers for the identity in the evaluation context", async () => {
+    const client = await flagsClient(
+      () => Promise.resolve({ "new-search": false }),
+      (userId) => Promise.resolve({ "new-search": userId === "user_01" }),
+    );
+
+    expect(
+      await client.getBooleanValue("new-search", false, {
+        targetingKey: "user_01",
+      }),
+    ).toBe(true);
+    expect(
+      await client.getBooleanValue("new-search", false, {
+        targetingKey: "user_02",
+      }),
+    ).toBe(false);
+    expect(await client.getBooleanValue("new-search", true)).toBe(false);
+  });
+
+  it("shares one read between concurrent evaluations of one identity, never between two", async () => {
+    const site = vi.fn<FlagReaders["site"]>(() =>
+      Promise.resolve({ "new-search": false, "meeting-alerts": false }),
+    );
+    const user = vi.fn<FlagReaders["user"]>((userId) =>
+      Promise.resolve({
+        "new-search": userId === "user_01",
+        "meeting-alerts": userId === "user_02",
+      }),
+    );
+    const client = await flagsClient(site, user);
+    const flagsOf = (context: { targetingKey?: string }) =>
+      Promise.all([
+        client.getBooleanValue("new-search", false, context),
+        client.getBooleanValue("meeting-alerts", false, context),
+      ]);
+
+    const answers = await Promise.all([
+      flagsOf({ targetingKey: "user_01" }),
+      flagsOf({ targetingKey: "user_02" }),
+      flagsOf({}),
+    ]);
+
+    expect(answers).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ]);
+    expect(user.mock.calls).toEqual([["user_01"], ["user_02"]]);
+    expect(site).toHaveBeenCalledOnce();
+  });
+
+  it("falls back to the site-wide answers and reports it when a user's read fails", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const failure = new Error("PostHog answered with no flags");
+    const client = await flagsClient(
+      () => Promise.resolve({ "new-search": true }),
+      () => Promise.reject(failure),
+    );
+
+    expect(
+      await client.getBooleanValue("new-search", false, {
+        targetingKey: "user_01",
+      }),
+    ).toBe(true);
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
       "Feature flags could not be evaluated",
       failure,
     );

@@ -1,8 +1,10 @@
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { gunzipSync } from "node:zlib";
 
 import { NextRequest } from "next/server";
+import type * as NextServer from "next/server";
 import {
   afterAll,
   beforeAll,
@@ -54,6 +56,19 @@ vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(store.headers),
 }));
 
+const afterResponse = vi.hoisted((): (() => Promise<void>)[] => []);
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof NextServer>()),
+  after: (task: () => Promise<void>) => {
+    afterResponse.push(task);
+  },
+}));
+
+vi.mock("next/cache", () => ({
+  unstable_cache: <T>(read: () => Promise<T>) => read,
+}));
+
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = {
   ...keys.publicKey.export({ format: "jwk" }),
@@ -102,6 +117,14 @@ const workosUser = {
   locale: null,
 };
 
+const ACCOUNTS_ON = {
+  key: "accounts",
+  enabled: true,
+  variant: null,
+  reason: { code: "condition_match", description: "matched" },
+  metadata: { id: 1, version: 1, payload: null },
+};
+
 interface StubRequest {
   method: string;
   url: string;
@@ -109,6 +132,7 @@ interface StubRequest {
 }
 
 const requests: StubRequest[] = [];
+const reported: unknown[] = [];
 let issuedToken = "";
 let server: Server;
 
@@ -117,15 +141,27 @@ let callback: typeof CallbackRoute.GET;
 
 beforeAll(async () => {
   server = createServer((request, response) => {
-    let body = "";
+    const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => {
-      body += chunk.toString();
+      chunks.push(chunk);
     });
     request.on("end", () => {
+      const sent = Buffer.concat(chunks);
+      if (request.url?.startsWith("/flags/")) {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ flags: { accounts: ACCOUNTS_ON } }));
+        return;
+      }
+      if (request.headers["user-agent"]?.startsWith("posthog-node/")) {
+        reported.push(JSON.parse(gunzipSync(sent).toString()));
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ results: {} }));
+        return;
+      }
       requests.push({
         method: request.method ?? "",
         url: request.url ?? "",
-        body,
+        body: sent.toString(),
       });
       if (request.url === `/sso/jwks/${CLIENT_ID}`) {
         response.writeHead(200, { "content-type": "application/json" });
@@ -160,8 +196,8 @@ beforeAll(async () => {
   vi.stubEnv("WORKOS_API_HOSTNAME", "127.0.0.1");
   vi.stubEnv("WORKOS_API_HTTPS", "false");
   vi.stubEnv("WORKOS_API_PORT", String(port));
-  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", undefined);
-  vi.stubEnv("NEXT_PUBLIC_FEATURE_FLAGS", "accounts");
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", `http://127.0.0.1:${String(port)}`);
   vi.resetModules();
   signIn = (await import("@/app/auth/sign-in/route")).GET;
   callback = (await import("@/app/auth/callback/route")).GET;
@@ -182,6 +218,8 @@ beforeEach(() => {
   store.cookies.clear();
   store.headers = new Headers();
   requests.length = 0;
+  reported.length = 0;
+  afterResponse.length = 0;
 });
 
 async function startSignIn(returnTo: string) {
@@ -204,6 +242,10 @@ async function finishSignIn(state: string, cookieHeader: string) {
       { headers: { cookie: cookieHeader } },
     ),
   );
+}
+
+async function runAfterResponse() {
+  await Promise.all(afterResponse.map((task) => task()));
 }
 
 describe("AuthKit, unmocked", () => {
@@ -288,6 +330,36 @@ describe("AuthKit, unmocked", () => {
     expect(response.headers.get("location")).not.toContain("code-1");
   });
 
+  it("reports who signed in to PostHog, once the response is ready", async () => {
+    const { location, verifiers } = await startSignIn("/");
+    const [name, verifier] = verifiers[0] ?? ["", { value: "" }];
+
+    const response = await finishSignIn(
+      location.searchParams.get("state") ?? "",
+      `${name}=${verifier.value}`,
+    );
+
+    expect(response.status).toBe(307);
+    expect(store.cookies.has("wos-session")).toBe(true);
+    expect(reported).toEqual([]);
+
+    await runAfterResponse();
+
+    expect(reported).toEqual([
+      expect.objectContaining({
+        batch: [
+          expect.objectContaining({
+            event: "$identify",
+            distinct_id: "user_01",
+            properties: expect.objectContaining({
+              $set: { email: EMAIL },
+            }) as unknown,
+          }),
+        ],
+      }),
+    ]);
+  });
+
   it("rejects a callback whose state does not match the verifier cookie, without contacting WorkOS", async () => {
     const first = await startSignIn("/");
     const second = await startSignIn("/");
@@ -304,6 +376,7 @@ describe("AuthKit, unmocked", () => {
     expect(response.status).toBe(400);
     expect(store.cookies.has("wos-session")).toBe(false);
     expect(requests).toEqual([]);
+    expect(afterResponse).toEqual([]);
   });
 
   it("rejects a callback without a verifier cookie", async () => {
@@ -317,5 +390,6 @@ describe("AuthKit, unmocked", () => {
 
     expect(response.status).toBe(400);
     expect(requests).toEqual([]);
+    expect(afterResponse).toEqual([]);
   });
 });

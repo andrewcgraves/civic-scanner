@@ -1,8 +1,9 @@
 import { handleAuth } from "@workos-inc/authkit-nextjs";
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 
 import { getAuthConfig } from "@/lib/auth/config";
 import { isSignInEnabled, notFound } from "@/lib/auth/server";
+import { reportPerson } from "@/lib/posthog/people";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,9 @@ export async function GET(request: NextRequest): Promise<Response> {
   const handler = handleAuth({
     baseURL: config.origin,
     returnPathname: "/",
+    onSuccess: ({ user: { id, email } }) => {
+      after(() => reportPerson({ id, email }));
+    },
     onError: () => signInFailed(),
   });
   return handler(request);

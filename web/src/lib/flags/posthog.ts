@@ -2,6 +2,7 @@ import {
   FlagNotFoundError,
   StandardResolutionReasons,
   TypeMismatchError,
+  type EvaluationContext,
   type Provider,
   type ResolutionDetails,
 } from "@openfeature/server-sdk";
@@ -13,7 +14,12 @@ const REQUEST_TIMEOUT_MS = 500;
 
 export type FlagAnswers = Readonly<Record<string, boolean | string>>;
 
-export type ReadFlagAnswers = () => Promise<FlagAnswers>;
+export type ReadFlagAnswersFor = (distinctId: string) => Promise<FlagAnswers>;
+
+export interface FlagReaders {
+  site: () => Promise<FlagAnswers>;
+  user: ReadFlagAnswersFor;
+}
 
 function reportFailure(error: unknown) {
   console.error("Feature flags could not be evaluated", error);
@@ -22,8 +28,7 @@ function reportFailure(error: unknown) {
 export function askPostHog(options: {
   key: string;
   host: string;
-  distinctId: string;
-}): ReadFlagAnswers {
+}): ReadFlagAnswersFor {
   const client = new PostHog(options.key, {
     host: options.host,
     featureFlagsRequestTimeoutMs: REQUEST_TIMEOUT_MS,
@@ -31,8 +36,8 @@ export function askPostHog(options: {
   });
   client.on("error", reportFailure);
 
-  return async () => {
-    const flags = await client.evaluateFlags(options.distinctId);
+  return async (distinctId) => {
+    const flags = await client.evaluateFlags(distinctId);
     if (flags.keys.length === 0) {
       throw new Error("PostHog answered with no flags");
     }
@@ -51,17 +56,22 @@ export class PostHogProvider implements Provider {
   readonly runsOn = "server";
   readonly metadata = { name: "posthog-all-flags" } as const;
 
-  private readonly read: ReadFlagAnswers;
-  private reading: Promise<FlagAnswers> | undefined;
+  private readonly read: FlagReaders;
+  private readonly reading = new Map<
+    string | undefined,
+    Promise<FlagAnswers>
+  >();
 
-  constructor(read: ReadFlagAnswers) {
+  constructor(read: FlagReaders) {
     this.read = read;
   }
 
   async resolveBooleanEvaluation(
     flagKey: string,
+    _defaultValue: boolean,
+    { targetingKey }: EvaluationContext,
   ): Promise<ResolutionDetails<boolean>> {
-    const answer = (await this.answers())[flagKey];
+    const answer = (await this.answers(targetingKey))[flagKey];
     if (answer === undefined) {
       throw new FlagNotFoundError(`PostHog has no flag '${flagKey}'`);
     }
@@ -75,19 +85,35 @@ export class PostHogProvider implements Provider {
   resolveNumberEvaluation = nonBooleanResolvers.resolveNumberEvaluation;
   resolveObjectEvaluation = nonBooleanResolvers.resolveObjectEvaluation;
 
-  private answers(): Promise<FlagAnswers> {
-    this.reading ??= this.readOrNone().finally(() => {
-      this.reading = undefined;
+  private answers(userId: string | undefined): Promise<FlagAnswers> {
+    const running = this.reading.get(userId);
+    if (running !== undefined) {
+      return running;
+    }
+    const started = (
+      userId === undefined ? this.siteAnswers() : this.userAnswers(userId)
+    ).finally(() => {
+      this.reading.delete(userId);
     });
-    return this.reading;
+    this.reading.set(userId, started);
+    return started;
   }
 
-  private async readOrNone(): Promise<FlagAnswers> {
+  private async siteAnswers(): Promise<FlagAnswers> {
     try {
-      return await this.read();
+      return await this.read.site();
     } catch (error) {
       reportFailure(error);
       return {};
+    }
+  }
+
+  private async userAnswers(userId: string): Promise<FlagAnswers> {
+    try {
+      return await this.read.user(userId);
+    } catch (error) {
+      reportFailure(error);
+      return this.answers(undefined);
     }
   }
 }

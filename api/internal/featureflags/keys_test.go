@@ -45,13 +45,15 @@ func webKeys(t *testing.T) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := regexp.MustCompile(`(?s)FLAG_KEYS = \[(.*?)\]`).FindSubmatch(src)
-	if list == nil {
-		t.Fatal("FLAG_KEYS not found in the web registry")
-	}
 	keys := map[string]bool{}
-	for _, m := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(list[1], -1) {
-		keys[string(m[1])] = true
+	for _, name := range []string{"SITE_FLAG_KEYS", "USER_FLAG_KEYS"} {
+		list := regexp.MustCompile(`(?s)` + name + ` = \[(.*?)\]`).FindSubmatch(src)
+		if list == nil {
+			t.Fatalf("%s not found in the web registry", name)
+		}
+		for _, m := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(list[1], -1) {
+			keys[string(m[1])] = true
+		}
 	}
 	return keys
 }

@@ -46,11 +46,12 @@ Configuration comes from the environment only; nothing loads `.env` files. Copy 
 
 Unfinished work ships dark behind a boolean flag that defaults to off. Both sides use OpenFeature with PostHog in production.
 
-- **Web:** register the key in `web/src/lib/flags/registry.ts`, then use `isFlagEnabled` / `requireFlag` (server) or `useFlag` (client).
+- **Web:** register the key in `web/src/lib/flags/registry.ts`, then use `isFlagEnabled` / `requireFlag` (server) or `useFlag` (client, `SITE_FLAG_KEYS` only).
 - **API and worker:** `featureflags.Enabled(ctx, "key")`.
 - **Locally:** `FEATURE_FLAGS` (API) and `NEXT_PUBLIC_FEATURE_FLAGS` (web) take a comma-separated list, or `*` for all. They are ignored when a PostHog key is set.
 - Create every new flag in PostHog, off.
-- The website reads its flags, all for the `anonymous` identity, through the Next.js data cache, refreshed every 30 seconds and kept when PostHog fails: a switch reaches the public pages within about a minute, without a deploy.
+- Signing in on the website adds the person to PostHog with their WorkOS user id and email. A flag can be targeted at people if it is in `USER_FLAG_KEYS` on the website, or evaluated for a signed-in user by the API.
+- The website's other flags (`SITE_FLAG_KEYS`), and every flag for signed-out visitors, are read for the `anonymous` identity through the Next.js data cache, refreshed every 30 seconds and kept when PostHog fails: a switch reaches the public pages within about a minute, without a deploy.
 
 ## Migrations
 
@@ -87,7 +88,7 @@ railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 
 **Rotating the webhook key.** On `civic-scanner`, move the old `WEBHOOK_SECRET_KEY` to `WEBHOOK_SECRET_KEY_PREVIOUS` and set a new key. Once both services have redeployed, run `railway ssh --service civic-scanner-worker -- /app/worker reseal-webhook-secrets`, then remove `WEBHOOK_SECRET_KEY_PREVIOUS` when it exits 0.
 
-**Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`) to the `paid-plan-granted` flag in PostHog.
+**Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`), or for their email if PostHog lists them as a person, to the `paid-plan-granted` flag in PostHog.
 
 **Queue alerts.** Every 15 minutes the worker logs each River queue's oldest available job age and jobs discarded in the last day, and logs `river queue alert` at error level when a threshold is crossed; set `QUEUE_ALERT_URL` on `civic-scanner-worker` to also POST each alert as JSON.
 

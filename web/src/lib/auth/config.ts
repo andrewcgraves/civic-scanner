@@ -47,6 +47,10 @@ export function workosCookieDomain(): string {
   return trimmed(process.env.WORKOS_COOKIE_DOMAIN);
 }
 
+export function workosCookiePassword(): string {
+  return process.env.WORKOS_COOKIE_PASSWORD ?? "";
+}
+
 export function hasPublicRedirectUri(): boolean {
   const redirectUri = trimmed(process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI);
   return redirectUri !== "" && redirectUriProblem(redirectUri) === undefined;
@@ -54,7 +58,7 @@ export function hasPublicRedirectUri(): boolean {
 
 export function readAuthConfig(): AuthConfig {
   const clientId = trimmed(process.env.WORKOS_CLIENT_ID);
-  const cookiePassword = process.env.WORKOS_COOKIE_PASSWORD ?? "";
+  const cookiePassword = workosCookiePassword();
   const redirectUri = trimmed(process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI);
 
   if (clientId === "" && cookiePassword === "" && redirectUri === "") {

@@ -36,6 +36,7 @@
     "@openfeature/server-sdk": "^1.23.0",
     "@workos-inc/authkit-nextjs": "4.7.0",
     "@workos-inc/node": "12.6.0",
+    "iron-session": "8.0.4",
     "next": "^16.5.3",
     "openapi-fetch": "^0.17.0",
     "posthog-js": "^1.467.13",
