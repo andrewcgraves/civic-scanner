@@ -556,7 +556,7 @@ func classify(detail string) error {
 	case has("cannot allocate memory", "out of memory", "file too large", "memoryerror"):
 		return ErrLimitExceeded
 	case has("not a bot", "confirm you're not a robot"):
-		return ErrBlocked
+		return ErrRefused
 	case has("server returned 5", "server returned 429", "server returned 408", "http error 5", "http error 429", "http error 408",
 		"connection timed out", "timed out", "connection refused", "connection reset", "network is unreachable",
 		"temporary failure in name resolution", "i/o error", "broken pipe"):
