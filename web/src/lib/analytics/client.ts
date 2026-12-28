@@ -37,7 +37,6 @@ const privacyConfig = (host: string): Partial<PostHogConfig> => ({
   capture_exceptions: false,
   disable_session_recording: true,
   disable_surveys: true,
-  disable_product_tours: true,
   disable_conversations: true,
   disable_web_experiments: true,
   disable_external_dependency_loading: true,
