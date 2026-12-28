@@ -24,6 +24,8 @@ const OPEN_CLASS = "after:absolute after:inset-0 after:content-[''] sm:hidden";
 
 const WIDE_ONLY = "max-sm:hidden";
 
+const WIDE_ONLY_ABOVE_SLIDER = `relative z-10 ${WIDE_ONLY}`;
+
 function NowPlaying() {
   const loading = usePlayerState(({ status }) => status === "loading");
   const failed = usePlayerState(({ status }) => status === "failed");
@@ -72,20 +74,28 @@ function OpenDock() {
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] sm:hidden">
           <ProgressLine />
         </div>
-        <div className="relative mx-auto flex h-16 w-full max-w-4xl items-center gap-3 pr-2 pl-3 sm:px-6">
+        <div className="mx-auto flex h-16 w-full max-w-4xl items-center gap-3 pr-2 pl-3 sm:px-6">
           <PlayButton size="dock" />
-          <SkipButton direction="back" size="dock" className={WIDE_ONLY} />
-          <SkipButton direction="forward" size="dock" className={WIDE_ONLY} />
+          <SkipButton
+            direction="back"
+            size="dock"
+            className={WIDE_ONLY_ABOVE_SLIDER}
+          />
+          <SkipButton
+            direction="forward"
+            size="dock"
+            className={WIDE_ONLY_ABOVE_SLIDER}
+          />
           <div className="min-w-0 flex-1">
             <NowPlaying />
           </div>
-          <FollowButton className={WIDE_ONLY} />
-          <SpeedButton size="dock" className={WIDE_ONLY} />
+          <FollowButton className={WIDE_ONLY_ABOVE_SLIDER} />
+          <SpeedButton size="dock" className={WIDE_ONLY_ABOVE_SLIDER} />
           <IconButton
             label="Close player"
             icon="close"
             size="dock"
-            className={WIDE_ONLY}
+            className={WIDE_ONLY_ABOVE_SLIDER}
             onClick={close}
           />
           <IconButton
