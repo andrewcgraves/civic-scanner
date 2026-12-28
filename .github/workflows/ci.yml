@@ -501,6 +501,7 @@ jobs:
         with:
           pattern: "*coverage*"
           path: coverage/current
+          merge-multiple: true
       - name: Download the base branch's coverage
         run: .github/scripts/coverage-baseline.sh coverage/baseline
       - name: Write the comment

@@ -1,7 +1,7 @@
 name: Pull request evidence cleanup
 
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 permissions:
@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   delete-evidence:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

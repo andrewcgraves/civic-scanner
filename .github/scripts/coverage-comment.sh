@@ -83,7 +83,7 @@ baseline_shas() {
   fi
 }
 
-web_now="$current/web-coverage/coverage-summary.json"
+web_now="$current/coverage-summary.json"
 web_before="$baseline/web-coverage/coverage-summary.json"
 
 echo "### Coverage"
@@ -91,9 +91,9 @@ echo
 echo "| | This PR | \`$base_branch\` | Change | Minimum | Status |"
 echo "| --- | --- | --- | --- | --- | --- |"
 row "Go, unit + integration" api-integration \
-  "$(go_total "$current/go-coverage/coverage.total")" "$(go_total "$baseline/go-coverage/coverage.total")" "$go_min"
+  "$(go_total "$current/coverage.total")" "$(go_total "$baseline/go-coverage/coverage.total")" "$go_min"
 row "Go, unit only" api \
-  "$(go_total "$current/go-coverage-unit/coverage.unit.total")" "$(go_total "$baseline/go-coverage-unit/coverage.unit.total")" ""
+  "$(go_total "$current/coverage.unit.total")" "$(go_total "$baseline/go-coverage-unit/coverage.unit.total")" ""
 for metric in lines statements functions branches; do
   row "Web, $metric" web "$(web_metric "$web_now" "$metric")" "$(web_metric "$web_before" "$metric")" "$(web_min "$metric")"
 done
