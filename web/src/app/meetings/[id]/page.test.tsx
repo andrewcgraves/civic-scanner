@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MeetingDetail } from "@/lib/api/client";
+import { fakeAudio } from "@/test-support/audio";
 
 import { AI_NOTE } from "./_components/meeting-sections";
 
@@ -93,6 +94,26 @@ const TWICE: MeetingDetail = {
   ...HELD,
   recordings: [...HELD.recordings, ...HELD.recordings],
 };
+
+const LONG: MeetingDetail = {
+  ...HELD,
+  recordings: HELD.recordings.map((recording) => ({
+    ...recording,
+    transcript: {
+      summary: "The board approved the budget.",
+      segments: [
+        { startMs: 1_000_500, endMs: 1_004_000, text: "Item two." },
+        { startMs: 2000, endMs: 4000, text: "Good morning." },
+        { startMs: -1, endMs: 0, text: "Lost words." },
+        { startMs: 5000, endMs: 6000, text: "  " },
+        { startMs: 9000, endMs: 12_000, text: "Call the roll." },
+        { startMs: 95_000, endMs: 99_000, text: "Item one." },
+      ],
+    },
+  })),
+};
+
+const TWICE_LONG = [...LONG.recordings, ...LONG.recordings];
 
 const NOW = new Date("2027-01-15T12:00:00Z");
 const PASSED = { ...MEETING, startsAt: "2027-01-15T11:59:59Z" };
@@ -428,6 +449,28 @@ describe("MeetingPage", () => {
     ]);
   });
 
+  it.each([
+    ["without audio", LONG],
+    ["with audio", withAudio(LONG)],
+    ["with several recordings", { ...LONG, recordings: TWICE_LONG }],
+  ])("has only links to parts of the page %s", async (_case, meeting) => {
+    HTMLMediaElement.prototype.pause = () => undefined;
+    await renderPage(respondWith(meeting), WITH_AUDIO);
+
+    const targets = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => href.startsWith("#") && href !== "#main");
+    expect(targets).toContain("#transcript-1-2");
+    expect(targets).toContain("#transcript-1-1000");
+    expect(
+      targets.filter(
+        (target) =>
+          document.querySelectorAll(`[id="${target.slice(1)}"]`).length !== 1,
+      ),
+    ).toEqual([]);
+  });
+
   it("has no outline with only the agenda to show", async () => {
     await renderPage();
 
@@ -528,6 +571,41 @@ describe("MeetingPage audio", () => {
       "Play from 0:00",
     );
     expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+  });
+
+  it("plays and marks the sentence that is clicked, in every block", async () => {
+    await renderPage(respondWith(withAudio(LONG)), WITH_AUDIO);
+    const element = document.querySelector("audio");
+    if (element === null) {
+      throw new Error("no audio element");
+    }
+    const player = fakeAudio(element);
+    fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+    act(() => {
+      player.loaded(1004);
+    });
+    const transcript = screen.getByRole("region", { name: "Transcript" });
+
+    for (const [text, seconds] of [
+      ["Item two.", 1000.5],
+      ["Good morning.", 2],
+      ["Item one.", 95],
+      ["Call the roll.", 9],
+    ] as const) {
+      fireEvent.click(within(transcript).getByText(text));
+
+      expect(element.currentTime).toBe(seconds);
+      act(() => {
+        player.reach(seconds);
+      });
+      expect(
+        Array.from(
+          transcript.querySelectorAll("[aria-current]"),
+          (sentence) => sentence.textContent,
+        ),
+      ).toEqual([text]);
+    }
+    expect(within(transcript).getByText("Lost words.")).toBeVisible();
   });
 
   it.each([

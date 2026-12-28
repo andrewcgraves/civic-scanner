@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
 import { ProseText } from "@/components/ui/prose-text";
 import { Section } from "@/components/ui/section";
-import type { MeetingDetail, Recording, Transcript } from "@/lib/api/client";
+import type { MeetingDetail, Recording } from "@/lib/api/client";
 
 import {
   RECORDING_SECTION_ID,
@@ -16,9 +16,11 @@ import {
   recordingId,
   recordingSectionTitle,
   recordingSummaryId,
-  recordingTranscriptId,
 } from "./meeting-sections";
-import { transcriptAnchorPrefix } from "./transcript-blocks";
+import {
+  type MeetingTranscript,
+  recordingTranscript,
+} from "./meeting-transcript";
 import { TranscriptText } from "./transcript-text";
 
 export const COPY = {
@@ -63,27 +65,23 @@ function MissingTranscript({ recording }: { recording: Recording }) {
   );
 }
 
-function SummaryText({ transcript }: { transcript: Transcript }) {
-  if (transcript.summary === null || transcript.summary.trim() === "") {
+function SummaryText({ summary }: { summary: string | null }) {
+  if (summary === null || summary.trim() === "") {
     return (
       <p className="max-w-[65ch] text-ink-muted">{COPY.summaryNotReady}</p>
     );
   }
-  return <ProseText text={transcript.summary} />;
+  return <ProseText text={summary} />;
 }
 
 function RecordingBody({
   recording,
   recordingNumber,
-  recordingLabel,
-  headingLevel,
 }: {
   recording: Recording;
   recordingNumber: number;
-  recordingLabel: string;
-  headingLevel: 3 | 4;
 }) {
-  const { transcript } = recording;
+  const transcript = recordingTranscript(recording, recordingNumber);
   return (
     <>
       <RecordingLink href={recording.sourceUrl} />
@@ -94,22 +92,14 @@ function RecordingBody({
       ) : (
         <>
           <Section
-            level={headingLevel}
+            level={4}
             id={recordingSummaryId(recordingNumber)}
             title="Summary"
           >
-            <SummaryText transcript={transcript} />
+            <SummaryText summary={transcript.summary} />
           </Section>
-          <Section
-            level={headingLevel}
-            id={recordingTranscriptId(recordingNumber)}
-            title="Transcript"
-          >
-            <TranscriptText
-              segments={transcript.segments}
-              anchorPrefix={transcriptAnchorPrefix(recordingNumber)}
-              recordingLabel={recordingLabel}
-            />
+          <Section level={4} id={transcript.sectionId} title="Transcript">
+            <TranscriptText transcript={transcript} />
           </Section>
         </>
       )}
@@ -141,8 +131,6 @@ function SeveralRecordings({ recordings }: { recordings: Recording[] }) {
               <RecordingBody
                 recording={recording}
                 recordingNumber={index + 1}
-                recordingLabel={`recording ${index + 1}`}
-                headingLevel={4}
               />
             </Section>
           </div>
@@ -179,16 +167,6 @@ function content(
   if (others.length > 0) {
     return <SeveralRecordings recordings={meeting.recordings} />;
   }
-  if (first.transcript !== null) {
-    return (
-      <RecordingBody
-        recording={first}
-        recordingNumber={1}
-        recordingLabel="the recording"
-        headingLevel={3}
-      />
-    );
-  }
   return (
     <>
       {first.transcriptUnavailable === true || !isWebUrl(first.sourceUrl) ? (
@@ -219,31 +197,22 @@ export function RecordingSection({
 }
 
 export function WhatHappened({
-  recording,
   transcript,
-  playable = false,
 }: {
-  recording: Recording;
-  transcript: Transcript;
-  playable?: boolean;
+  transcript: MeetingTranscript;
 }) {
   return (
     <>
       <Section id={WHAT_HAPPENED_ID} title="What happened">
-        {isWebUrl(recording.sourceUrl) ? null : (
+        {isWebUrl(transcript.sourceUrl) ? null : (
           <div className="mb-4">
-            <RecordingLink href={recording.sourceUrl} />
+            <RecordingLink href={transcript.sourceUrl} />
           </div>
         )}
-        <SummaryText transcript={transcript} />
+        <SummaryText summary={transcript.summary} />
       </Section>
-      <Section id={recordingTranscriptId(1)} title="Transcript">
-        <TranscriptText
-          segments={transcript.segments}
-          anchorPrefix={transcriptAnchorPrefix(1)}
-          recordingLabel="the recording"
-          playable={playable}
-        />
+      <Section id={transcript.sectionId} title="Transcript">
+        <TranscriptText transcript={transcript} />
       </Section>
     </>
   );

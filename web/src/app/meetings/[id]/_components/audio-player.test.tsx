@@ -14,7 +14,7 @@ import { fakeAudio } from "@/test-support/audio";
 
 import { AudioPlayer } from "./audio-player";
 import { ListenButton } from "./listen-button";
-import { meetingAudio } from "./meeting-audio";
+import { meetingTranscript } from "./meeting-transcript";
 import { WhatHappened } from "./transcript-section";
 
 const TRANSCRIPT = {
@@ -77,11 +77,19 @@ function audioElement(container: HTMLElement): HTMLAudioElement {
   return element;
 }
 
-function renderPlayer(recording = RECORDING) {
-  const audio = meetingAudio(recording);
-  if (audio === null || recording.transcript === null) {
+function playableTranscript(recording: Recording) {
+  const transcript = meetingTranscript(
+    { recordings: [recording] },
+    { transcriptsOn: true, audioOn: true },
+  );
+  if (transcript === null || transcript.audio === null) {
     throw new Error("needs a playable recording");
   }
+  return { transcript, audio: transcript.audio };
+}
+
+function renderPlayer(recording = RECORDING) {
+  const { transcript, audio } = playableTranscript(recording);
   const view = render(
     <AudioPlayer
       audio={audio}
@@ -90,11 +98,7 @@ function renderPlayer(recording = RECORDING) {
     >
       <ListenButton />
       <a href="#summary">Summary</a>
-      <WhatHappened
-        recording={recording}
-        transcript={recording.transcript}
-        playable
-      />
+      <WhatHappened transcript={transcript} />
     </AudioPlayer>,
   );
   const player = fakeAudio(audioElement(view.container));
@@ -328,20 +332,13 @@ describe("the transcript", () => {
   );
 
   it("does not render the transcript again while the same sentence goes on", () => {
-    const audio = meetingAudio(RECORDING);
+    const { transcript, audio } = playableTranscript(RECORDING);
     const onRender = vi.fn();
-    if (audio === null) {
-      throw new Error("needs a playable recording");
-    }
     const { container } = render(
       <AudioPlayer audio={audio} agencyName="Metrolink" title="Board">
         <ListenButton />
         <Profiler id="transcript" onRender={onRender}>
-          <WhatHappened
-            recording={RECORDING}
-            transcript={TRANSCRIPT}
-            playable
-          />
+          <WhatHappened transcript={transcript} />
         </Profiler>
       </AudioPlayer>,
     );

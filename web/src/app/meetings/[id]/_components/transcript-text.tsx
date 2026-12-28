@@ -1,10 +1,9 @@
 import { LINK_CLASS } from "@/components/ui/link-styles";
 import { Offset } from "@/components/ui/date-time";
 import { Notice } from "@/components/ui/notice";
-import type { TranscriptSegment } from "@/lib/api/client";
 
+import type { MeetingTranscript } from "./meeting-transcript";
 import { PlayableBlock, PlayableBlocks } from "./playable-transcript";
-import { layoutTranscript } from "./transcript-blocks";
 import {
   BLOCK_CLASS,
   BLOCK_TEXT_CLASS,
@@ -15,17 +14,11 @@ export const TRANSCRIPT_EMPTY =
   "This transcript has no text. The recording may have no speech, or the transcription found none.";
 
 export function TranscriptText({
-  segments,
-  anchorPrefix,
-  recordingLabel,
-  playable = false,
+  transcript,
 }: {
-  segments: readonly TranscriptSegment[];
-  anchorPrefix: string;
-  recordingLabel: string;
-  playable?: boolean;
+  transcript: MeetingTranscript;
 }) {
-  const { blocks, untimed, jumps } = layoutTranscript(segments, anchorPrefix);
+  const { label, blocks, untimed, jumps, audio } = transcript;
 
   if (blocks.length === 0 && untimed === null) {
     return <Notice>{TRANSCRIPT_EMPTY}</Notice>;
@@ -42,10 +35,7 @@ export function TranscriptText({
   return (
     <div>
       {jumps.length === 0 ? null : (
-        <nav
-          aria-label={`Jump to a time in ${recordingLabel}`}
-          className="mb-4 t-small"
-        >
+        <nav aria-label={`Jump to a time in ${label}`} className="mb-4 t-small">
           <p className="mb-1 text-ink-muted">Jump to</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {jumps.map((jump) => (
@@ -58,7 +48,7 @@ export function TranscriptText({
           </ul>
         </nav>
       )}
-      {playable ? (
+      {audio !== null ? (
         <PlayableBlocks className={BLOCKS_CLASS}>
           {blocks.map((block) => (
             <PlayableBlock

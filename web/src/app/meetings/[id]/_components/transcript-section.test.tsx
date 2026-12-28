@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
 import type { MeetingDetail, MeetingStatus, Recording } from "@/lib/api/client";
 
+import { meetingTranscript } from "./meeting-transcript";
 import { COPY, RecordingSection, WhatHappened } from "./transcript-section";
 import { TRANSCRIPT_EMPTY } from "./transcript-text";
 
@@ -58,12 +59,14 @@ function show(
 }
 
 function showWhatHappened(recording: Recording) {
-  if (recording.transcript === null) {
+  const transcript = meetingTranscript(meeting("held", [recording]), {
+    transcriptsOn: true,
+    audioOn: false,
+  });
+  if (transcript === null) {
     throw new Error("needs a transcript");
   }
-  return render(
-    <WhatHappened recording={recording} transcript={recording.transcript} />,
-  );
+  return render(<WhatHappened transcript={transcript} />);
 }
 
 describe("RecordingSection", () => {
@@ -147,16 +150,6 @@ describe("RecordingSection", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText(COPY.recordingNotWeb)).toBeVisible();
     expect(screen.getByText(COPY.transcriptNotReady)).toBeVisible();
-  });
-
-  it("shows a single transcribed recording in full if it is ever given one", async () => {
-    await show(meeting("held", [transcribed("Part one summary.")]));
-
-    expect(screen.getByRole("region", { name: "Summary" })).toHaveAttribute(
-      "id",
-      "recording-1-summary",
-    );
-    expect(screen.getByText("Part one summary.")).toBeVisible();
   });
 
   it("gives each of several recordings its own labelled block", async () => {
