@@ -125,6 +125,17 @@ describe("isMeetingDetail", () => {
     );
   });
 
+  it("accepts a recording with a stored audio path", () => {
+    const [recording] = DETAIL.recordings;
+
+    expect(
+      isMeetingDetail({
+        ...DETAIL,
+        recordings: [{ ...recording, audioPath: "/recordings/r1/audio" }],
+      }),
+    ).toBe(true);
+  });
+
   it.each([
     ["no agency", { ...DETAIL, agency: null }],
     ["bad meeting fields", { ...DETAIL, startsAt: "not a date" }],
@@ -143,6 +154,13 @@ describe("isMeetingDetail", () => {
     ["agenda change note", { ...DETAIL, agenda: { ...AGENDA, changeNote: 1 } }],
     ["agenda date", { ...DETAIL, agenda: { ...AGENDA, foundAt: "x" } }],
     ["recording source", { ...DETAIL, recordings: [{ transcript: null }] }],
+    [
+      "recording audio path",
+      {
+        ...DETAIL,
+        recordings: [{ sourceUrl: "x", transcript: null, audioPath: null }],
+      },
+    ],
     [
       "transcript summary",
       {

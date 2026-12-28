@@ -167,6 +167,25 @@ func getRecording(ctx context.Context, q querier, id uuid.UUID) (Recording, erro
 	return r, nil
 }
 
+const liveRecordingAudioSQL = `
+SELECT r.audio_key, r.audio_expires_at
+FROM recordings r
+JOIN meetings m ON m.id = r.meeting_id
+JOIN agencies a ON a.id = m.agency_id
+WHERE r.id = $1 AND a.status = $2 AND r.audio_key IS NOT NULL`
+
+func (s *Store) GetLiveRecordingAudio(ctx context.Context, recordingID uuid.UUID) (RecordingAudio, error) {
+	var audio RecordingAudio
+	err := s.pool.QueryRow(ctx, liveRecordingAudioSQL, recordingID, AgencyStatusLive).Scan(&audio.Key, &audio.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return RecordingAudio{}, fmt.Errorf("get live recording audio: recording %s: %w", recordingID, ErrNotFound)
+	}
+	if err != nil {
+		return RecordingAudio{}, fmt.Errorf("get live recording audio: %w", err)
+	}
+	return audio, nil
+}
+
 func (s *Store) ListRecordings(ctx context.Context, meetingID uuid.UUID) ([]Recording, error) {
 	return queryRecordings(ctx, s.pool, "list recordings",
 		`SELECT `+recordingColumns+` FROM recordings WHERE meeting_id = $1 ORDER BY seq`, meetingID)

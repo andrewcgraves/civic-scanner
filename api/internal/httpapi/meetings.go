@@ -21,10 +21,10 @@ func (h *Handler) GetMeeting(ctx context.Context, req v1.GetMeetingRequestObject
 		h.logger.ErrorContext(ctx, "get meeting failed", "meeting_id", req.Id, "error", err)
 		return v1.GetMeetingdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
-	return v1.GetMeeting200JSONResponse(apiMeetingDetail(detail)), nil
+	return v1.GetMeeting200JSONResponse(h.apiMeetingDetail(detail)), nil
 }
 
-func apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
+func (h *Handler) apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
 	m := d.Meeting
 	out := v1.MeetingDetail{
 		Id:         m.ID,
@@ -53,7 +53,12 @@ func apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
 		}
 	}
 	for _, r := range d.Recordings {
-		out.Recordings = append(out.Recordings, v1.Recording{SourceUrl: r.Recording.SourceURL, FoundAt: utcTime(r.Recording.CreatedAt), Transcript: apiTranscript(r.Transcript)})
+		out.Recordings = append(out.Recordings, v1.Recording{
+			SourceUrl:  r.Recording.SourceURL,
+			FoundAt:    utcTime(r.Recording.CreatedAt),
+			Transcript: apiTranscript(r.Transcript),
+			AudioPath:  h.recordingAudioPath(r.Recording),
+		})
 	}
 	return out
 }

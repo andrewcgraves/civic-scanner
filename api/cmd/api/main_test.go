@@ -37,6 +37,19 @@ func TestRunRefusesAMalformedStripeKey(t *testing.T) {
 	}
 }
 
+func TestRunRefusesIncompleteStorage(t *testing.T) {
+	t.Setenv("DATABASE_URL", unreachableDatabaseURL)
+	t.Setenv("LOG_LEVEL", "error")
+	t.Setenv("STORAGE_ENDPOINT", "https://storage.example.com")
+	t.Setenv("STORAGE_BUCKET", "audio")
+	t.Setenv("STORAGE_ACCESS_KEY_ID", "")
+	t.Setenv("STORAGE_SECRET_ACCESS_KEY", "")
+	err := run(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "STORAGE_ACCESS_KEY_ID") {
+		t.Fatalf("run() = %v, want the storage settings error before the database", err)
+	}
+}
+
 func TestRunFailsWhenDatabaseUnreachable(t *testing.T) {
 	t.Setenv("DATABASE_URL", unreachableDatabaseURL)
 	t.Setenv("LOG_LEVEL", "error")

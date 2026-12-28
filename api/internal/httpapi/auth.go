@@ -32,7 +32,7 @@ var (
 	authUnavailable   = v1.AuthUnavailableJSONResponse{Body: v1.Error{Code: "auth_unavailable", Message: "sign-in cannot be checked right now, try again shortly"}}
 )
 
-var privateOperations = map[string]bool{
+var noStoreOperations = map[string]bool{
 	"GetMe":                        true,
 	"CreateCheckoutSession":        true,
 	"CreateBillingPortalSession":   true,
@@ -40,10 +40,11 @@ var privateOperations = map[string]bool{
 	"ListPendingAgencySubmissions": true,
 	"ApproveAgencySubmission":      true,
 	"RejectAgencySubmission":       true,
+	"GetRecordingAudio":            true,
 }
 
 func noStore(f v1.StrictHandlerFunc, operationID string) v1.StrictHandlerFunc {
-	if !privateOperations[operationID] {
+	if !noStoreOperations[operationID] {
 		return f
 	}
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {

@@ -4,10 +4,17 @@ export const BLOCK_MS = 60_000;
 const JUMP_INTERVAL_MS = 15 * 60_000;
 export const MAX_OFFSET_MS = 24 * 60 * 60_000;
 
+export interface Sentence {
+  startMs: number;
+  text: string;
+}
+
 interface TimedBlock {
   startMs: number;
   id: string;
   text: string;
+  firstSentence: number;
+  sentences: Sentence[];
 }
 
 export interface TranscriptLayout {
@@ -28,8 +35,12 @@ function isUsableOffset(ms: number): boolean {
   return Number.isFinite(ms) && ms >= 0 && ms <= MAX_OFFSET_MS;
 }
 
+function collapseSpace(text: string): string {
+  return text.replace(/\s+/g, " ");
+}
+
 function joinText(parts: string[]): string {
-  return parts.join(" ").replace(/\s+/g, " ");
+  return collapseSpace(parts.join(" "));
 }
 
 export function layoutTranscript(
@@ -50,23 +61,34 @@ export function layoutTranscript(
     .filter((segment) => !isUsableOffset(segment.startMs))
     .map((segment) => segment.text);
 
-  const groups: { startMs: number; parts: string[] }[] = [];
-  for (const segment of timed) {
+  const groups: Pick<TimedBlock, "startMs" | "firstSentence" | "sentences">[] =
+    [];
+  for (const [index, segment] of timed.entries()) {
+    const sentence = {
+      startMs: segment.startMs,
+      text: collapseSpace(segment.text),
+    };
     const current = groups.at(-1);
     if (
       current === undefined ||
       segment.startMs >= current.startMs + BLOCK_MS
     ) {
-      groups.push({ startMs: segment.startMs, parts: [segment.text] });
+      groups.push({
+        startMs: segment.startMs,
+        firstSentence: index,
+        sentences: [sentence],
+      });
     } else {
-      current.parts.push(segment.text);
+      current.sentences.push(sentence);
     }
   }
 
   const blocks = groups.map((group) => ({
     startMs: group.startMs,
     id: blockId(prefix, group.startMs),
-    text: joinText(group.parts),
+    text: joinText(group.sentences.map((sentence) => sentence.text)),
+    firstSentence: group.firstSentence,
+    sentences: group.sentences,
   }));
 
   const jumps: TimedBlock[] = [];

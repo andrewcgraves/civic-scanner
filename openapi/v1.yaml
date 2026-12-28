@@ -291,6 +291,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /recordings/{id}/audio:
+    get:
+      operationId: getRecordingAudio
+      summary: Play a recording's stored audio
+      description: >-
+        Redirects to a temporary link to this service's stored MP3 of the
+        recording, the file its transcript was made from, so transcript
+        offsets match it. The link accepts range requests and expires after 12
+        hours; ask here again for a new one. An unknown id, a recording of an
+        agency that is not live and a recording with no stored audio all
+        return the same 404; an id that is not a UUID is a 400
+        (`invalid_parameter`).
+      tags: [meetings]
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The recording's id.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "302":
+          description: The audio is at the `Location` address.
+          headers:
+            Location:
+              description: The temporary link to the audio.
+              schema:
+                type: string
+                format: uri
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        default:
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /me:
     get:
       operationId: getMe
@@ -1816,6 +1861,13 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/Transcript"
+        audioPath:
+          type: string
+          description: >-
+            Path of this service's stored copy of the recording's audio,
+            relative to the API's base URL. Absent when there is no stored
+            copy: it is not downloaded yet, or it was deleted by retention.
+          example: /recordings/6f1c2a52-3c1e-4d8e-9b55-0a7c1d2e3f40/audio
     Transcript:
       type: object
       required: [summary, segments]

@@ -128,6 +128,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/recordings/{id}/audio": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Play a recording's stored audio
+     * @description Redirects to a temporary link to this service's stored MP3 of the recording, the file its transcript was made from, so transcript offsets match it. The link accepts range requests and expires after 12 hours; ask here again for a new one. An unknown id, a recording of an agency that is not live and a recording with no stored audio all return the same 404; an id that is not a UUID is a 400 (`invalid_parameter`).
+     */
+    get: operations["getRecordingAudio"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/me": {
     parameters: {
       query?: never;
@@ -559,6 +579,11 @@ export interface components {
       foundAt?: string;
       /** @description The recording's transcript. Null until it is ready. */
       transcript: components["schemas"]["Transcript"] | null;
+      /**
+       * @description Path of this service's stored copy of the recording's audio, relative to the API's base URL. Absent when there is no stored copy: it is not downloaded yet, or it was deleted by retention.
+       * @example /recordings/6f1c2a52-3c1e-4d8e-9b55-0a7c1d2e3f40/audio
+       */
+      audioPath?: string;
     };
     Transcript: {
       /** @description AI summary of the transcript. Null until it is written. */
@@ -1506,6 +1531,42 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["MeetingDetail"];
         };
+      };
+      400: components["responses"]["BadRequest"];
+      404: components["responses"]["NotFound"];
+      405: components["responses"]["MethodNotAllowed"];
+      429: components["responses"]["RateLimited"];
+      /** @description Unexpected error. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  getRecordingAudio: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The recording's id. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The audio is at the `Location` address. */
+      302: {
+        headers: {
+          /** @description The temporary link to the audio. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       400: components["responses"]["BadRequest"];
       404: components["responses"]["NotFound"];

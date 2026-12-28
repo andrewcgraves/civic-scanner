@@ -15,7 +15,10 @@ import { isFlagEnabled, requireFlag } from "@/lib/flags/server";
 import { routes } from "@/lib/routes";
 
 import { AgendaSection } from "./_components/agenda-section";
+import { AudioPlayer } from "./_components/audio-player";
+import { ListenButton } from "./_components/listen-button";
 import { MeetingLinks } from "./_components/meeting-links";
+import { meetingAudio } from "./_components/meeting-audio";
 import { meetingOutline } from "./_components/meeting-outline";
 import { aiNote, transcribedRecording } from "./_components/meeting-sections";
 import { meetingTimeline } from "./_components/meeting-timeline";
@@ -91,10 +94,11 @@ function breadcrumbFor(
 export default async function MeetingPage({ params }: MeetingPageProps) {
   await requireFlag("meeting-pages");
   const { id } = await params;
-  const [meeting, agencyPagesOn, transcriptsOn] = await Promise.all([
+  const [meeting, agencyPagesOn, transcriptsOn, audioOn] = await Promise.all([
     loadMeeting(id),
     isFlagEnabled("agency-pages"),
     isFlagEnabled("meeting-transcripts"),
+    isFlagEnabled("meeting-audio"),
   ]);
 
   if (!meeting.ok) {
@@ -115,7 +119,8 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
   const showOutline = outline.length > 1;
   const transcribed = transcribedRecording(data, transcriptsOn);
   const note = aiNote(data, transcriptsOn);
-  return (
+  const audio = audioOn ? meetingAudio(transcribed) : null;
+  const content = (
     <>
       <PageHeader
         title={data.title}
@@ -128,7 +133,11 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
                 steps={meetingTimeline(data, display, transcriptsOn)}
               />
             </div>
-            <MeetingLinks meeting={data} transcriptsOn={transcriptsOn} />
+            <MeetingLinks
+              meeting={data}
+              transcriptsOn={transcriptsOn}
+              {...(audio === null ? {} : { listen: <ListenButton /> })}
+            />
             {note === null ? null : (
               <p className="max-w-[70ch] t-small text-ink-muted">{note}</p>
             )}
@@ -179,6 +188,7 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
               <WhatHappened
                 recording={transcribed}
                 transcript={transcribed.transcript}
+                playable={audio !== null}
               />
               {data.agenda === null ? null : (
                 <AgendaSection
@@ -198,5 +208,17 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
         ) : null}
       </div>
     </>
+  );
+  return audio === null ? (
+    content
+  ) : (
+    <AudioPlayer
+      key={data.id}
+      audio={audio}
+      agencyName={data.agency.name}
+      title={data.title}
+    >
+      {content}
+    </AudioPlayer>
   );
 }

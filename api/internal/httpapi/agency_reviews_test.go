@@ -268,8 +268,8 @@ func TestReviewRoutesMethods(t *testing.T) {
 
 func TestReviewOperationsArePrivate(t *testing.T) {
 	for _, op := range []string{"ListPendingAgencySubmissions", "ApproveAgencySubmission", "RejectAgencySubmission"} {
-		if !privateOperations[op] {
-			t.Errorf("%s is not in privateOperations", op)
+		if !noStoreOperations[op] {
+			t.Errorf("%s is not in noStoreOperations", op)
 		}
 		if _, ok := adminOperations[op]; !ok {
 			t.Errorf("%s is not in adminOperations", op)

@@ -492,3 +492,60 @@ func TestRecordingReadsAndWritesFailOnClosedPool(t *testing.T) {
 		}
 	}
 }
+
+func TestGetLiveRecordingAudio(t *testing.T) {
+	ctx := t.Context()
+	pool := testdb.Pool(t)
+	s := store.New(pool)
+	liveMeeting := seedLiveMeeting(t, pool, "store-test-live-audio")
+	addRecording := func(meetingID uuid.UUID, name string) store.Recording {
+		t.Helper()
+		r, _, err := s.UpsertRecording(ctx, recordingInput(meetingID, name))
+		if err != nil {
+			t.Fatalf("UpsertRecording: %v", err)
+		}
+		return r
+	}
+	addAudio := func(r store.Recording) store.RecordingAudio {
+		t.Helper()
+		audio := store.RecordingAudio{Key: "recordings/" + r.ID.String() + ".mp3", ExpiresAt: time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC)}
+		if _, err := s.SetRecordingAudio(ctx, r.ID, audio); err != nil {
+			t.Fatalf("SetRecordingAudio: %v", err)
+		}
+		return audio
+	}
+
+	stored := addRecording(liveMeeting, "stored")
+	want := addAudio(stored)
+	got, err := s.GetLiveRecordingAudio(ctx, stored.ID)
+	if err != nil || got.Key != want.Key || !got.ExpiresAt.Equal(want.ExpiresAt) {
+		t.Errorf("GetLiveRecordingAudio = %+v, %v; want %+v", got, err, want)
+	}
+
+	notDownloaded := addRecording(liveMeeting, "not-downloaded")
+	deleted := addRecording(liveMeeting, "deleted")
+	if _, err := s.MarkRecordingAudioDeleted(ctx, deleted.ID, addAudio(deleted).Key); err != nil {
+		t.Fatalf("MarkRecordingAudioDeleted: %v", err)
+	}
+	notLive := seedRecording(t, pool, "store-test-pending-audio")
+	addAudio(notLive)
+
+	for name, id := range map[string]uuid.UUID{"unknown": uuid.New(), "not downloaded": notDownloaded.ID, "deleted": deleted.ID, "agency not live": notLive.ID} {
+		if _, err := s.GetLiveRecordingAudio(ctx, id); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s: err = %v, want ErrNotFound", name, err)
+		}
+	}
+}
+
+func TestGetLiveRecordingAudioFailsOnClosedPool(t *testing.T) {
+	pool, err := store.Open(t.Context(), testdb.URL(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+
+	_, err = store.New(pool).GetLiveRecordingAudio(t.Context(), uuid.New())
+	if err == nil || errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("err = %v, want an error that is not ErrNotFound", err)
+	}
+}
