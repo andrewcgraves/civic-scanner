@@ -1,5 +1,5 @@
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
-import type { Agenda, MeetingDetail, Recording } from "@/lib/api/client";
+import type { Agenda, MeetingDetail } from "@/lib/api/client";
 
 export const AGENDA_SECTION_ID = "agenda";
 export const AGENDA_CHANGES_ID = "agenda-changes";
@@ -12,10 +12,6 @@ export function recordingId(recordingNumber: number): string {
 
 export function recordingSummaryId(recordingNumber: number): string {
   return `${recordingId(recordingNumber)}-summary`;
-}
-
-export function recordingTranscriptId(recordingNumber: number): string {
-  return `${recordingId(recordingNumber)}-transcript`;
 }
 
 export function hasChangeSection(agenda: Agenda): boolean {
@@ -33,17 +29,6 @@ export function recordingSectionTitle(meeting: MeetingDetail): string {
   return meeting.recordings.length > 1
     ? "Recordings and transcripts"
     : "Recording and transcript";
-}
-
-export function transcribedRecording(
-  meeting: MeetingDetail,
-  transcriptsOn: boolean,
-): Recording | null {
-  const [only, ...others] = meeting.recordings;
-  if (!transcriptsOn || only === undefined || others.length > 0) {
-    return null;
-  }
-  return only.transcript === null ? null : only;
 }
 
 function hasAiText(meeting: MeetingDetail, transcriptsOn: boolean) {

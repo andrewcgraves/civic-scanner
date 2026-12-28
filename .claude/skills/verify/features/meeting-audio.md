@@ -2,7 +2,7 @@
 covers:
   - web/src/app/meetings/[id]/_components/audio-*
   - web/src/app/meetings/[id]/_components/listen-button.tsx
-  - web/src/app/meetings/[id]/_components/meeting-audio.ts
+  - web/src/app/meetings/[id]/_components/meeting-transcript.ts
   - web/src/app/meetings/[id]/_components/playable-transcript.tsx
   - web/src/app/meetings/[id]/_components/playback-position.ts
   - web/src/app/meetings/[id]/_components/player-*

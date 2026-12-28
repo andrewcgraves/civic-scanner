@@ -6,7 +6,7 @@ import {
 } from "react";
 
 import type { AudioPlayerState, AudioPlayerStore } from "./audio-player-store";
-import type { Sentence } from "./transcript-blocks";
+import type { Sentence } from "./meeting-transcript";
 
 export interface AudioPlayerValue {
   store: AudioPlayerStore;

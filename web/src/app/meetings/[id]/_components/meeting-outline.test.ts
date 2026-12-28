@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
 import type { MeetingDetail, Recording } from "@/lib/api/client";
 
 import { meetingOutline, outlineIds, outlineTrail } from "./meeting-outline";
+import { meetingTranscript } from "./meeting-transcript";
 
 const AGENDA = {
   version: 1,
@@ -46,9 +48,20 @@ function transcribed(minutes: number[]): Recording {
   };
 }
 
+function outlineOf(
+  detail: MeetingDetail,
+  display: MeetingDisplayKind,
+  transcriptsOn: boolean,
+) {
+  return meetingOutline(detail, display, {
+    transcript: meetingTranscript(detail, { transcriptsOn, audioOn: false }),
+    transcriptsOn,
+  });
+}
+
 describe("meetingOutline", () => {
   it("lists only the agenda when transcripts are off", () => {
-    const outline = meetingOutline(
+    const outline = outlineOf(
       meeting({ recordings: [transcribed([0])] }),
       "held",
       false,
@@ -60,7 +73,7 @@ describe("meetingOutline", () => {
   });
 
   it("has no agenda parts before an agenda is found", () => {
-    const [agenda] = meetingOutline(meeting({ agenda: null }), "held", true);
+    const [agenda] = outlineOf(meeting({ agenda: null }), "held", true);
 
     expect(agenda).toEqual({
       id: "agenda",
@@ -74,7 +87,7 @@ describe("meetingOutline", () => {
     ["a change note", { changeNote: "Item 14 was added." }],
     ["a later version", { version: 2 }],
   ])("lists what changed for %s", (_name, change) => {
-    const [agenda] = meetingOutline(
+    const [agenda] = outlineOf(
       meeting({ agenda: { ...AGENDA, ...change } }),
       "held",
       false,
@@ -84,7 +97,7 @@ describe("meetingOutline", () => {
   });
 
   it("puts what happened and the transcript first, then the agenda, once one recording has a transcript", () => {
-    const outline = meetingOutline(
+    const outline = outlineOf(
       meeting({
         agenda: { ...AGENDA, version: 2 },
         recordings: [transcribed([0, 5, 16, 31, 47])],
@@ -108,7 +121,7 @@ describe("meetingOutline", () => {
   });
 
   it("leaves the agenda out after the recording when there is none", () => {
-    const outline = meetingOutline(
+    const outline = outlineOf(
       meeting({ agenda: null, recordings: [transcribed([0])] }),
       "held",
       true,
@@ -121,7 +134,7 @@ describe("meetingOutline", () => {
   });
 
   it("has no recording parts while the transcript is not ready", () => {
-    const [, recording] = meetingOutline(
+    const [, recording] = outlineOf(
       meeting({
         recordings: [{ sourceUrl: "https://x.test/1", transcript: null }],
       }),
@@ -133,7 +146,7 @@ describe("meetingOutline", () => {
   });
 
   it("lists each of several recordings", () => {
-    const [, recordings] = meetingOutline(
+    const [, recordings] = outlineOf(
       meeting({ recordings: [transcribed([0]), transcribed([0])] }),
       "held",
       true,
@@ -147,20 +160,20 @@ describe("meetingOutline", () => {
   });
 
   it("lists the recording section with no recording yet", () => {
-    const outline = meetingOutline(meeting(), "scheduled", true);
+    const outline = outlineOf(meeting(), "scheduled", true);
 
     expect(outline.map((item) => item.id)).toEqual(["agenda", "transcript"]);
   });
 
   it("leaves out the recording section of a cancelled meeting without recordings", () => {
-    const outline = meetingOutline(meeting(), "cancelled", true);
+    const outline = outlineOf(meeting(), "cancelled", true);
 
     expect(outline.map((item) => item.id)).toEqual(["agenda"]);
   });
 });
 
 describe("outlineIds and outlineTrail", () => {
-  const outline = meetingOutline(
+  const outline = outlineOf(
     meeting({
       agenda: { ...AGENDA, version: 2 },
       recordings: [transcribed([0]), transcribed([0])],
@@ -168,7 +181,7 @@ describe("outlineIds and outlineTrail", () => {
     "held",
     true,
   );
-  const recordingFirst = meetingOutline(
+  const recordingFirst = outlineOf(
     meeting({ recordings: [transcribed([0, 16])] }),
     "held",
     true,
