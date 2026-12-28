@@ -54,6 +54,7 @@ const meeting: fc.Arbitrary<MeetingDetail> = fc.record(
               ),
             }),
           ),
+          transcriptUnavailable: fc.boolean(),
         },
         { requiredKeys: ["sourceUrl", "transcript"] },
       ),

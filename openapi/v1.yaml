@@ -1861,6 +1861,9 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/Transcript"
+        transcriptUnavailable:
+          type: boolean
+          description: True when the recording's host refuses this service's download, so no transcript is expected. Absent otherwise.
         audioPath:
           type: string
           description: >-

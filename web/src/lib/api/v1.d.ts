@@ -579,6 +579,8 @@ export interface components {
       foundAt?: string;
       /** @description The recording's transcript. Null until it is ready. */
       transcript: components["schemas"]["Transcript"] | null;
+      /** @description True when the recording's host refuses this service's download, so no transcript is expected. Absent otherwise. */
+      transcriptUnavailable?: boolean;
       /**
        * @description Path of this service's stored copy of the recording's audio, relative to the API's base URL. Absent when there is no stored copy: it is not downloaded yet, or it was deleted by retention.
        * @example /recordings/6f1c2a52-3c1e-4d8e-9b55-0a7c1d2e3f40/audio

@@ -26,15 +26,15 @@ An agency's page shows its upcoming meetings and past meetings, with links to th
 
 Preconditions:
 
-- Baseline seed: three `la-metro` meetings, none for `metrolink`.
+- Baseline seed: four `la-metro` meetings, none for `metrolink`.
 
 - **Open from the list.** On the home page, click the `link` with `href="/agencies/la-metro"`. The tab title becomes `LA Metro | Agendawire`, with the heading "LA Metro" and a breadcrumb `Agencies › LA Metro`.
 - **Upcoming.** `list "Upcoming meetings"` has two links: `href="/meetings/66666666-6666-4666-8666-666666666666"` with "Verify Seed Cancelled Workshop" and "Cancelled", then `href="/meetings/11111111-1111-4111-8111-111111111111"` with "Verify Seed Board Meeting" and "Scheduled".
-- **Past.** `list "Past meetings"` has one link, `href="/meetings/22222222-2222-4222-8222-222222222222"`, with the text "Verify Seed Past Committee Meeting" and "Held".
+- **Past.** `list "Past meetings"` has two links: `href="/meetings/22222222-2222-4222-8222-222222222222"` with "Verify Seed Past Committee Meeting" and "Held", then `href="/meetings/77777777-7777-4777-8777-777777777777"` with "Verify Seed Blocked Recording Meeting" and "Held".
 - **Links.** `link "Agency website"` has `href="https://www.metro.net"`, and `link "RSS feed"` has `href="/agencies/la-metro/feed.xml"`.
 - **Empty agency.** `civic-verify fetch <run-id> web /agencies/metrolink metrolink` returns 200, and the body contains `Meetings for this agency are not tracked yet.`
 - **Unknown slug.** `civic-verify fetch <run-id> web /agencies/no-such-agency unknown-agency` returns 404.
-- **Second view.** `civic-verify fetch <run-id> api /agencies/la-metro/meetings api-la-metro-meetings` lists all three seed ids.
+- **Second view.** `civic-verify fetch <run-id> api /agencies/la-metro/meetings api-la-metro-meetings` lists all four seed ids.
 
 ## Explore
 

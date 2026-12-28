@@ -46,6 +46,11 @@ const DETAIL = {
   recordings: [
     { sourceUrl: "https://example.org/r1", transcript: null },
     {
+      sourceUrl: "https://example.org/r3",
+      transcript: null,
+      transcriptUnavailable: true,
+    },
+    {
       sourceUrl: "https://example.org/r2",
       transcript: {
         summary: "Said things.",
@@ -176,6 +181,15 @@ describe("isMeetingDetail", () => {
         ...DETAIL,
         recordings: [
           { sourceUrl: "x", transcript: { summary: null, segments: [null] } },
+        ],
+      },
+    ],
+    [
+      "transcript unavailable text",
+      {
+        ...DETAIL,
+        recordings: [
+          { sourceUrl: "x", transcript: null, transcriptUnavailable: "true" },
         ],
       },
     ],

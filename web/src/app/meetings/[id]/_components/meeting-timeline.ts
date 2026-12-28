@@ -134,15 +134,24 @@ function recordingSteps(
     true,
     first.foundAt ?? null,
   );
-  const ready = recordings.every((r) => r.transcript !== null);
-  const transcriptStep = ready
-    ? step(
-        "transcript",
-        transcriptLabel(recordings),
-        true,
-        latest(recordings.map((r) => r.transcript?.readyAt)),
-      )
-    : step("transcript", "Transcript", false, null, "Being made");
+  const missing = recordings.filter((r) => r.transcript === null);
+  const transcriptStep =
+    missing.length === 0
+      ? step(
+          "transcript",
+          transcriptLabel(recordings),
+          true,
+          latest(recordings.map((r) => r.transcript?.readyAt)),
+        )
+      : step(
+          "transcript",
+          "Transcript",
+          false,
+          null,
+          missing.every((r) => r.transcriptUnavailable === true)
+            ? "Not available"
+            : "Being made",
+        );
   return [recordingStep, transcriptStep];
 }
 

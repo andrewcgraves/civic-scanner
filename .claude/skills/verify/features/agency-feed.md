@@ -22,7 +22,7 @@ Each agency page links an RSS feed of what happened at its meetings: agendas pub
 
 Preconditions:
 
-- Baseline seed: one `agenda_published` event, for meeting `11111111-1111-4111-8111-111111111111`. The past meeting has no events.
+- Baseline seed: one `agenda_published` event, for meeting `11111111-1111-4111-8111-111111111111`. The other meetings have no events.
 
 - **Find the link.** On `/agencies/la-metro`, `read_page` shows `link "RSS feed"` with `href="/agencies/la-metro/feed.xml"` and `type="application/rss+xml"`. The page head has `<link rel="alternate" type="application/rss+xml" href="/agencies/la-metro/feed.xml" title="LA Metro meetings"/>`.
 - **Fetch the feed.** `civic-verify fetch <run-id> web /agencies/la-metro/feed.xml feed` returns 200. `feed.headers` has `content-type: application/rss+xml; charset=utf-8`, and `feed.body` has `<title>LA Metro meetings</title>` and exactly one `<item>`, titled `Agenda posted: Verify Seed Board Meeting (<date>)`, whose `<link>` is `WEB_URL/meetings/11111111-1111-4111-8111-111111111111`.

@@ -4,6 +4,10 @@ import { DESKTOP, PHONE, run } from "../scripts/drive-lib.mjs";
 const PAST_MEETING = "22222222-2222-4222-8222-222222222222";
 const UPCOMING_MEETING = "11111111-1111-4111-8111-111111111111";
 const CANCELLED_MEETING = "66666666-6666-4666-8666-666666666666";
+const BLOCKED_MEETING = "77777777-7777-4777-8777-777777777777";
+const BLOCKED_VIDEO = "https://www.youtube.com/watch?v=verify-seed-made-up-video";
+const NO_TRANSCRIPT_COMING =
+  "Agendawire cannot make a transcript of this recording, because the site that hosts it does not let us download the audio.";
 const OUTLINE = "On this page";
 const RAIL = `nav[aria-label="${OUTLINE}"]`;
 const NEAR_TOP_PX = 200;
@@ -138,12 +142,28 @@ await run("meeting-page", process.argv.slice(2), async (steps) => {
     (await rail.count()) === 1,
   );
 
-  await chapter("Other states", "An upcoming and a cancelled meeting");
+  await chapter("Other states", "An upcoming meeting, one with a blocked recording and a cancelled one");
   await goto(`${webUrl}/meetings/${UPCOMING_MEETING}`);
   await check("upcoming-timeline", "an upcoming meeting is at Agenda found, with the meeting still ahead", () =>
     timelineReads("Latest: Agenda found", ["Agenda found", "Meeting", "Recording", "Transcript and summary"]),
   );
   await shot("upcoming");
+  await goto(`${webUrl}/meetings/${BLOCKED_MEETING}`);
+  const recording = page.getByRole("region", { name: "Recording and transcript" });
+  await check("blocked-transcript", "a recording its host blocks says no transcript is coming, not that one is on the way", async () => {
+    const text = await recording.innerText();
+    const promised = (await page.locator("main").innerText()).includes("not ready yet");
+    return { ok: text.includes(NO_TRANSCRIPT_COMING) && !promised, detail: text.replace(/\s+/g, " ") };
+  });
+  await check("blocked-link", "the blocked recording's section links to the video", async () => {
+    const href = await recording.getByRole("link", { name: /Watch or listen to the recording/ }).getAttribute("href");
+    return { ok: href === BLOCKED_VIDEO, detail: href };
+  });
+  await check("blocked-timeline", "the blocked recording's timeline says the transcript is not available", async () => {
+    const [label, note] = await timeline.locator("li").last().locator("p").allInnerTexts();
+    return { ok: label.endsWith("Transcript") && note === "Not available", detail: `${label.replace(/\s+/g, " ")}, ${note}` };
+  });
+  await shot("blocked-recording", recording);
   await goto(`${webUrl}/meetings/${CANCELLED_MEETING}`);
   await check("cancelled-timeline", "a cancelled meeting's timeline stops at Cancelled", () =>
     timelineReads("Stopped: Cancelled", ["Agenda found", "Cancelled"]),

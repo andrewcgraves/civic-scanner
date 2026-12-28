@@ -256,7 +256,7 @@ func TestYouTubeAudioURL(t *testing.T) {
 		tool Tool
 		want error
 	}{
-		"bot check":   {Tool{Limit: bin, YTDLP: script(t, `echo "ERROR: [youtube] abc123: Sign in to confirm you're not a bot" >&2; exit 1`)}, ErrBlocked},
+		"bot check":   {Tool{Limit: bin, YTDLP: script(t, `echo "ERROR: [youtube] abc123: Sign in to confirm you're not a bot" >&2; exit 1`)}, ErrRefused},
 		"unavailable": {Tool{Limit: bin, YTDLP: script(t, `echo "ERROR: [youtube] abc123: Video unavailable" >&2; exit 1`)}, ErrNoAudio},
 		"no output":   {Tool{Limit: bin, YTDLP: script(t, `exit 0`)}, ErrNoMedia},
 		"flood":       {Tool{Limit: bin, YTDLP: script(t, `head -c 100000 /dev/zero | tr '\0' a`)}, ErrLimitExceeded},
