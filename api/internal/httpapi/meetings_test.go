@@ -162,6 +162,48 @@ func TestGetMeetingCancelledAtOnlyForCancelledMeetings(t *testing.T) {
 	}
 }
 
+func TestGetMeetingTranscriptUnavailableOnlyWhenTheHostRefusesTheDownload(t *testing.T) {
+	at := time.Date(2026, 3, 27, 4, 5, 6, 0, time.UTC)
+	audio := &store.RecordingAudio{Key: "key.mp3", ExpiresAt: at}
+	transcript := &store.Transcript{Segments: []store.TranscriptSegment{}, CreatedAt: at}
+	tests := []struct {
+		name       string
+		failure    store.DownloadFailureKind
+		audio      *store.RecordingAudio
+		transcript *store.Transcript
+		want       bool
+	}{
+		{"refused", store.FailureRefused, nil, nil, true},
+		{"refused with stored audio", store.FailureRefused, audio, nil, false},
+		{"refused with a transcript", store.FailureRefused, nil, transcript, false},
+		{"transient failure", store.FailureTransient, nil, nil, false},
+		{"no failure", "", nil, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := getMeetingBody(t, meetingStore(store.MeetingDetail{
+				Meeting: boardMeeting,
+				Agency:  laMetro,
+				Recordings: []store.RecordingDetail{{
+					Recording: store.Recording{
+						SourceURL: "https://www.youtube.com/watch?v=made-up-id",
+						Audio:     tt.audio,
+						Download:  store.DownloadState{Failure: tt.failure},
+						CreatedAt: at,
+					},
+					Transcript: tt.transcript,
+				}},
+			}))
+			if got := strings.Contains(body, `"transcriptUnavailable":true`); got != tt.want {
+				t.Errorf("body = %s, says unavailable = %t, want %t", body, got, tt.want)
+			}
+			if !tt.want && strings.Contains(body, "transcriptUnavailable") {
+				t.Errorf("body = %s, want no transcriptUnavailable", body)
+			}
+		})
+	}
+}
+
 func TestGetMeetingNotFound(t *testing.T) {
 	other := boardMeeting
 	other.ID = uuid.New()

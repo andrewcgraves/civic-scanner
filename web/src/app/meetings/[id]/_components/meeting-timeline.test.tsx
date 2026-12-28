@@ -28,6 +28,11 @@ function recording(
   };
 }
 
+const UNAVAILABLE: Recording = {
+  ...recording(undefined, null),
+  transcriptUnavailable: true,
+};
+
 function meeting(overrides: Partial<MeetingDetail> = {}): MeetingDetail {
   return {
     id: "6f1c1d5e-0d6a-4d55-9a53-4c1f2f3c9a10",
@@ -103,6 +108,31 @@ describe("meetingTimeline", () => {
       steps(meeting({ recordings: [recording(undefined, null)] })).slice(2),
     ).toEqual([
       ["Recording found", null, "current"],
+      ["Transcript", "Being made", "upcoming"],
+    ]);
+  });
+
+  it("says the transcript is not available when no missing transcript is coming", () => {
+    const ready = recording(undefined, { summary: "S.", segments: [] });
+    expect(steps(meeting({ recordings: [UNAVAILABLE] })).slice(2)).toEqual([
+      ["Recording found", null, "current"],
+      ["Transcript", "Not available", "upcoming"],
+    ]);
+    expect(
+      steps(meeting({ recordings: [ready, UNAVAILABLE] })).slice(2),
+    ).toEqual([
+      ["2 recordings found", null, "current"],
+      ["Transcript", "Not available", "upcoming"],
+    ]);
+  });
+
+  it("says the transcript is being made while one missing transcript is still coming", () => {
+    expect(
+      steps(
+        meeting({ recordings: [UNAVAILABLE, recording(undefined, null)] }),
+      ).slice(2),
+    ).toEqual([
+      ["2 recordings found", null, "current"],
       ["Transcript", "Being made", "upcoming"],
     ]);
   });

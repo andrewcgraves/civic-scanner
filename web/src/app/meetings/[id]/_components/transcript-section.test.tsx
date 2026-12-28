@@ -29,6 +29,12 @@ function meeting(
 
 const VIDEO = "https://metro.granicus.com/player/clip/100";
 
+const UNAVAILABLE: Recording = {
+  sourceUrl: "https://www.youtube.com/watch?v=made-up-id",
+  transcript: null,
+  transcriptUnavailable: true,
+};
+
 function transcribed(summary: string | null): Recording {
   return {
     sourceUrl: VIDEO,
@@ -123,6 +129,16 @@ describe("RecordingSection", () => {
     expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();
   });
 
+  it("says no transcript is coming and links to the recording when its host refuses the download", async () => {
+    await show(meeting("held", [UNAVAILABLE]));
+
+    expect(screen.getByText(COPY.transcriptUnavailable)).toBeVisible();
+    expect(screen.queryByText(COPY.transcriptNotReady)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: /Watch or listen to the recording/ }),
+    ).toHaveAttribute("href", UNAVAILABLE.sourceUrl);
+  });
+
   it("does not offer a link for a recording address that is not a web link", async () => {
     await show(
       meeting("held", [{ sourceUrl: "javascript:alert(1)", transcript: null }]),
@@ -184,6 +200,23 @@ describe("RecordingSection", () => {
       within(next).getByRole("link", { name: /Watch or listen/ }),
     ).toHaveAttribute("href", second);
     expect(within(next).getByText(COPY.transcriptNotReady)).toBeVisible();
+  });
+
+  it("says which of several recordings will have no transcript", async () => {
+    await show(
+      meeting("held", [{ sourceUrl: VIDEO, transcript: null }, UNAVAILABLE]),
+    );
+
+    const pending = screen.getByRole("region", { name: "Recording 1 of 2" });
+    expect(within(pending).getByText(COPY.transcriptNotReady)).toBeVisible();
+    expect(within(pending).queryByText(COPY.transcriptUnavailable)).toBeNull();
+
+    const refused = screen.getByRole("region", { name: "Recording 2 of 2" });
+    expect(within(refused).getByText(COPY.transcriptUnavailable)).toBeVisible();
+    expect(within(refused).queryByText(COPY.transcriptNotReady)).toBeNull();
+    expect(
+      within(refused).getByRole("link", { name: /Watch or listen/ }),
+    ).toHaveAttribute("href", UNAVAILABLE.sourceUrl);
   });
 
   it("keeps anchors apart when two recordings have the same times", async () => {

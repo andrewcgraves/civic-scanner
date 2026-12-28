@@ -31,11 +31,13 @@ export const COPY = {
   heldTitle: "No recording available yet",
   heldBody:
     "Agendawire has not found a recording of this meeting. Agencies post recordings after a meeting, if at all. If one is found, a link to it will appear here, followed by a transcript and a summary.",
-  recordingLink: "Watch or listen on the agency's site",
+  recordingLink: "Watch or listen to the recording",
   recordingNotWeb:
     "The agency gave an address for this recording that is not a web link, so it cannot be opened from here.",
   transcriptNotReady:
     "The transcript is not ready yet. It is made from the recording after the recording is found, which can take a while.",
+  transcriptUnavailable:
+    "Agendawire cannot make a transcript of this recording, because the site that hosts it does not let us download the audio.",
   summaryNotReady:
     "The summary is not ready yet. It is written from the transcript below.",
 } as const;
@@ -48,6 +50,16 @@ function RecordingLink({ href }: { href: string }) {
     <p>
       <ExternalLink href={href}>{COPY.recordingLink}</ExternalLink>
     </p>
+  );
+}
+
+function MissingTranscript({ recording }: { recording: Recording }) {
+  return (
+    <Notice>
+      {recording.transcriptUnavailable === true
+        ? COPY.transcriptUnavailable
+        : COPY.transcriptNotReady}
+    </Notice>
   );
 }
 
@@ -77,7 +89,7 @@ function RecordingBody({
       <RecordingLink href={recording.sourceUrl} />
       {transcript === null ? (
         <div className="mt-4">
-          <Notice>{COPY.transcriptNotReady}</Notice>
+          <MissingTranscript recording={recording} />
         </div>
       ) : (
         <>
@@ -179,11 +191,11 @@ function content(
   }
   return (
     <>
-      {isWebUrl(first.sourceUrl) ? null : (
+      {first.transcriptUnavailable === true || !isWebUrl(first.sourceUrl) ? (
         <RecordingLink href={first.sourceUrl} />
-      )}
+      ) : null}
       <div className="mt-4 first:mt-0">
-        <Notice>{COPY.transcriptNotReady}</Notice>
+        <MissingTranscript recording={first} />
       </div>
     </>
   );

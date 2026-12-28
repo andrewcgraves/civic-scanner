@@ -53,9 +53,16 @@ func apiMeetingDetail(d store.MeetingDetail) v1.MeetingDetail {
 		}
 	}
 	for _, r := range d.Recordings {
-		out.Recordings = append(out.Recordings, v1.Recording{SourceUrl: r.Recording.SourceURL, FoundAt: utcTime(r.Recording.CreatedAt), Transcript: apiTranscript(r.Transcript)})
+		out.Recordings = append(out.Recordings, v1.Recording{SourceUrl: r.Recording.SourceURL, FoundAt: utcTime(r.Recording.CreatedAt), Transcript: apiTranscript(r.Transcript), TranscriptUnavailable: transcriptUnavailable(r)})
 	}
 	return out
+}
+
+func transcriptUnavailable(r store.RecordingDetail) *bool {
+	if r.Recording.Download.Failure != store.FailureRefused || r.Recording.Audio != nil || r.Transcript != nil {
+		return nil
+	}
+	return new(true)
 }
 
 func apiTranscript(t *store.Transcript) *v1.Transcript {

@@ -559,6 +559,8 @@ export interface components {
       foundAt?: string;
       /** @description The recording's transcript. Null until it is ready. */
       transcript: components["schemas"]["Transcript"] | null;
+      /** @description True when the recording's host refuses this service's download, so no transcript is expected. Absent otherwise. */
+      transcriptUnavailable?: boolean;
     };
     Transcript: {
       /** @description AI summary of the transcript. Null until it is written. */

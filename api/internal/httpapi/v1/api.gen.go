@@ -483,6 +483,9 @@ type Recording struct {
 
 	// Transcript The recording's transcript. Null until it is ready.
 	Transcript *Transcript `json:"transcript"`
+
+	// TranscriptUnavailable True when the recording's host refuses this service's download, so no transcript is expected. Absent otherwise.
+	TranscriptUnavailable *bool `json:"transcriptUnavailable,omitempty"`
 }
 
 // ReviewedAgencySubmission defines model for ReviewedAgencySubmission.
