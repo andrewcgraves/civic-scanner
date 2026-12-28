@@ -1,0 +1,206 @@
+{
+  "feature": "meeting-audio",
+  "passed": true,
+  "url": "http://127.0.0.1:25245/meetings/22222222-2222-4222-8222-222222222222",
+  "endState": "meeting 22222222-2222-4222-8222-222222222222, desktop width, playing",
+  "checks": [
+    {
+      "id": "listen-offered",
+      "step": "Listen to a meeting",
+      "description": "the meeting page offers Listen",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "nothing-loads-first",
+      "step": "Listen to a meeting",
+      "description": "no audio is requested and no player shows before Listen",
+      "ok": true,
+      "detail": "0 audio requests"
+    },
+    {
+      "id": "listen-plays",
+      "step": "Listen to a meeting",
+      "description": "Listen opens the player at the bottom and the audio plays",
+      "ok": true,
+      "detail": "playing at 0.5s"
+    },
+    {
+      "id": "first-sentence",
+      "step": "Listen to a meeting",
+      "description": "the first sentence is highlighted",
+      "ok": true,
+      "detail": "highlighted sentence [0]"
+    },
+    {
+      "id": "slider-upper-half",
+      "step": "Seek with the slider",
+      "description": "clicking the upper half of the slider moves the audio there",
+      "ok": true,
+      "detail": "at 2682s, expected about 2696s"
+    },
+    {
+      "id": "slider-lower-half",
+      "step": "Seek with the slider",
+      "description": "clicking the lower half of the slider moves the audio there",
+      "ok": true,
+      "detail": "at 5399s, expected about 5391s"
+    },
+    {
+      "id": "timestamp-jumps",
+      "step": "Follow the transcript",
+      "description": "choosing 1:00:00 moves the audio there and highlights that sentence",
+      "ok": true,
+      "detail": "playing at 3600.2s, highlighted sentence [60]"
+    },
+    {
+      "id": "line-on-screen",
+      "step": "Follow the transcript",
+      "description": "the highlighted sentence is on screen, above the player",
+      "ok": true,
+      "detail": "line at 288px, player at 835px"
+    },
+    {
+      "id": "skip-forward",
+      "step": "Follow the transcript",
+      "description": "Forward 15 seconds, three times, moves the audio 45 seconds",
+      "ok": true,
+      "detail": "moved 46.9s"
+    },
+    {
+      "id": "speed",
+      "step": "Follow the transcript",
+      "description": "the speed button reaches 2x and the audio plays at 2x",
+      "ok": true,
+      "detail": "playback rate 2"
+    },
+    {
+      "id": "highlight-moves-on",
+      "step": "Follow the transcript",
+      "description": "the highlight moves to the next sentence as the audio reaches it",
+      "ok": true,
+      "detail": "at 3660.2s, highlighted sentence [61]"
+    },
+    {
+      "id": "scroll-lets-go",
+      "step": "Follow the transcript",
+      "description": "scrolling away stops following and offers a way back",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "back-to-line",
+      "step": "Follow the transcript",
+      "description": "the way back returns to the highlighted sentence and follows again",
+      "ok": true,
+      "detail": "line at 598px, player at 835px"
+    },
+    {
+      "id": "pause",
+      "step": "Follow the transcript",
+      "description": "Pause stops the audio",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "close-resume",
+      "step": "Follow the transcript",
+      "description": "closing the player leaves a button to resume from the same time",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "phone-resumes",
+      "step": "On a phone",
+      "description": "the audio resumes from where it stopped",
+      "ok": true,
+      "detail": "playing at 3669.6s"
+    },
+    {
+      "id": "phone-sheet",
+      "step": "On a phone",
+      "description": "the full controls open and fit the phone",
+      "ok": true,
+      "detail": "0px too wide"
+    },
+    {
+      "id": "phone-sheet-closes",
+      "step": "On a phone",
+      "description": "closing the full controls keeps the audio playing",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "stops-on-leaving",
+      "step": "Leaving the page",
+      "description": "going back to LA Metro stops the audio",
+      "ok": true,
+      "detail": "http://127.0.0.1:25245/agencies/la-metro"
+    },
+    {
+      "id": "failure-message",
+      "step": "When the audio fails",
+      "description": "a failed load says so and links to the recording",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "failure-retry",
+      "step": "When the audio fails",
+      "description": "Play tries again and the audio plays",
+      "ok": true,
+      "detail": "playing at 0.7s"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "before-listen.png",
+      "step": "Listen to a meeting",
+      "viewport": null
+    },
+    {
+      "file": "playing.png",
+      "step": "Listen to a meeting",
+      "viewport": null
+    },
+    {
+      "file": "slider.png",
+      "step": "Seek with the slider",
+      "viewport": null
+    },
+    {
+      "file": "jumped.png",
+      "step": "Follow the transcript",
+      "viewport": null
+    },
+    {
+      "file": "scrolled-away.png",
+      "step": "Follow the transcript",
+      "viewport": null
+    },
+    {
+      "file": "phone-dock.png",
+      "step": "On a phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "phone-sheet.png",
+      "step": "On a phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "failed.png",
+      "step": "When the audio fails",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      }
+    }
+  ]
+}
