@@ -8,10 +8,11 @@ This directory is the maintained source for verifying what a visitor to Agendawi
 - `WEB_URL` and `API_URL` are taken from the `up` output, or from `civic-verify doctor`.
 - All feature flags are on (`*`) on both sides. WorkOS, PostHog, Stripe and the worker are off.
 - The six agencies come from migration 00002: `la-metro` (LA Metro), `metrolink`, `octa`, `rctc`, `sbcta`, `vctc`.
-- The seed adds three meetings, all for `la-metro`, and nothing for the other five agencies:
+- The seed adds four meetings, all for `la-metro`, and nothing for the other five agencies:
   - `11111111-1111-4111-8111-111111111111`: "Verify Seed Board Meeting", scheduled 7 days after `up`, with agenda version 1 (`33333333-3333-4333-8333-333333333333`), which has a summary, and one `agenda_published` event that feeds the RSS feed.
   - `22222222-2222-4222-8222-222222222222`: "Verify Seed Past Committee Meeting", held 7 days before `up`, with agenda versions 1 and 2 (found 12 and 9 days before `up`, version 2 with a change note) and a recording whose 150-minute transcript and summary are ready.
   - `66666666-6666-4666-8666-666666666666`: "Verify Seed Cancelled Workshop", set for 3 days after `up` and cancelled 2 days before it, with agenda version 1.
+  - `77777777-7777-4777-8777-777777777777`: "Verify Seed Blocked Recording Meeting", held 14 days before `up`, with no agenda and one YouTube recording (a made-up video id) whose download was refused, so it has no transcript.
 - The seed also adds one user, `verify-seed@example.com`, for the worker's `set-role` command. No page shows it.
 - Never drive a run this verification did not start.
 
@@ -64,6 +65,6 @@ These hold for every feature. The recorder checks the first three on its own, af
 
 - [Home and agency list](./agency-list.md): the home page and `/agencies`, the agency links and the "Coming soon" badges.
 - [Agency page](./agency-page.md): upcoming and past meetings, the empty state, the agency website and RSS links, an unknown slug.
-- [Meeting page](./meeting-page.md): meeting details, the agenda with its AI summary, an agenda that is still missing, the recording placeholder, an unknown id.
+- [Meeting page](./meeting-page.md): meeting details, the agenda with its AI summary, an agenda that is still missing, the recording placeholder, a recording that will have no transcript, an unknown id.
 - [Agency RSS feed](./agency-feed.md): `/agencies/<slug>/feed.xml`.
 - [Signed-in features](./signed-in.md): the dashboard, subscriptions, billing, suggesting an agency and admin. These are not drivable locally.

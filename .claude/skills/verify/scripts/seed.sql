@@ -46,6 +46,24 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO meetings (id, agency_id, title, starts_at, status, source_url, source_id)
+SELECT '77777777-7777-4777-8777-777777777777', id, 'Verify Seed Blocked Recording Meeting', now() - interval '14 days', 'held', 'https://www.metro.net/about/board/', 'verify-seed-blocked'
+FROM agencies WHERE slug = 'la-metro'
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO recordings (id, meeting_id, source_url, created_at, download_attempts, download_failure, download_failed_at, download_retry_after)
+VALUES (
+    '88888888-8888-4888-8888-888888888888',
+    '77777777-7777-4777-8777-777777777777',
+    'https://www.youtube.com/watch?v=verify-seed-made-up-video',
+    now() - interval '13 days',
+    2,
+    'refused',
+    now() - interval '6 days',
+    now() + interval '1 day'
+)
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO transcripts (recording_id, full_text, segments, summary, created_at)
 SELECT
     '55555555-5555-4555-8555-555555555555',
