@@ -5,7 +5,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +29,10 @@ func TestUnconfiguredStoreReturnsNotConfigured(t *testing.T) {
 		"Stat":          func() error { _, err := store.Stat(ctx, "k"); return err },
 		"ListOlderThan": func() error { _, err := store.ListOlderThan(ctx, time.Now()); return err },
 		"ListPrefix":    func() error { _, err := store.ListPrefix(ctx, "p/"); return err },
+		"PresignGet": func() error {
+			_, err := store.PresignGet(ctx, "k", storage.LinkOptions{Expires: time.Hour})
+			return err
+		},
 	}
 	for name, call := range calls {
 		err := call()
@@ -117,5 +123,85 @@ func TestUnreachableEndpointIsRetryable(t *testing.T) {
 
 	if !storage.IsRetryable(err) {
 		t.Errorf("err = %v, want retryable", err)
+	}
+}
+
+func TestPresignGetSignsLocally(t *testing.T) {
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
+	t.Cleanup(srv.Close)
+	host := strings.TrimPrefix(srv.URL, "http://")
+
+	for _, tc := range []struct {
+		name      string
+		endpoint  string
+		pathStyle bool
+		link      storage.LinkOptions
+		wantURL   string
+		wantQuery map[string]string
+	}{
+		{
+			"path style with a content type", srv.URL, true,
+			storage.LinkOptions{Expires: 12 * time.Hour, ContentType: "audio/mpeg"},
+			"http://" + host + "/audio/recordings/1.mp3",
+			map[string]string{"X-Amz-Expires": "43200", "response-content-type": "audio/mpeg"},
+		},
+		{
+			"virtual hosted style without a content type", "https://storage.invalid", false,
+			storage.LinkOptions{Expires: time.Minute},
+			"https://audio.storage.invalid/recordings/1.mp3",
+			map[string]string{"X-Amz-Expires": "60", "response-content-type": ""},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := storage.New(config.Storage{
+				Endpoint: tc.endpoint, Region: "auto", Bucket: "audio", AccessKeyID: "key", SecretAccessKey: config.NewSecret("hidden"), PathStyle: tc.pathStyle,
+			})
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+
+			link, err := store.PresignGet(t.Context(), "recordings/1.mp3", tc.link)
+			if err != nil {
+				t.Fatalf("PresignGet: %v", err)
+			}
+
+			got, err := url.Parse(link)
+			if err != nil {
+				t.Fatalf("parse link: %v", err)
+			}
+			query := got.Query()
+			got.RawQuery = ""
+			if got.String() != tc.wantURL {
+				t.Errorf("link = %s, want %s", got, tc.wantURL)
+			}
+			for name, want := range tc.wantQuery {
+				if query.Get(name) != want || query.Has(name) != (want != "") {
+					t.Errorf("%s = %q, want %q", name, query[name], want)
+				}
+			}
+			if query.Get("X-Amz-Signature") == "" || !strings.HasPrefix(query.Get("X-Amz-Credential"), "key/") {
+				t.Errorf("query = %v, want it signed with the access key", query)
+			}
+			if strings.Contains(link, "hidden") {
+				t.Error("link contains the secret key")
+			}
+		})
+	}
+	if n := requests.Load(); n != 0 {
+		t.Errorf("signing made %d requests, want none", n)
+	}
+}
+
+func TestPresignGetRequiresAnExpiry(t *testing.T) {
+	store, err := storage.New(config.Storage{Endpoint: "https://storage.invalid", Region: "auto", Bucket: "audio", AccessKeyID: "k", SecretAccessKey: config.NewSecret("s")})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	link, err := store.PresignGet(t.Context(), "k", storage.LinkOptions{})
+
+	if err == nil || storage.IsRetryable(err) || link != "" {
+		t.Errorf("PresignGet = %q, %v; want no link and a permanent error", link, err)
 	}
 }

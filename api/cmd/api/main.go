@@ -21,6 +21,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
 	"github.com/andrewcgraves/civic-scanner/api/internal/httpapi"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
+	"github.com/andrewcgraves/civic-scanner/api/internal/storage"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 	"github.com/andrewcgraves/civic-scanner/api/internal/telemetry"
 	"github.com/andrewcgraves/civic-scanner/api/internal/webhooks"
@@ -67,6 +68,11 @@ func run(ctx context.Context) error {
 		logger.WarnContext(ctx, "WorkOS is not configured, signed-in endpoints will refuse requests")
 	}
 
+	bucket, err := storage.New(cfg.Storage)
+	if err != nil {
+		return err
+	}
+
 	maxConns, err := config.DatabaseMaxConns(config.APIDatabaseMaxConns)
 	if err != nil {
 		return err
@@ -104,18 +110,24 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("job client: %w", err)
 	}
 
+	options := []httpapi.HandlerOption{
+		httpapi.WithAuthenticator(verifier),
+		httpapi.WithPublicWebURL(cfg.Web.PublicURL),
+		httpapi.WithVisitorAddressSecret(cfg.Web.VisitorSecret.Reveal()),
+		httpapi.WithBilling(biller),
+		httpapi.WithStripeEvents(stripeEvents),
+		httpapi.WithWebhookSealer(sealer),
+		httpapi.WithWebhookTestQueue(jobs.EnqueueWebhookTest{Client: inserter}),
+		httpapi.WithSubmissionFollowUp(jobs.EnqueueScreenAgency{Client: inserter, Enabled: featureflags.Enabled}),
+	}
+	if cfg.Storage.Configured() {
+		options = append(options, httpapi.WithAudio(bucket))
+		logger.InfoContext(ctx, "recording audio configured")
+	}
+
 	srv := &http.Server{
-		Addr: net.JoinHostPort("", cfg.Port),
-		Handler: httpapi.NewRouter(httpapi.NewHandler(db, logger, version,
-			httpapi.WithAuthenticator(verifier),
-			httpapi.WithPublicWebURL(cfg.Web.PublicURL),
-			httpapi.WithVisitorAddressSecret(cfg.Web.VisitorSecret.Reveal()),
-			httpapi.WithBilling(biller),
-			httpapi.WithStripeEvents(stripeEvents),
-			httpapi.WithWebhookSealer(sealer),
-			httpapi.WithWebhookTestQueue(jobs.EnqueueWebhookTest{Client: inserter}),
-			httpapi.WithSubmissionFollowUp(jobs.EnqueueScreenAgency{Client: inserter, Enabled: featureflags.Enabled}),
-		), logger),
+		Addr:              net.JoinHostPort("", cfg.Port),
+		Handler:           httpapi.NewRouter(httpapi.NewHandler(db, logger, version, options...), logger),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

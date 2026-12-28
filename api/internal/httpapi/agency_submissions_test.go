@@ -418,7 +418,7 @@ func TestAgencySubmissionIsPrivateAndNotAdminOnly(t *testing.T) {
 	if _, ok := adminOperations["CreateAgencySubmission"]; ok {
 		t.Error("CreateAgencySubmission is admin-only")
 	}
-	if !privateOperations["CreateAgencySubmission"] {
-		t.Error("CreateAgencySubmission is not in privateOperations")
+	if !noStoreOperations["CreateAgencySubmission"] {
+		t.Error("CreateAgencySubmission is not in noStoreOperations")
 	}
 }

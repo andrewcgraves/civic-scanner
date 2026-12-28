@@ -34,7 +34,7 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className="flex min-h-dvh flex-col bg-surface text-ink">
+      <body className="flex min-h-dvh flex-col bg-surface text-ink has-[[data-audio-dock]]:pb-[calc(5rem+1px+env(safe-area-inset-bottom))] sm:has-[[data-audio-dock]]:pb-[calc(4rem+1px+env(safe-area-inset-bottom))]">
         <a
           href="#main"
           className="sr-only rounded-(--radius-field) border border-border bg-white px-3.5 py-2 t-action text-ink focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50"

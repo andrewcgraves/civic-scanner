@@ -104,7 +104,8 @@ function isRecording(value: unknown): value is Recording {
     isString(value.sourceUrl) &&
     (value.transcript === null || isTranscript(value.transcript)) &&
     (value.transcriptUnavailable === undefined ||
-      isBoolean(value.transcriptUnavailable))
+      isBoolean(value.transcriptUnavailable)) &&
+    (value.audioPath === undefined || isString(value.audioPath))
   );
 }
 

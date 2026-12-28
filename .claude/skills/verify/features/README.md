@@ -66,5 +66,6 @@ These hold for every feature. The recorder checks the first three on its own, af
 - [Home and agency list](./agency-list.md): the home page and `/agencies`, the agency links and the "Coming soon" badges.
 - [Agency page](./agency-page.md): upcoming and past meetings, the empty state, the agency website and RSS links, an unknown slug.
 - [Meeting page](./meeting-page.md): meeting details, the agenda with its AI summary, an agenda that is still missing, the recording placeholder, a recording that will have no transcript, an unknown id.
+- [Meeting audio](./meeting-audio.md): the player on a meeting's page, from "Listen" to the highlighted sentence. It needs stored audio, which the seed lacks.
 - [Agency RSS feed](./agency-feed.md): `/agencies/<slug>/feed.xml`.
 - [Signed-in features](./signed-in.md): the dashboard, subscriptions, billing, suggesting an agency and admin. These are not drivable locally.

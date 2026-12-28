@@ -40,6 +40,7 @@ const meeting: fc.Arbitrary<MeetingDetail> = fc.record(
       fc.record(
         {
           sourceUrl: fc.webUrl(),
+          audioPath: fc.webPath(),
           transcript: fc.option(
             fc.record({
               summary: fc.option(fc.string()),

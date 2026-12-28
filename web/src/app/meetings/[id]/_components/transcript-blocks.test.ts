@@ -25,12 +25,40 @@ describe("layoutTranscript", () => {
       "transcript-1",
     );
 
-    expect(layout.blocks).toEqual([
+    expect(layout.blocks).toMatchObject([
       { startMs: 0, id: "transcript-1-0", text: "Call to order. Roll call." },
       { startMs: 61_500, id: "transcript-1-61", text: "Item one." },
     ]);
     expect(layout.untimed).toBeNull();
     expect(layout.jumps).toEqual([]);
+  });
+
+  it("gives each block its sentences and the place of the first in the whole", () => {
+    const { blocks } = layoutTranscript(
+      [
+        seg(61_500, "Item\n one."),
+        seg(0, " Call to order. "),
+        seg(10_000, "  "),
+        seg(20_000, "Roll call."),
+      ],
+      "p",
+    );
+
+    expect(
+      blocks.map(({ firstSentence, sentences }) => ({
+        firstSentence,
+        sentences,
+      })),
+    ).toEqual([
+      {
+        firstSentence: 0,
+        sentences: [
+          { startMs: 0, text: "Call to order." },
+          { startMs: 20_000, text: "Roll call." },
+        ],
+      },
+      { firstSentence: 2, sentences: [{ startMs: 61_500, text: "Item one." }] },
+    ]);
   });
 
   it("starts a block at exactly one minute after the previous block", () => {
@@ -65,7 +93,7 @@ describe("layoutTranscript", () => {
       "p",
     );
 
-    expect(layout.blocks).toEqual([
+    expect(layout.blocks).toMatchObject([
       { startMs: 4000, id: "p-4", text: "Public comment opens." },
     ]);
   });
@@ -90,7 +118,7 @@ describe("layoutTranscript", () => {
       "p",
     );
 
-    expect(layout.blocks).toEqual([
+    expect(layout.blocks).toMatchObject([
       { startMs: MAX_OFFSET_MS, id: "p-86400", text: "last moment" },
     ]);
     expect(layout.untimed).toEqual({

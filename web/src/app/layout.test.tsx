@@ -98,6 +98,12 @@ describe("RootLayout", () => {
     );
   });
 
+  it("leaves room for an open audio dock at the end of the page", async () => {
+    const doc = await renderShell();
+
+    expect(doc.body.className).toContain("has-[[data-audio-dock]]:pb-");
+  });
+
   it("has a footer saying what the service is and that summaries are AI-written", async () => {
     const doc = await renderShell();
 

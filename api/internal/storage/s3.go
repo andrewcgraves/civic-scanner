@@ -109,6 +109,18 @@ func (s *s3Store) ListPrefix(ctx context.Context, prefix string) ([]string, erro
 	return keys, nil
 }
 
+func (s *s3Store) PresignGet(ctx context.Context, key string, link LinkOptions) (string, error) {
+	params := url.Values{}
+	if link.ContentType != "" {
+		params.Set("response-content-type", link.ContentType)
+	}
+	signed, err := s.client.PresignedGetObject(ctx, s.bucket, key, link.Expires, params)
+	if err != nil {
+		return "", classify(err, key)
+	}
+	return signed.String(), nil
+}
+
 type reader struct {
 	obj *minio.Object
 	key string
@@ -142,4 +154,8 @@ func (unconfigured) ListOlderThan(context.Context, time.Time) ([]string, error) 
 
 func (unconfigured) ListPrefix(context.Context, string) ([]string, error) {
 	return nil, ErrNotConfigured
+}
+
+func (unconfigured) PresignGet(context.Context, string, LinkOptions) (string, error) {
+	return "", ErrNotConfigured
 }

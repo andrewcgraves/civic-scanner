@@ -95,6 +95,22 @@ export function formatOffset(ms: number): string {
   return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`;
 }
 
+function spokenCount(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+export function formatSpokenOffset(ms: number): string {
+  const total = wholeSeconds(ms);
+  const parts = [
+    { count: Math.floor(total / 3600), unit: "hour" },
+    { count: Math.floor((total % 3600) / 60), unit: "minute" },
+    { count: total % 60, unit: "second" },
+  ].filter(({ count }) => count > 0);
+  return parts.length === 0
+    ? spokenCount(0, "second")
+    : parts.map(({ count, unit }) => spokenCount(count, unit)).join(" ");
+}
+
 export function offsetDuration(ms: number): string {
   const total = wholeSeconds(ms);
   const hours = Math.floor(total / 3600);

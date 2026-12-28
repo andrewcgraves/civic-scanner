@@ -48,9 +48,10 @@ func TestFakeMissingKeyIsNotFound(t *testing.T) {
 
 	_, getErr := fake.Get(t.Context(), "nope")
 	_, statErr := fake.Stat(t.Context(), "nope")
+	_, linkErr := fake.PresignGet(t.Context(), "nope", storage.LinkOptions{Expires: time.Hour})
 
-	if !errors.Is(getErr, storage.ErrNotFound) || !errors.Is(statErr, storage.ErrNotFound) {
-		t.Errorf("Get = %v, Stat = %v; want ErrNotFound", getErr, statErr)
+	if !errors.Is(getErr, storage.ErrNotFound) || !errors.Is(statErr, storage.ErrNotFound) || !errors.Is(linkErr, storage.ErrNotFound) {
+		t.Errorf("Get = %v, Stat = %v, PresignGet = %v; want ErrNotFound", getErr, statErr, linkErr)
 	}
 }
 
@@ -110,7 +111,8 @@ func TestFailingReturnsTheErrorFromEveryOperation(t *testing.T) {
 	_, statErr := fake.Stat(t.Context(), "k")
 	_, listErr := fake.ListOlderThan(t.Context(), time.Now())
 	_, prefixErr := fake.ListPrefix(t.Context(), "k")
-	errs = append(errs, getErr, statErr, listErr, prefixErr)
+	_, linkErr := fake.PresignGet(t.Context(), "k", storage.LinkOptions{Expires: time.Hour})
+	errs = append(errs, getErr, statErr, listErr, prefixErr, linkErr)
 
 	for i, err := range errs {
 		if !errors.Is(err, boom) || !storage.IsRetryable(err) {
@@ -128,5 +130,15 @@ func TestFakeListPrefixListsOnlyThePrefix(t *testing.T) {
 	keys, err := fake.ListPrefix(t.Context(), "transcripts/a/")
 	if err != nil || !slices.Equal(keys, []string{"transcripts/a/1", "transcripts/a/2"}) {
 		t.Errorf("ListPrefix = %v, %v", keys, err)
+	}
+}
+
+func TestFakePresignGetIsDeterministic(t *testing.T) {
+	fake := storagetest.New()
+	putKey(t, fake, "recordings/1.mp3", "x")
+
+	link, err := fake.PresignGet(t.Context(), "recordings/1.mp3", storage.LinkOptions{Expires: 12 * time.Hour, ContentType: "audio/mpeg"})
+	if want := "https://storage.test/recordings/1.mp3?content-type=audio%2Fmpeg&expires=12h0m0s"; err != nil || link != want {
+		t.Errorf("PresignGet = %q, %v; want %q", link, err, want)
 	}
 }

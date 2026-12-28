@@ -1,3 +1,4 @@
+import { apiBaseUrl } from "./api/config";
 import { readPostHogProject } from "./posthog/config";
 
 export interface Header {
@@ -5,12 +6,17 @@ export interface Header {
   value: string;
 }
 
+const AUDIO_STORE = "https://*.t3.storageapi.dev";
+
+const LOCAL_AUDIO_STORES = ["http://127.0.0.1:*", "http://localhost:*"];
+
+function originOf(url: string): string[] {
+  return URL.canParse(url) ? [new URL(url).origin] : [];
+}
+
 function analyticsOrigins(): string[] {
   const project = readPostHogProject();
-  if (project === undefined || !URL.canParse(project.host)) {
-    return [];
-  }
-  return [new URL(project.host).origin];
+  return project === undefined ? [] : originOf(project.host);
 }
 
 export function contentSecurityPolicy(development: boolean): string {
@@ -24,6 +30,12 @@ export function contentSecurityPolicy(development: boolean): string {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'"],
     "font-src": ["'self'"],
+    "media-src": [
+      "'self'",
+      ...originOf(apiBaseUrl),
+      AUDIO_STORE,
+      ...(development ? LOCAL_AUDIO_STORES : []),
+    ],
     "connect-src": ["'self'", ...analyticsOrigins()],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

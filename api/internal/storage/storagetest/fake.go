@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -107,6 +108,15 @@ func (f *Fake) ListPrefix(_ context.Context, prefix string) ([]string, error) {
 	}
 	slices.Sort(keys)
 	return keys, nil
+}
+
+func (f *Fake) PresignGet(_ context.Context, key string, link storage.LinkOptions) (string, error) {
+	if _, err := f.find(key); err != nil {
+		return "", err
+	}
+	query := url.Values{"expires": {link.Expires.String()}, "content-type": {link.ContentType}}
+	signed := url.URL{Scheme: "https", Host: "storage.test", Path: "/" + key, RawQuery: query.Encode()}
+	return signed.String(), nil
 }
 
 func (f *Fake) find(key string) (object, error) {

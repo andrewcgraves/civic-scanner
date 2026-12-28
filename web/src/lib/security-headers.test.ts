@@ -6,6 +6,7 @@ import { contentSecurityPolicy } from "./security-headers";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 function directives(policy: string): Map<string, string[]> {
@@ -73,5 +74,39 @@ describe("security headers", () => {
     expect(directives(contentSecurityPolicy(true)).get("script-src")).toContain(
       "'unsafe-eval'",
     );
+  });
+
+  async function mediaSources(apiBaseUrl: string, development: boolean) {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", apiBaseUrl);
+    vi.resetModules();
+    const headers = await import("./security-headers");
+    return directives(headers.contentSecurityPolicy(development)).get(
+      "media-src",
+    );
+  }
+
+  it("plays audio only from the site, the API and the audio store", async () => {
+    expect(await mediaSources("https://api.civic.example/v1", false)).toEqual([
+      "'self'",
+      "https://api.civic.example",
+      "https://*.t3.storageapi.dev",
+    ]);
+  });
+
+  it("leaves out an API address that is not a full URL", async () => {
+    expect(await mediaSources("/api/v1", false)).toEqual([
+      "'self'",
+      "https://*.t3.storageapi.dev",
+    ]);
+  });
+
+  it("also plays audio from a local store in development", async () => {
+    expect(await mediaSources("http://localhost:8080/v1", true)).toEqual([
+      "'self'",
+      "http://localhost:8080",
+      "https://*.t3.storageapi.dev",
+      "http://127.0.0.1:*",
+      "http://localhost:*",
+    ]);
   });
 });
