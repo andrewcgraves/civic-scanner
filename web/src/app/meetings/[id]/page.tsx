@@ -18,11 +18,11 @@ import { AgendaSection } from "./_components/agenda-section";
 import { AudioPlayer } from "./_components/audio-player";
 import { ListenButton } from "./_components/listen-button";
 import { MeetingLinks } from "./_components/meeting-links";
-import { meetingAudio } from "./_components/meeting-audio";
 import { meetingOutline } from "./_components/meeting-outline";
-import { aiNote, transcribedRecording } from "./_components/meeting-sections";
+import { aiNote } from "./_components/meeting-sections";
 import { meetingTimeline } from "./_components/meeting-timeline";
 import { MeetingTimeline } from "./_components/meeting-timeline-view";
+import { meetingTranscript } from "./_components/meeting-transcript";
 import { OutlineDisclosure, OutlineRail } from "./_components/outline-rail";
 import {
   RecordingSection,
@@ -115,11 +115,14 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
 
   const data = meeting.data;
   const display = meetingDisplay(data.status, data.startsAt, new Date());
-  const outline = meetingOutline(data, display.kind, transcriptsOn);
+  const transcript = meetingTranscript(data, { transcriptsOn, audioOn });
+  const audio = transcript?.audio ?? null;
+  const outline = meetingOutline(data, display.kind, {
+    transcript,
+    transcriptsOn,
+  });
   const showOutline = outline.length > 1;
-  const transcribed = transcribedRecording(data, transcriptsOn);
   const note = aiNote(data, transcriptsOn);
-  const audio = audioOn ? meetingAudio(transcribed) : null;
   const content = (
     <>
       <PageHeader
@@ -172,7 +175,7 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
         }
       >
         <div className="min-w-0">
-          {transcribed?.transcript == null ? (
+          {transcript === null ? (
             <>
               <AgendaSection
                 agenda={data.agenda}
@@ -185,11 +188,7 @@ export default async function MeetingPage({ params }: MeetingPageProps) {
             </>
           ) : (
             <>
-              <WhatHappened
-                recording={transcribed}
-                transcript={transcribed.transcript}
-                playable={audio !== null}
-              />
+              <WhatHappened transcript={transcript} />
               {data.agenda === null ? null : (
                 <AgendaSection
                   agenda={data.agenda}

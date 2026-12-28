@@ -4,10 +4,32 @@ import { describe, expect, it } from "vitest";
 
 import type { TranscriptSegment } from "@/lib/api/client";
 
+import {
+  type MeetingTranscript,
+  meetingTranscript,
+} from "./meeting-transcript";
 import { TRANSCRIPT_EMPTY, TranscriptText } from "./transcript-text";
 
 function seg(startMs: number, text: string): TranscriptSegment {
   return { startMs, endMs: startMs + 4000, text };
+}
+
+function transcriptOf(segments: TranscriptSegment[]): MeetingTranscript {
+  const transcript = meetingTranscript(
+    {
+      recordings: [
+        {
+          sourceUrl: "https://metro.granicus.com/player/clip/1",
+          transcript: { summary: null, segments },
+        },
+      ],
+    },
+    { transcriptsOn: true, audioOn: false },
+  );
+  if (transcript === null) {
+    throw new Error("needs a transcript");
+  }
+  return transcript;
 }
 
 function longTranscript(count: number): TranscriptSegment[] {
@@ -23,9 +45,10 @@ describe("TranscriptText", () => {
   it("shows each block with a timestamp that links to its own anchor", () => {
     const { container } = render(
       <TranscriptText
-        segments={[seg(0, "Good morning."), seg(3_723_000, "Adjourned.")]}
-        anchorPrefix="transcript-1"
-        recordingLabel="the recording"
+        transcript={transcriptOf([
+          seg(0, "Good morning."),
+          seg(3_723_000, "Adjourned."),
+        ])}
       />,
     );
 
@@ -44,13 +67,7 @@ describe("TranscriptText", () => {
   });
 
   it("says the transcript has no text when no segment has any", () => {
-    render(
-      <TranscriptText
-        segments={[seg(0, "  ")]}
-        anchorPrefix="transcript-1"
-        recordingLabel="the recording"
-      />,
-    );
+    render(<TranscriptText transcript={transcriptOf([seg(0, "  ")])} />);
 
     expect(screen.getByText(TRANSCRIPT_EMPTY)).toBeVisible();
     expect(screen.queryByRole("navigation")).toBeNull();
@@ -59,9 +76,7 @@ describe("TranscriptText", () => {
   it("puts text without a usable time last, marked as such", () => {
     const { container } = render(
       <TranscriptText
-        segments={[seg(-1000, "Lost."), seg(1000, "Found.")]}
-        anchorPrefix="transcript-1"
-        recordingLabel="the recording"
+        transcript={transcriptOf([seg(-1000, "Lost."), seg(1000, "Found.")])}
       />,
     );
 
@@ -76,9 +91,7 @@ describe("TranscriptText", () => {
   it("renders only untimed text when no segment has a usable time", () => {
     const { container } = render(
       <TranscriptText
-        segments={[seg(Number.POSITIVE_INFINITY, "Somewhere.")]}
-        anchorPrefix="transcript-1"
-        recordingLabel="the recording"
+        transcript={transcriptOf([seg(Number.POSITIVE_INFINITY, "Somewhere.")])}
       />,
     );
 
@@ -91,11 +104,7 @@ describe("TranscriptText", () => {
     const segments = longTranscript(3000);
 
     const { container } = render(
-      <TranscriptText
-        segments={segments}
-        anchorPrefix="transcript-1"
-        recordingLabel="the recording"
-      />,
+      <TranscriptText transcript={transcriptOf(segments)} />,
     );
 
     const blocks = container.querySelectorAll('[id^="transcript-1-"]');
@@ -127,11 +136,7 @@ describe("TranscriptText", () => {
     );
 
     const html = renderToStaticMarkup(
-      <TranscriptText
-        segments={segments}
-        anchorPrefix="transcript-1"
-        recordingLabel="the recording"
-      />,
+      <TranscriptText transcript={transcriptOf(segments)} />,
     );
 
     expect(html.length).toBeLessThan(textBytes * 1.3);

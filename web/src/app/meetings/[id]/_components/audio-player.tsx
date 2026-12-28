@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { AudioDock } from "./audio-dock";
 import { AudioPlayerContext } from "./audio-player-context";
 import { createAudioPlayerStore } from "./audio-player-store";
-import type { MeetingAudio } from "./meeting-audio";
+import type { MeetingAudio } from "./meeting-transcript";
 
 export function AudioPlayer({
   audio,

@@ -1,5 +1,5 @@
 import type { MeetingDisplayKind } from "@/components/ui/meeting-status-badge";
-import type { Agenda, MeetingDetail, Transcript } from "@/lib/api/client";
+import type { Agenda, MeetingDetail } from "@/lib/api/client";
 
 import {
   AGENDA_CHANGES_ID,
@@ -10,10 +10,8 @@ import {
   hasRecordingSection,
   recordingId,
   recordingSectionTitle,
-  recordingTranscriptId,
-  transcribedRecording,
 } from "./meeting-sections";
-import { layoutTranscript, transcriptAnchorPrefix } from "./transcript-blocks";
+import type { MeetingTranscript } from "./meeting-transcript";
 
 export interface OutlineTime {
   id: string;
@@ -44,13 +42,12 @@ function agendaEntry(agenda: Agenda | null): OutlineEntry {
   return entry(AGENDA_SECTION_ID, "Agenda", changes);
 }
 
-function transcriptEntry(transcript: Transcript): OutlineEntry {
-  const { jumps } = layoutTranscript(
-    transcript.segments,
-    transcriptAnchorPrefix(1),
-  );
+function transcriptEntry({
+  sectionId,
+  jumps,
+}: MeetingTranscript): OutlineEntry {
   return entry(
-    recordingTranscriptId(1),
+    sectionId,
     "Transcript",
     [],
     jumps.map((jump) => ({ id: jump.id, startMs: jump.startMs })),
@@ -70,13 +67,15 @@ function recordingEntry(meeting: MeetingDetail): OutlineEntry {
 export function meetingOutline(
   meeting: MeetingDetail,
   display: MeetingDisplayKind,
-  transcriptsOn: boolean,
+  {
+    transcript,
+    transcriptsOn,
+  }: { transcript: MeetingTranscript | null; transcriptsOn: boolean },
 ): OutlineEntry[] {
-  const transcribed = transcribedRecording(meeting, transcriptsOn);
-  if (transcribed?.transcript != null) {
+  if (transcript !== null) {
     const entries = [
       entry(WHAT_HAPPENED_ID, "What happened"),
-      transcriptEntry(transcribed.transcript),
+      transcriptEntry(transcript),
     ];
     if (meeting.agenda !== null) {
       entries.push(entry(AGENDA_SECTION_ID, "Agenda"));
