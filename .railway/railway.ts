@@ -51,6 +51,7 @@ export default defineRailway(() => {
       STORAGE_BUCKET: "${{audio.BUCKET}}",
       STORAGE_ACCESS_KEY_ID: "${{audio.READ_ONLY_ACCESS_KEY_ID}}",
       STORAGE_SECRET_ACCESS_KEY: "${{audio.READ_ONLY_SECRET_ACCESS_KEY}}",
+      VISITOR_ADDRESS_SECRET: preserve(),
     },
   });
 
@@ -66,7 +67,6 @@ export default defineRailway(() => {
       dockerfilePath: "Dockerfile.worker",
       watchPatterns: ["/api/**"],
     },
-    preDeploy: "/app/migrate up",
     deploy: {
       preDeployTimeoutSeconds: 300,
       drainingSeconds: 30,

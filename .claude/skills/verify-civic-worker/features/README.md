@@ -4,7 +4,7 @@ This directory is the maintained source for verifying the worker: its operator c
 
 ## Baseline preconditions
 
-- A run started with `civic-verify up`, whose `civic-verify doctor <run-id>` passes. The site skill's baseline holds: six agencies, three seed meetings for `la-metro`, all site flags on.
+- A run started with `civic-verify up`, whose `civic-verify doctor <run-id>` passes. The `verify` skill's baseline holds: six agencies, three seed meetings for `la-metro`, all site flags on.
 - The seed user `verify-seed@example.com` (id `44444444-4444-4444-8444-444444444444`, WorkOS id `user_verify_seed`) with role `user`.
 - For job features, `civic-verify worker-up <run-id>` has run and doctor shows the two worker lines `ok`. The worker has only `ingest-check-agencies` on.
 - Network access to the agencies' public sites. Ingestion reads live data, so meeting titles, counts and dates change from run to run. Assert the shape, never a fixed title.

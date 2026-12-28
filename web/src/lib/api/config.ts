@@ -6,3 +6,7 @@ export const apiBaseUrl =
   configuredBaseUrl === undefined || configuredBaseUrl === ""
     ? DEFAULT_API_BASE_URL
     : configuredBaseUrl;
+
+export function visitorAddressSecret(): string {
+  return process.env.VISITOR_ADDRESS_SECRET?.trim() ?? "";
+}

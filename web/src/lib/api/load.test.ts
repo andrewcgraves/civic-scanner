@@ -11,6 +11,9 @@ const next = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: next.connection }));
 vi.mock("next/navigation", () => ({ notFound: next.notFound }));
+vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers({ "x-real-ip": "203.0.113.9" })),
+}));
 
 const AGENCY = agency();
 
@@ -43,6 +46,7 @@ function expectRevalidated(request: Request | undefined) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   next.connection.mockClear();
 });
@@ -59,6 +63,40 @@ describe("API loaders", () => {
     expectRevalidated(request);
     expect(request?.signal).toBeInstanceOf(AbortSignal);
     expect(next.connection).not.toHaveBeenCalled();
+  });
+
+  it("forward the visitor's address with the shared secret on uncached reads", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    const { loadMeeting, requests } = await loadWith(ok(MEETING));
+
+    await loadMeeting(MEETING_ID);
+    const [request] = requests();
+    expect(request?.headers.get("x-visitor-address")).toBe("203.0.113.9");
+    expect(request?.headers.get("x-visitor-secret")).toBe(
+      "0123456789abcdef0123456789abcdef",
+    );
+  });
+
+  it("forward no visitor address on cached list reads", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
+    const { loadAgencies, requests } = await loadWith(
+      ok({ agencies: [AGENCY] }),
+    );
+
+    await loadAgencies();
+    const [request] = requests();
+    expect(request?.headers.get("x-visitor-address")).toBeNull();
+    expect(request?.headers.get("x-visitor-secret")).toBeNull();
+  });
+
+  it("forward no visitor address without the shared secret", async () => {
+    vi.stubEnv("VISITOR_ADDRESS_SECRET", "");
+    const { loadMeeting, requests } = await loadWith(ok(MEETING));
+
+    await loadMeeting(MEETING_ID);
+    const [request] = requests();
+    expect(request?.headers.get("x-visitor-address")).toBeNull();
+    expect(request?.headers.get("x-visitor-secret")).toBeNull();
   });
 
   it("load one agency by slug, revalidated every five minutes", async () => {

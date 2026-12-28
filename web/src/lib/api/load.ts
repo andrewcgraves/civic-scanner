@@ -14,6 +14,7 @@ import {
   isMeetingDetail,
   isMeetingList,
 } from "./guards";
+import { requestVisitorHeaders } from "./visitor";
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false };
 
@@ -29,7 +30,10 @@ const PUBLIC_LIST: Freshness = {
   next: { revalidate: PUBLIC_LIST_REVALIDATE_SECONDS },
 };
 
-type RequestInitOptions = Freshness & { signal: AbortSignal };
+type RequestInitOptions = Freshness & {
+  signal: AbortSignal;
+  headers: Record<string, string>;
+};
 
 interface ApiResult<T> {
   data?: T;
@@ -55,7 +59,11 @@ async function settle<T>(
   }
   let result: ApiResult<unknown>;
   try {
-    result = await call({ ...freshness, signal: requestSignal(deadline) });
+    result = await call({
+      ...freshness,
+      signal: requestSignal(deadline),
+      headers: freshness === UNCACHED ? await requestVisitorHeaders() : {},
+    });
   } catch (error) {
     console.error(`API request failed: ${label}`, error);
     return { ok: false };
