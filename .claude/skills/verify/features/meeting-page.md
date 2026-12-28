@@ -75,6 +75,6 @@ Preconditions:
 ## Gotchas
 
 - Summaries, agenda change notes, recordings and transcripts are produced by the worker, which a run never starts. To show a state the seed lacks (a revised agenda, a transcript), add rows to `scripts/seed.sql`. If you can't, report the journey as blocked by that precondition.
-- To drive the player, start an `adobe/s3mock` container, upload an MP3 encoded as the worker does (`-write_xing 0`; without it Chromium jumps to the wrong place), set `recordings.audio_key` and `audio_expires_at` for `5555…`, and restart the run's API with the `STORAGE_*` variables. Mute the browser.
+- To drive the player, follow [Meeting audio](./meeting-audio.md).
 - An id that is not a UUID is a 404 from the web app before the API is called, so it does not prove the API's 404.
 - The round "N" badge at the bottom left of a screenshot is the `next dev` indicator, not part of the page.
