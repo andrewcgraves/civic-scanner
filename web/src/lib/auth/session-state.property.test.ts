@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { type SessionState, parseSessionState } from "./session-state";
@@ -14,8 +14,8 @@ const sessionState: fc.Arbitrary<SessionState> = fc.oneof(
 );
 
 describe("parseSessionState", () => {
-  it("reads back every state it can be given as JSON", () => {
-    fc.assert(
+  it("reads back every state it can be given as JSON", async () => {
+    await fc.assert(
       fc.property(sessionState, (state) => {
         expect(parseSessionState(JSON.parse(JSON.stringify(state)))).toEqual(
           state,
@@ -24,7 +24,7 @@ describe("parseSessionState", () => {
     );
   });
 
-  it("is signed in, signed out or null as signedIn says, with every field in range", () => {
+  it("is signed in, signed out or null as signedIn says, with every field in range", async () => {
     const either = <T>(...valid: T[]) =>
       fc.oneof(fc.constantFrom(...valid), fc.jsonValue());
     const input = fc.oneof(
@@ -39,7 +39,7 @@ describe("parseSessionState", () => {
         { requiredKeys: [] },
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(input, (value) => {
         const signedIn =
           typeof value === "object" && value !== null && "signedIn" in value
