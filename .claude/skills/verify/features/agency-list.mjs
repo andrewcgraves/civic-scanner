@@ -144,6 +144,12 @@ await run("agency-list", process.argv.slice(2), async (steps) => {
   await check("list-note", "the note explains the badge", async () =>
     page.getByText(/Agencies marked .Coming soon. are not connected yet/).isVisible(),
   );
+  await check("list-logos", "every agency shows its own logo", async () => {
+    const logos = await rows.locator("[data-agency-logo]").evaluateAll((marks) =>
+      marks.filter((mark) => mark.getBoundingClientRect().width > 0).map((mark) => mark.getAttribute("data-agency-logo")),
+    );
+    return { ok: logos.join() === SLUGS.join(), detail: logos.join(", ") };
+  });
   await check("agency-names", "every agency's page is headed with its name from the list", async () => {
     const listed = await rows.locator('a[href^="/agencies/"]').evaluateAll((links) =>
       links.map((link) => [link.getAttribute("href"), link.querySelector(".t-title").textContent]),

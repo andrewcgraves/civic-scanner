@@ -23,7 +23,7 @@ The home page explains Agendawire and shows every agency it covers as a card in 
 
 - `home-render` shows the heading "Follow your transportation agency's board meetings", the "Agencies" carousel and the five features under "What Agendawire does", with no "Coming soon" badges.
 - `home-carousel` shows one card per agency with its short name (LOSSAN, OCTA, RCTC, SBCTA, VCTC) and "Scroll back" and "Scroll forward" buttons that are disabled at each end. It scrolls slowly to the last card, rests, then scrolls back. Hovering, touching or focusing a card holds it. "Pause scrolling" stops it, and so do the arrows. It does not move by itself under `prefers-reduced-motion`.
-- `list-links` lists every live agency as a link to `/agencies/<slug>` with its website hostname.
+- `list-links` lists every live agency as a link to `/agencies/<slug>` with its logo and website hostname.
 - `list-coming-soon` on `/agencies` badges every agency with no meetings "Coming soon" and shows the note that explains the badge.
 - `agencies-page` shows the same list at `/agencies` under the heading "Agencies".
 

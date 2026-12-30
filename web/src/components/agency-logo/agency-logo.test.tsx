@@ -6,6 +6,7 @@ import { AgencyMark } from "./agency-mark";
 
 const SLUGS_WITH_MARKS = [
   "la-metro",
+  "lossan",
   "metrolink",
   "octa",
   "rctc",
