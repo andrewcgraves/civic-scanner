@@ -57,7 +57,7 @@ Two harnesses, both against `WEB_URL`:
 - **HTTP** (always available): `civic-verify fetch <run-id> web <path> <name>` saves the status, headers and body of a server-rendered page to evidence. Use `api` instead of `web` to hit `API_URL`. Pages are server-rendered, so the body has the real markup. Match visible text as `>Text<`, or use ARIA attributes such as `aria-label="Upcoming meetings"`. The page also embeds an RSC payload that repeats strings, so count matches only in the markup.
 - **Browser pane** (Claude desktop app, `mcp__Claude_Browser__*` tools): `preview_start` with `url: WEB_URL`, then `read_page` with `filter: "all"` for the ARIA tree, `computer` `left_click` on a `ref`, and `screenshot`. Click links by the `ref` that `read_page` gives. Agency and meeting rows are links whose accessible name is empty: the link wraps generic title text, so `find "LA Metro"` returns the text node, not the link. Take the parent `link` ref with `href="/agencies/la-metro"`. When `tabs_context` says the pane is hidden, `read_page` with `filter: "interactive"` returns almost nothing. Use `filter: "all"`.
 
-Read the database through `civic-verify sql <run-id> "<query>"`. It saves the query and its output to evidence. Use it only to observe state. Make every change through the user path.
+Read the database through `civic-verify sql <run-id> "<query>"`. It saves the query and its output to evidence. Use it only to observe state. Make every change through the user path. The one exception is backdating `agencies.last_checked_at` before `worker-up`, for `stale-check-report` in the `verify-civic-worker` skill, because no user path makes a check old.
 
 Logs: `civic-verify logs <run-id> api` or `civic-verify logs <run-id> web`.
 

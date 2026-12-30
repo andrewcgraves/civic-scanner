@@ -90,7 +90,7 @@ railway ssh --service civic-scanner-worker -- /app/worker check-agency --all
 
 **Granting the paid plan.** To give someone the paid plan without Stripe, add a release condition for their WorkOS user id (`users.workos_user_id`), or for their email if PostHog lists them as a person, to the `paid-plan-granted` flag in PostHog.
 
-**Queue alerts.** Every 15 minutes the worker logs each River queue's oldest available job age and jobs discarded in the last day, and logs `river queue alert` at error level when a threshold is crossed; set `QUEUE_ALERT_URL` on `civic-scanner-worker` to also POST each alert as JSON.
+**Queue alerts.** Every 15 minutes the worker logs each River queue's oldest available job age and jobs discarded in the last day, and logs `river queue alert` at error level when a threshold is crossed; set `QUEUE_ALERT_URL` on `civic-scanner-worker` to also POST each alert as JSON. Two hours after the daily agency check it sends one alert the same way, logged as `stale agency checks alert`, naming every live agency with no successful check in 48 hours.
 
 **Backups.** Railway volume backups of `postgres-volume`: daily (kept 6 days) and weekly (kept 27 days). The schedule is not in `.railway/railway.ts`; manage it with `railway postgres pitr schedule list|set --service Postgres`. Take one by hand before a risky migration with `railway postgres pitr backup create --service Postgres`. The `audio` bucket is not backed up.
 
