@@ -19,12 +19,24 @@ const (
 	alertBodyLimit = 4 << 10
 )
 
+type Alert struct {
+	Text      string `json:"text"`
+	Queue     string `json:"queue,omitempty"`
+	Metric    string `json:"metric"`
+	Value     string `json:"value"`
+	Threshold string `json:"threshold"`
+}
+
+type Alerter interface {
+	Alert(ctx context.Context, alert Alert) error
+}
+
 type URLAlerter struct {
 	URL    string
 	Client *http.Client
 }
 
-func (a URLAlerter) Alert(ctx context.Context, alert QueueAlert) error {
+func (a URLAlerter) Alert(ctx context.Context, alert Alert) error {
 	body, err := json.Marshal(alert)
 	if err != nil {
 		return fmt.Errorf("alert: %w", err)

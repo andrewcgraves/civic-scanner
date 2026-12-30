@@ -47,18 +47,6 @@ func (MeasureQueuesArgs) InsertOpts() river.InsertOpts {
 	}
 }
 
-type QueueAlert struct {
-	Text      string `json:"text"`
-	Queue     string `json:"queue"`
-	Metric    string `json:"metric"`
-	Value     string `json:"value"`
-	Threshold string `json:"threshold"`
-}
-
-type Alerter interface {
-	Alert(ctx context.Context, alert QueueAlert) error
-}
-
 type queueHealthStore interface {
 	QueueHealth(ctx context.Context, p store.QueueHealthParams) ([]store.QueueHealth, error)
 }
@@ -102,12 +90,12 @@ func (w *MeasureQueuesWorker) Work(ctx context.Context, job *river.Job[MeasureQu
 		}
 		w.logger.InfoContext(ctx, "river queue measured", "job_id", job.ID, "queue", h.Queue,
 			metricOldestAvailable, age.String(), "oldest_available_seconds", int64(age.Seconds()), metricDiscarded, h.Discarded)
-		w.check(ctx, now, queueCondition{queue: h.Queue, metric: metricOldestAvailable}, age > threshold.oldestAvailable, QueueAlert{
+		w.check(ctx, now, queueCondition{queue: h.Queue, metric: metricOldestAvailable}, age > threshold.oldestAvailable, Alert{
 			Text:      fmt.Sprintf("River queue %s: the oldest available job has waited %s (threshold %s)", h.Queue, age, threshold.oldestAvailable),
 			Value:     age.String(),
 			Threshold: threshold.oldestAvailable.String(),
 		})
-		w.check(ctx, now, queueCondition{queue: h.Queue, metric: metricDiscarded}, h.Discarded >= threshold.discarded, QueueAlert{
+		w.check(ctx, now, queueCondition{queue: h.Queue, metric: metricDiscarded}, h.Discarded >= threshold.discarded, Alert{
 			Text:      fmt.Sprintf("River queue %s: %d jobs discarded in the last day (threshold %d)", h.Queue, h.Discarded, threshold.discarded),
 			Value:     fmt.Sprint(h.Discarded),
 			Threshold: fmt.Sprint(threshold.discarded),
@@ -116,7 +104,7 @@ func (w *MeasureQueuesWorker) Work(ctx context.Context, job *river.Job[MeasureQu
 	return nil
 }
 
-func (w *MeasureQueuesWorker) check(ctx context.Context, now time.Time, c queueCondition, crossed bool, alert QueueAlert) {
+func (w *MeasureQueuesWorker) check(ctx context.Context, now time.Time, c queueCondition, crossed bool, alert Alert) {
 	if !w.due(now, c, crossed) {
 		return
 	}
