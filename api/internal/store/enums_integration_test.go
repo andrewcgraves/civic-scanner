@@ -32,6 +32,7 @@ var enumConstraints = map[string]string{
 	"agency_screenings_status_check":              "store.ScreeningStatus",
 	"agency_screenings_verdict_check":             "screen.Verdict",
 	"webhook_directed_prompt_runs_outcome_check":  "store.DirectedOutcome",
+	"meeting_board_members_role_check":            "store.BoardRole",
 }
 
 var (
