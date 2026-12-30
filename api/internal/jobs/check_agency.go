@@ -105,10 +105,10 @@ func (w *CheckAgencyWorker) Work(ctx context.Context, job *river.Job[CheckAgency
 	window := checkWindow(now)
 	meetings, err := adapter.Meetings(ctx, window)
 	if err != nil {
-		return adapterError(slug, err)
+		return adapterError(ctx, logger, slug, err)
 	}
 	if err := sources.Validate(meetings); err != nil {
-		return river.JobCancel(fmt.Errorf("source adapter %s: %w", slug, err))
+		return cancelCheck(ctx, logger, fmt.Errorf("source adapter %s: %w", slug, err))
 	}
 
 	refresh := agendaRefresh{now: now, grace: w.grace, manual: job.Args.Manual}
@@ -191,7 +191,7 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 				return fmt.Errorf("follow up meeting %s: %w", m.SourceID, err)
 			}
 		}
-		return nil
+		return w.store.RecordAgencyCheckTx(ctx, tx, agencyID, refresh.now)
 	})
 	return counts, err
 }
@@ -209,10 +209,15 @@ func checkWindow(now time.Time) sources.Window {
 	return sources.Window{From: now.AddDate(0, 0, -lookbackDays), To: now.AddDate(0, 0, lookaheadDays)}
 }
 
-func adapterError(slug string, err error) error {
+func adapterError(ctx context.Context, logger *slog.Logger, slug string, err error) error {
 	err = fmt.Errorf("source adapter %s: %w", slug, err)
 	if sources.Retryable(err) {
 		return err
 	}
+	return cancelCheck(ctx, logger, err)
+}
+
+func cancelCheck(ctx context.Context, logger *slog.Logger, err error) error {
+	logger.ErrorContext(ctx, "agency check cancelled", "error", err)
 	return river.JobCancel(err)
 }
