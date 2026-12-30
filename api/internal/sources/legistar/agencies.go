@@ -6,6 +6,7 @@ var LAMetro = Config{
 	TimeZone:             "America/Los_Angeles",
 	Granicus:             Granicus{Host: "metro.granicus.com", ViewID: 2},
 	FinalMinutesMeanHeld: true,
+	Roster:               OfficeRecords{BodyID: 138},
 }
 
 var OCTA = Config{
@@ -14,6 +15,7 @@ var OCTA = Config{
 	TimeZone:           "America/Los_Angeles",
 	Granicus:           Granicus{Host: "octa.granicus.com", ViewID: 2},
 	CancelledInComment: true,
+	Roster:             AgendaItems{},
 }
 
 var LOSSAN = Config{
