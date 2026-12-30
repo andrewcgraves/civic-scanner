@@ -15,3 +15,11 @@ var OCTA = Config{
 	Granicus:           Granicus{Host: "octa.granicus.com", ViewID: 2},
 	CancelledInComment: true,
 }
+
+var LOSSAN = Config{
+	Client:             "lossan",
+	BodyIDs:            []int{138},
+	TimeZone:           "America/Los_Angeles",
+	Granicus:           Granicus{Host: "lossan.granicus.com", ViewID: 2},
+	CancelledInComment: true,
+}

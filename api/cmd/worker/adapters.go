@@ -13,6 +13,7 @@ import (
 
 var adapters = map[string]sources.Constructor{
 	"la-metro":  legistar.Constructor(legistar.LAMetro),
+	"lossan":    legistar.Constructor(legistar.LOSSAN),
 	"metrolink": granicus.Constructor(granicus.Metrolink),
 	"octa":      legistar.Constructor(legistar.OCTA),
 	"rctc":      rctc.Constructor(rctc.RCTC),

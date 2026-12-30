@@ -5,7 +5,7 @@ An operator runs `worker check-agency la-metro` to check one agency now instead 
 ## Sub-features
 
 - `check-one`: `check-agency <slug>` enqueues one manual check and prints its job id.
-- `check-all`: `check-agency --all` enqueues one per live agency with a source adapter: `la-metro`, `metrolink`, `octa`, `rctc`, `sbcta`, `vctc`.
+- `check-all`: `check-agency --all` enqueues one per live agency with a source adapter: `la-metro`, `lossan`, `metrolink`, `octa`, `rctc`, `sbcta`, `vctc`.
 - `duplicate`: a second `check-agency <slug>` while the first is waiting or running prints `not enqueued again`.
 - `refusals`: an unknown slug, a missing argument, and the flag being off each exit 1 and enqueue nothing.
 - `ingested-on-site`: the meetings and agenda the check stored show on `/agencies/<slug>` and `/meetings/<id>`.
