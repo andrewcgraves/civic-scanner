@@ -127,3 +127,24 @@ func TestCheckAgencyStoresOCTABoardMeetingsFromRecordedResponse(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckAgencyStoresLOSSANBoardMeetingsFromRecordedResponse(t *testing.T) {
+	fake := serving(fixture(t, "lossan_board_events.xml"))
+	stored := checkAgencyWith(t, legistar.LOSSAN, fake, time.Date(2026, 11, 1, 13, 0, 0, 0, time.UTC))
+	if len(stored) != 2 {
+		t.Fatalf("stored %d meetings, want 2: %v", len(stored), stored)
+	}
+	want := map[int]struct {
+		startsAt time.Time
+		status   store.MeetingStatus
+	}{
+		1668: {time.Date(2026, 10, 19, 19, 30, 0, 0, time.UTC), "held"},
+		1669: {time.Date(2026, 11, 16, 19, 0, 0, 0, time.UTC), "scheduled"},
+	}
+	for id, w := range want {
+		m := stored[strconv.Itoa(id)]
+		if !m.StartsAt.Equal(w.startsAt) || m.Status != w.status || m.SourceURL != lossanPage(id) || m.Title != "Board" {
+			t.Errorf("meeting %d = %+v, want start %s, status %s, page %s", id, m, w.startsAt, w.status, lossanPage(id))
+		}
+	}
+}
