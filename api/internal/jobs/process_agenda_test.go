@@ -17,6 +17,7 @@ import (
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/llm"
+	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
 	"github.com/andrewcgraves/civic-scanner/api/internal/store"
 )
 
@@ -352,16 +353,20 @@ func TestNoAgendaFollowUpDoesNothing(t *testing.T) {
 
 func TestConfigDefaultsEnqueueAgendasOnTheConfiguredQueue(t *testing.T) {
 	st := store.New(nil)
-	cfg := Config{Queue: "ingest"}.withDefaults(discard, st)
+	registry := sources.NewRegistry(sources.Deps{}, nil)
+	cfg := Config{Queue: "ingest", Registry: registry}.withDefaults(discard, st)
 	followUps, ok := cfg.FollowUp.(FollowUps)
-	if !ok || len(followUps) != 2 {
-		t.Fatalf("FollowUp = %#v, want two follow-ups", cfg.FollowUp)
+	if !ok || len(followUps) != 3 {
+		t.Fatalf("FollowUp = %#v, want three follow-ups", cfg.FollowUp)
 	}
 	if got, ok := followUps[0].(EnqueueProcessAgenda); !ok || got.Queue != "ingest" {
 		t.Errorf("FollowUp[0] = %#v, want EnqueueProcessAgenda on ingest", followUps[0])
 	}
 	if got, ok := followUps[1].(EnqueueDownloadAudio); !ok || got.Queue != AudioQueue || got.Store != st || got.Enabled == nil {
 		t.Errorf("FollowUp[1] = %#v, want EnqueueDownloadAudio on the audio queue", followUps[1])
+	}
+	if got, ok := followUps[2].(EnqueueSaveBoardRoster); !ok || got.Queue != "ingest" || got.Registry != registry || got.Clock == nil {
+		t.Errorf("FollowUp[2] = %#v, want EnqueueSaveBoardRoster on ingest", followUps[2])
 	}
 	if cfg.AudioTimeout != time.Hour {
 		t.Errorf("AudioTimeout = %v", cfg.AudioTimeout)

@@ -79,6 +79,7 @@ func (c Config) withDefaults(logger *slog.Logger, st *store.Store) Config {
 		c.FollowUp = FollowUps{
 			EnqueueProcessAgenda{Queue: c.Queue},
 			EnqueueDownloadAudio{Queue: c.AudioQueue, Store: st, Clock: c.Clock, Enabled: c.Enabled},
+			EnqueueSaveBoardRoster{Queue: c.Queue, Registry: c.Registry, Clock: c.Clock},
 		}
 	}
 	if c.AgendaGrace <= 0 {
@@ -141,6 +142,12 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		enabled:   cfg.Enabled,
 		followUp:  cfg.AgendaFollowUp,
 		queue:     cfg.Queue,
+	})
+	river.AddWorker(workers, &SaveBoardRosterWorker{
+		logger:   logger,
+		store:    st,
+		registry: cfg.Registry,
+		enabled:  cfg.Enabled,
 	})
 	river.AddWorker(workers, &DownloadAudioWorker{
 		logger:     logger,
