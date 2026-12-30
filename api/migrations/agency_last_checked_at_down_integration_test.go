@@ -15,14 +15,14 @@ func TestAgencyLastCheckedAtMigrationRollsBackAndReapplies(t *testing.T) {
 		t.Fatal("last_checked_at missing after Up")
 	}
 
-	if _, err := provider.DownTo(ctx, 30); err != nil {
-		t.Fatalf("DownTo(30): %v", err)
+	if _, err := provider.DownTo(ctx, 32); err != nil {
+		t.Fatalf("DownTo(32): %v", err)
 	}
 	if columnExists(t, pool, schema, "agencies", "last_checked_at") {
-		t.Error("last_checked_at still exists after rolling back 00031")
+		t.Error("last_checked_at still exists after rolling back 00033")
 	}
 	if !columnExists(t, pool, schema, "agenda_versions", "source_published_at") {
-		t.Error("agenda_versions.source_published_at missing after rolling back only 00031")
+		t.Error("agenda_versions.source_published_at missing after rolling back only 00033")
 	}
 
 	if _, err := provider.Up(ctx); err != nil {
