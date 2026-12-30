@@ -2,6 +2,7 @@ package agendadiff_test
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -133,24 +134,32 @@ func hyphenEnded(bytes int) string {
 	return b.String()
 }
 
+func allocatedBytes(work func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	work()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
 func TestCanonicalisationIsLinear(t *testing.T) {
-	sizes := []int{1_500_000 / timingScale, 3_000_000 / timingScale}
-	elapsed := make([]time.Duration, len(sizes))
+	sizes := []int{150_000, 300_000}
+	allocated := make([]uint64, len(sizes))
 	for i, size := range sizes {
 		old := hyphenEnded(size)
 		updated := old + "end of agenda\n"
-		start := time.Now()
-		if agendadiff.Equivalent(t.Context(), old, updated) {
-			t.Errorf("%d bytes: Equivalent = true", size)
-		}
-		if _, err := agendadiff.Compare(t.Context(), old, updated); err != nil {
-			t.Fatal(err)
-		}
-		elapsed[i] = time.Since(start)
-		t.Logf("%d bytes of hyphen-ended lines: Equivalent and Compare in %v", size, elapsed[i])
+		allocated[i] = allocatedBytes(func() {
+			if agendadiff.Equivalent(t.Context(), old, updated) {
+				t.Errorf("%d bytes: Equivalent = true", size)
+			}
+			if _, err := agendadiff.Compare(t.Context(), old, updated); err != nil {
+				t.Fatal(err)
+			}
+		})
+		t.Logf("%d bytes of hyphen-ended lines: Equivalent and Compare allocate %d bytes", size, allocated[i])
 	}
-	if elapsed[1] > 3*elapsed[0]+time.Second {
-		t.Errorf("doubling the input took %v after %v, want about twice as long", elapsed[1], elapsed[0])
+	if 2*allocated[1] > 5*allocated[0] {
+		t.Errorf("doubling the input allocated %d bytes after %d, want about twice as much", allocated[1], allocated[0])
 	}
 }
 
