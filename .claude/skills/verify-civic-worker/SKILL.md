@@ -26,7 +26,7 @@ civic-verify worker-up <run-id>
 
 `worker-up` starts the worker with a scrubbed environment and `FEATURE_FLAGS=ingest-check-agencies`, nothing else. No LLM, Firecrawl, transcription, storage, Stripe, WorkOS or PostHog key can reach it, and every paid job is behind a flag that stays off. It blocks until the log has `"msg":"worker started"`, which comes after River starts and the flags load.
 
-On start the worker runs the daily agency check at once (`RunOnStart`), so within seconds it fetches all six agencies' public sites, not just the one you ask for. That is read-only and free, but it is real traffic. Expect `agency checks enqueued` with `"agencies":6`.
+On start the worker runs the daily agency check at once (`RunOnStart`), so within seconds it fetches every live agency's public site, not just the one you ask for. That is read-only and free, but it is real traffic. Expect `agency checks enqueued` with `"agencies":7`.
 
 ## Doctor
 

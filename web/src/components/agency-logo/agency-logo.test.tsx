@@ -4,10 +4,17 @@ import { describe, expect, it } from "vitest";
 import { AgencyLogo, hasAgencyLogo } from "./agency-logo";
 import { AgencyMark } from "./agency-mark";
 
-const SEEDED_SLUGS = ["la-metro", "metrolink", "octa", "rctc", "sbcta", "vctc"];
+const SLUGS_WITH_MARKS = [
+  "la-metro",
+  "metrolink",
+  "octa",
+  "rctc",
+  "sbcta",
+  "vctc",
+];
 
 describe("AgencyLogo", () => {
-  it.each(SEEDED_SLUGS)("has a mark for %s", (slug) => {
+  it.each(SLUGS_WITH_MARKS)("has a mark for %s", (slug) => {
     expect(hasAgencyLogo(slug)).toBe(true);
 
     const { container } = render(<AgencyLogo slug={slug} />);
@@ -30,7 +37,7 @@ describe("AgencyLogo", () => {
   it("draws without ids, so a hidden earlier page cannot capture a reference", () => {
     const { container } = render(
       <>
-        {SEEDED_SLUGS.map((slug) => (
+        {SLUGS_WITH_MARKS.map((slug) => (
           <AgencyLogo key={slug} slug={slug} />
         ))}
       </>,

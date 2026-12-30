@@ -11,4 +11,4 @@ Each mark in `marks.ts` is traced from the agency's own published logo artwork, 
 | `sbcta`     | https://www.gosbcta.com/wp-content/uploads/2019/07/logo.svg                           | The "sb" ring symbol, without the "cta" wordmark                                                   | All rings and letters in ink                                                  |
 | `vctc`      | Inline SVG in the header of https://www.goventura.org                                 | The whole logo                                                                                     | Navy and yellow in ink, light-blue ring and white letters cut out             |
 
-An agency without a mark here gets a neutral monogram of its initials (`agency-monogram.tsx`).
+An agency without a mark here gets a neutral monogram of its initials (`agency-monogram.tsx`). LOSSAN shows it because no vector logo was found on its website.

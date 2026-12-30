@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { DESKTOP, PHONE, run } from "../scripts/drive-lib.mjs";
 
-const SLUGS = ["la-metro", "metrolink", "octa", "rctc", "sbcta", "vctc"];
+const SLUGS = ["la-metro", "lossan", "metrolink", "octa", "rctc", "sbcta", "vctc"];
 const COMING_SOON = SLUGS.slice(1);
 const EDGE_PX = 2;
 const SETTLE_MS = 200;
@@ -22,6 +22,7 @@ await run("agency-list", process.argv.slice(2), async (steps) => {
   const forward = button("Scroll forward");
   const pause = button("Pause scrolling");
   const start = button("Start scrolling");
+  const agenciesLink = page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Agencies", exact: true });
   const rows = page.locator('main li:has(a[href^="/agencies/"])');
   const slugsOf = (links) =>
     links.evaluateAll((elements) => elements.map((element) => element.getAttribute("href").split("/").pop()));
@@ -69,7 +70,7 @@ await run("agency-list", process.argv.slice(2), async (steps) => {
   await check("home-heading", "the home page heading is shown", async () =>
     page.getByRole("heading", { level: 1, name: /Follow your transportation agency.s board meetings/ }).isVisible(),
   );
-  await check("home-cards", "the carousel has the six agencies in order", async () => {
+  await check("home-cards", `the carousel has the ${SLUGS.length} agencies in order`, async () => {
     const slugs = await slugsOf(cards);
     return { ok: slugs.join() === SLUGS.join(), detail: slugs.join(", ") };
   });
@@ -128,24 +129,24 @@ await run("agency-list", process.argv.slice(2), async (steps) => {
   await checkMoving("scroll-restarts", "Start scrolling moves it again");
 
   await chapter("Agency list", "/agencies with its Coming soon badges");
-  await click(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Agencies", exact: true }));
-  await check("list-page", "/agencies opens and lists the six agencies", async () => {
+  await click(agenciesLink);
+  await check("list-page", `/agencies opens and lists the ${SLUGS.length} agencies`, async () => {
     const slugs = await slugsOf(rows.locator('a[href^="/agencies/"]'));
     const heading = await page.getByRole("heading", { level: 1, name: "Agencies", exact: true }).isVisible();
     return { ok: heading && slugs.join() === SLUGS.join(), detail: slugs.join(", ") };
   });
-  await check("list-badges", "exactly the five agencies without meetings say Coming soon", async () => {
+  await check("list-badges", `exactly the ${COMING_SOON.length} agencies without meetings say Coming soon`, async () => {
     const badged = await slugsOf(
       rows.filter({ has: page.getByText("Coming soon", { exact: true }) }).locator('a[href^="/agencies/"]'),
     );
-    return { ok: badged.join() === COMING_SOON.join() && (await badgesOnPage()) === 5, detail: badged.join(", ") };
+    return { ok: badged.join() === COMING_SOON.join() && (await badgesOnPage()) === COMING_SOON.length, detail: badged.join(", ") };
   });
   await check("list-note", "the note explains the badge", async () =>
     page.getByText(/Agencies marked .Coming soon. are not connected yet/).isVisible(),
   );
   await check("agency-names", "every agency's page is headed with its name from the list", async () => {
     const listed = await rows.locator('a[href^="/agencies/"]').evaluateAll((links) =>
-      links.map((link) => [link.getAttribute("href"), link.innerText.split("\n")[0].trim()]),
+      links.map((link) => [link.getAttribute("href"), link.querySelector(".t-title").textContent]),
     );
     const wrong = [];
     for (const [href, name] of listed) {
@@ -165,6 +166,17 @@ await run("agency-list", process.argv.slice(2), async (steps) => {
     return { ok: heading && path === "/agencies/metrolink", detail: path };
   });
   await shot("metrolink");
+
+  await chapter("Open LOSSAN", "From the list");
+  await click(agenciesLink);
+  await click(rows.locator('a[href="/agencies/lossan"]'));
+  await check("lossan-page", "the LOSSAN page opens and links to its website", async () => {
+    const heading = await page.getByRole("heading", { level: 1, name: "LOSSAN Rail Corridor Agency", exact: true }).isVisible();
+    const website = await page.getByRole("link", { name: /^Agency website/ }).getAttribute("href");
+    const path = new URL(page.url()).pathname;
+    return { ok: heading && path === "/agencies/lossan" && website === "http://lossan.org", detail: `${path}, website ${website}` };
+  });
+  await shot("lossan");
 
   await viewport(PHONE);
   await goto(`${webUrl}/`);

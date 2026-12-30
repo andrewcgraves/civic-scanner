@@ -7,6 +7,7 @@ covers:
 script: agency-list.mjs
 pages:
   - /agencies/la-metro
+  - /agencies/lossan
   - /agencies/metrolink
   - /agencies/octa
   - /agencies/rctc
@@ -21,7 +22,7 @@ The home page explains Agendawire and shows every agency it covers as a card in 
 ## Sub-features
 
 - `home-render` shows the heading "Follow your transportation agency's board meetings", the "Agencies" carousel and the five features under "What Agendawire does", with no "Coming soon" badges.
-- `home-carousel` shows one card per agency with its short name (OCTA, RCTC, SBCTA, VCTC) and "Scroll back" and "Scroll forward" buttons that are disabled at each end. It scrolls slowly to the last card, rests, then scrolls back. Hovering, touching or focusing a card holds it. "Pause scrolling" stops it, and so do the arrows. It does not move by itself under `prefers-reduced-motion`.
+- `home-carousel` shows one card per agency with its short name (LOSSAN, OCTA, RCTC, SBCTA, VCTC) and "Scroll back" and "Scroll forward" buttons that are disabled at each end. It scrolls slowly to the last card, rests, then scrolls back. Hovering, touching or focusing a card holds it. "Pause scrolling" stops it, and so do the arrows. It does not move by itself under `prefers-reduced-motion`.
 - `list-links` lists every live agency as a link to `/agencies/<slug>` with its website hostname.
 - `list-coming-soon` on `/agencies` badges every agency with no meetings "Coming soon" and shows the note that explains the badge.
 - `agencies-page` shows the same list at `/agencies` under the heading "Agencies".
@@ -37,18 +38,18 @@ The home page explains Agendawire and shows every agency it covers as a card in 
 
 Preconditions:
 
-- Baseline seed: `la-metro` has meetings, and the other five agencies have none.
+- Baseline seed: `la-metro` has meetings, and the other agencies have none.
 
-- **Open home.** Browser: `preview_start` with `url: WEB_URL`, then `read_page` with `filter: "all"`. You see the heading "Follow your transportation agency's board meetings", a region named `Agencies` with a list of six card links, and the buttons "Pause scrolling", "Scroll back" (disabled at first) and "Scroll forward". HTTP: `civic-verify fetch <run-id> web / home`.
-- **Coming soon.** On `/agencies`, rows `metrolink`, `octa`, `rctc`, `sbcta` and `vctc` each contain the generic text "Coming soon". The `la-metro` row (`href="/agencies/la-metro"`, text "LA Metro" and "metro.net") does not. The note reads: Agencies marked "Coming soon" are not connected yet.
-- **Agencies page.** Click the `link "Agencies"` with `href="/agencies"` in `navigation "Primary"`. The tab title becomes `Agencies | Agendawire` and six rows appear. HTTP: `civic-verify fetch <run-id> web /agencies agencies`.
-- **Second view.** `civic-verify fetch <run-id> api /agencies api-agencies` returns the same six slugs.
+- **Open home.** Browser: `preview_start` with `url: WEB_URL`, then `read_page` with `filter: "all"`. You see the heading "Follow your transportation agency's board meetings", a region named `Agencies` with a list of card links, one per agency, and the buttons "Pause scrolling", "Scroll back" (disabled at first) and "Scroll forward". HTTP: `civic-verify fetch <run-id> web / home`.
+- **Coming soon.** On `/agencies`, rows `lossan`, `metrolink`, `octa`, `rctc`, `sbcta` and `vctc` each contain the generic text "Coming soon". The `la-metro` row (`href="/agencies/la-metro"`, text "LA Metro" and "metro.net") does not. The note reads: Agencies marked "Coming soon" are not connected yet.
+- **Agencies page.** Click the `link "Agencies"` with `href="/agencies"` in `navigation "Primary"`. The tab title becomes `Agencies | Agendawire` and one row per agency appears. HTTP: `civic-verify fetch <run-id> web /agencies agencies`.
+- **Second view.** `civic-verify fetch <run-id> api /agencies api-agencies` returns the same slugs.
 
 ## Explore
 
 **Goals**
 
-- Reach each of the six agencies from the home carousel and from `/agencies`.
+- Reach every agency from the home carousel and from `/agencies`.
 - Page the carousel to both ends and back, at 1440 px and at 390 px wide.
 
 **Vary**
@@ -61,7 +62,7 @@ Preconditions:
 
 - "Scroll back" is disabled only at the start of the carousel, and "Scroll forward" only at the end.
 - Every agency link opens a page whose heading names that agency.
-- The home page shows no "Coming soon" badge. On `/agencies`, exactly the five agencies without meetings carry one.
+- The home page shows no "Coming soon" badge. On `/agencies`, exactly the agencies without meetings carry one.
 
 ## Gotchas
 
