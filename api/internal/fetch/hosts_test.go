@@ -42,13 +42,13 @@ func (l *visitLog) leave(start time.Time) {
 	l.visits = append(l.visits, visit{start: start, end: time.Now()})
 }
 
-func fetchAll(t *testing.T, f fetch.Fetcher, urls ...string) []error {
+func fetchAll(t *testing.T, f fetch.Fetcher, reqs ...fetch.Request) []error {
 	t.Helper()
-	errs := make([]error, len(urls))
+	errs := make([]error, len(reqs))
 	var wg sync.WaitGroup
-	for i, u := range urls {
+	for i, req := range reqs {
 		wg.Go(func() {
-			_, errs[i] = f.Fetch(t.Context(), fetch.Request{URL: u})
+			_, errs[i] = f.Fetch(t.Context(), req)
 		})
 	}
 	wg.Wait()
@@ -64,7 +64,7 @@ func TestPlainFetchesOneHostOneRequestAtATime(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	for i, err := range fetchAll(t, localPlain(plainConfig()), srv.URL+"/a", srv.URL+"/b", srv.URL+"/c") {
+	for i, err := range fetchAll(t, localPlain(plainConfig()), fetch.Request{URL: srv.URL + "/a"}, fetch.Request{URL: srv.URL + "/b"}, fetch.Request{URL: srv.URL + "/c", JSON: []byte(`{}`)}) {
 		if err != nil {
 			t.Fatalf("fetch %d: %v", i, err)
 		}
@@ -99,7 +99,7 @@ func TestPlainFetchesDifferentHostsInParallel(t *testing.T) {
 	defer srv.Close()
 
 	other := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
-	for i, err := range fetchAll(t, localPlain(plainConfig()), srv.URL, other) {
+	for i, err := range fetchAll(t, localPlain(plainConfig()), fetch.Request{URL: srv.URL}, fetch.Request{URL: other}) {
 		if err != nil {
 			t.Errorf("fetch %d: %v", i, err)
 		}

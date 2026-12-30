@@ -65,11 +65,13 @@ func TestFallbackKeepsPrimaryErrorForOtherFailures(t *testing.T) {
 	}
 }
 
-func TestFallbackReportsPrimaryErrorWhenSecondaryNotConfigured(t *testing.T) {
+func TestFallbackReportsPrimaryErrorWhenSecondaryCannotServeTheRequest(t *testing.T) {
 	primary := statusFailure(403)
-	_, err := fetch.NewFallback(fetchtest.Failing(primary), fetchtest.Failing(fetch.ErrNotConfigured)).Fetch(context.Background(), fetch.Request{URL: "https://agency.test/a"})
-	if !errors.Is(err, primary) {
-		t.Errorf("err = %v, want the plain 403", err)
+	for _, refusal := range []error{fetch.ErrNotConfigured, fetch.ErrPostUnsupported} {
+		_, err := fetch.NewFallback(fetchtest.Failing(primary), fetchtest.Failing(refusal)).Fetch(context.Background(), fetch.Request{URL: "https://agency.test/a"})
+		if !errors.Is(err, primary) {
+			t.Errorf("%v: err = %v, want the plain 403", refusal, err)
+		}
 	}
 }
 

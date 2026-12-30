@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,6 +43,23 @@ func TestFirecrawlWithoutKeyIsNotConfigured(t *testing.T) {
 	}
 	if fetch.IsRetryable(err) {
 		t.Error("not configured must be permanent")
+	}
+}
+
+func TestFirecrawlRefusesAPostWithoutSendingAnything(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, _ = w.Write([]byte(`{"success":true,"data":{"markdown":"rendered","metadata":{"statusCode":200}}}`))
+	}))
+	defer srv.Close()
+
+	_, err := fetch.NewFirecrawl(firecrawlConfig(srv.URL)).Fetch(t.Context(), fetch.Request{URL: "https://agency.test/list", JSON: []byte(`{}`)})
+	if !errors.Is(err, fetch.ErrPostUnsupported) || fetch.IsRetryable(err) {
+		t.Errorf("err = %v, want a permanent ErrPostUnsupported", err)
+	}
+	if calls.Load() != 0 {
+		t.Errorf("firecrawl called %d times", calls.Load())
 	}
 }
 

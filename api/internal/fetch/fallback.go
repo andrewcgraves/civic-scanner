@@ -27,7 +27,7 @@ func (f *fallback) Fetch(ctx context.Context, req Request) (Response, error) {
 		return resp, err
 	}
 	resp, secondaryErr := f.secondary.Fetch(ctx, req)
-	if errors.Is(secondaryErr, ErrNotConfigured) {
+	if errors.Is(secondaryErr, ErrNotConfigured) || errors.Is(secondaryErr, ErrPostUnsupported) {
 		return Response{}, err
 	}
 	return resp, secondaryErr
