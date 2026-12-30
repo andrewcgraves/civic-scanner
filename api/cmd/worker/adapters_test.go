@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,20 @@ func TestAgenciesRegisteredAsLegistarAdaptersForTheBoardOnly(t *testing.T) {
 				t.Errorf("requests = %+v, want one to the %s Legistar events API for body 138", calls, slug)
 			}
 		})
+	}
+}
+
+func TestOnlyLAMetroAndOCTASupplyARoster(t *testing.T) {
+	registry := sources.NewRegistry(sources.Deps{Fetcher: fetchtest.Returning("[]"), Clock: sourcestest.NewClock(time.Now())}, adapters)
+	var got []string
+	for _, slug := range registry.Slugs() {
+		if _, ok := registry.RosterReader(slug); ok {
+			got = append(got, slug)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"la-metro", "octa"}; !slices.Equal(got, want) {
+		t.Errorf("agencies with a roster = %v, want %v", got, want)
 	}
 }
 

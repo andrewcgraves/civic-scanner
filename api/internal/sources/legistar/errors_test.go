@@ -112,6 +112,7 @@ func TestInvalidConfig(t *testing.T) {
 		{"relative base url", func(c *legistar.Config) { c.BaseURL = "webapi.legistar.com" }},
 		{"granicus host without a view", func(c *legistar.Config) { c.Granicus = legistar.Granicus{Host: "metro.granicus.com"} }},
 		{"granicus host with a path", func(c *legistar.Config) { c.Granicus.Host = "metro.granicus.com/x" }},
+		{"roster from office records without a body", func(c *legistar.Config) { c.Roster = legistar.OfficeRecords{} }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

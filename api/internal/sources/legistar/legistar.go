@@ -37,6 +37,7 @@ type Config struct {
 	Granicus             Granicus
 	FinalMinutesMeanHeld bool
 	CancelledInComment   bool
+	Roster               rosterOrigin
 	BaseURL              string
 	PageSize             int
 }
@@ -68,9 +69,15 @@ func Constructor(cfg Config) sources.Constructor {
 		panic(err)
 	}
 	return func(deps sources.Deps) sources.Adapter {
-		return newAdapter(cfg, loc, deps)
+		a := newAdapter(cfg, loc, deps)
+		if cfg.Roster == nil {
+			return withoutRoster{a}
+		}
+		return a
 	}
 }
+
+type withoutRoster struct{ sources.Adapter }
 
 func newAdapter(cfg Config, loc *time.Location, deps sources.Deps) *Adapter {
 	return &Adapter{cfg: cfg, loc: loc, fetcher: deps.Fetcher, clock: deps.Clock, logger: deps.Log()}
@@ -97,6 +104,8 @@ func (c Config) resolve() (Config, *time.Location, error) {
 		return c, nil, fmt.Errorf("%w: base url %q", ErrInvalidConfig, c.BaseURL)
 	case c.Granicus.Host != "" && (c.Granicus.ViewID <= 0 || strings.ContainsAny(c.Granicus.Host, "/?#:@ ")):
 		return c, nil, fmt.Errorf("%w: granicus %+v", ErrInvalidConfig, c.Granicus)
+	case c.Roster != nil && !c.Roster.valid():
+		return c, nil, fmt.Errorf("%w: roster %+v", ErrInvalidConfig, c.Roster)
 	}
 	if c.TimeZone == "" {
 		return c, nil, fmt.Errorf("%w: no time zone", ErrInvalidConfig)
@@ -217,57 +226,74 @@ func (a *Adapter) items(ctx context.Context, window sources.Window) ([]item, err
 }
 
 func (a *Adapter) page(ctx context.Context, window sources.Window, skip int) ([]item, error) {
-	target := a.eventsURL(window, skip)
-	resp, err := a.fetcher.Fetch(ctx, fetch.Request{URL: target, RawHTML: true})
+	raws, err := a.records(ctx, "events", "GranicusEvent", a.eventsQuery(window, skip))
 	if err != nil {
-		return nil, fmt.Errorf("legistar %s events: %w", a.cfg.Client, err)
-	}
-	page, err := decodeEvents(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s events: %w", ErrMalformed, a.cfg.Client, err)
-	}
-	return page, nil
-}
-
-func decodeEvents(body []byte) ([]item, error) {
-	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("<")) {
-		return decodeXMLEvents(body)
-	}
-	return decodeJSONEvents(body)
-}
-
-func decodeJSONEvents(body []byte) ([]item, error) {
-	var raws []json.RawMessage
-	if err := json.Unmarshal(body, &raws); err != nil {
 		return nil, err
 	}
 	page := make([]item, len(raws))
 	for i, raw := range raws {
-		page[i] = decodeEvent(raw, json.Unmarshal)
+		page[i] = decodeEvent(raw)
 	}
 	return page, nil
 }
 
-func decodeXMLEvents(body []byte) ([]item, error) {
+type rawRecord struct {
+	data      []byte
+	unmarshal func([]byte, any) error
+}
+
+func (a *Adapter) records(ctx context.Context, path, element string, query url.Values) ([]rawRecord, error) {
+	target := strings.TrimRight(a.cfg.BaseURL, "/") + "/v1/" + a.cfg.Client + "/" + path + "?" + query.Encode()
+	resp, err := a.fetcher.Fetch(ctx, fetch.Request{URL: target, RawHTML: true})
+	if err != nil {
+		return nil, fmt.Errorf("legistar %s %s: %w", a.cfg.Client, path, err)
+	}
+	split := splitJSON
+	if bytes.HasPrefix(bytes.TrimSpace(resp.Body), []byte("<")) {
+		split = splitXML
+	}
+	raws, err := split(resp.Body, element)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s %s: %w", ErrMalformed, a.cfg.Client, path, err)
+	}
+	return raws, nil
+}
+
+func splitJSON(body []byte, _ string) ([]rawRecord, error) {
+	var list []json.RawMessage
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	raws := make([]rawRecord, len(list))
+	for i, data := range list {
+		raws[i] = rawRecord{data: data, unmarshal: json.Unmarshal}
+	}
+	return raws, nil
+}
+
+func splitXML(body []byte, element string) ([]rawRecord, error) {
 	var list struct {
-		XMLName xml.Name `xml:"ArrayOfGranicusEvent"`
-		Events  []struct {
+		XMLName xml.Name
+		Records []struct {
 			Fields string `xml:",innerxml"`
-		} `xml:"GranicusEvent"`
+		} `xml:",any"`
 	}
 	if err := xml.Unmarshal(body, &list); err != nil {
 		return nil, err
 	}
-	page := make([]item, len(list.Events))
-	for i, e := range list.Events {
-		page[i] = decodeEvent([]byte("<GranicusEvent>"+e.Fields+"</GranicusEvent>"), xml.Unmarshal)
+	if want := "ArrayOf" + element; list.XMLName.Local != want {
+		return nil, fmt.Errorf("root element %s, want %s", list.XMLName.Local, want)
 	}
-	return page, nil
+	raws := make([]rawRecord, len(list.Records))
+	for i, r := range list.Records {
+		raws[i] = rawRecord{data: []byte("<" + element + ">" + r.Fields + "</" + element + ">"), unmarshal: xml.Unmarshal}
+	}
+	return raws, nil
 }
 
-func decodeEvent(raw []byte, unmarshal func([]byte, any) error) item {
+func decodeEvent(raw rawRecord) item {
 	var it item
-	it.err = unmarshal(raw, &it.event)
+	it.err = raw.unmarshal(raw.data, &it.event)
 	it.decoded = it.err == nil
 	if it.decoded && it.EventID <= 0 {
 		it.err = errors.New("event without an id")
@@ -275,7 +301,7 @@ func decodeEvent(raw []byte, unmarshal func([]byte, any) error) item {
 	return it
 }
 
-func (a *Adapter) eventsURL(window sources.Window, skip int) string {
+func (a *Adapter) eventsQuery(window sources.Window, skip int) url.Values {
 	const dateLayout = "2006-01-02"
 	bodies := make([]string, len(a.cfg.BodyIDs))
 	for i, id := range a.cfg.BodyIDs {
@@ -283,13 +309,12 @@ func (a *Adapter) eventsURL(window sources.Window, skip int) string {
 	}
 	filter := fmt.Sprintf("EventDate ge datetime'%s' and EventDate le datetime'%s' and (%s)",
 		window.From.In(a.loc).Format(dateLayout), window.To.In(a.loc).Format(dateLayout), strings.Join(bodies, " or "))
-	q := url.Values{
+	return url.Values{
 		"$filter":  {filter},
 		"$orderby": {"EventDate,EventId"},
 		"$skip":    {strconv.Itoa(skip)},
 		"$top":     {strconv.Itoa(a.cfg.PageSize)},
 	}
-	return strings.TrimRight(a.cfg.BaseURL, "/") + "/v1/" + a.cfg.Client + "/events?" + q.Encode()
 }
 
 func (a *Adapter) meeting(ctx context.Context, e event, now time.Time) (sources.Meeting, error) {

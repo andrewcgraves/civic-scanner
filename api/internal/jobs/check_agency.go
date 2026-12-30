@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -44,6 +43,7 @@ func (a CheckAgencyArgs) InsertOpts() river.InsertOpts {
 
 type UpsertedMeeting struct {
 	Meeting           store.Meeting
+	AgencySlug        string
 	Created           bool
 	AgendaURL         string
 	AgendaPublishedAt time.Time
@@ -112,7 +112,7 @@ func (w *CheckAgencyWorker) Work(ctx context.Context, job *river.Job[CheckAgency
 	}
 
 	refresh := agendaRefresh{now: now, grace: w.grace, manual: job.Args.Manual}
-	counts, err := w.upsert(ctx, agency.ID, meetings, refresh)
+	counts, err := w.upsert(ctx, agency, meetings, refresh)
 	if err != nil {
 		return err
 	}
@@ -149,17 +149,17 @@ func (r agendaRefresh) mode() string {
 	return "applied"
 }
 
-func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meetings []sources.Meeting, refresh agendaRefresh) (checkCounts, error) {
+func (w *CheckAgencyWorker) upsert(ctx context.Context, agency store.Agency, meetings []sources.Meeting, refresh agendaRefresh) (checkCounts, error) {
 	var counts checkCounts
 	err := pgx.BeginTxFunc(ctx, w.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		counts = checkCounts{}
-		storedURLs, err := w.store.LatestAgendaSourceURLsTx(ctx, tx, agencyID, sourceIDs(meetings))
+		storedURLs, err := w.store.LatestAgendaSourceURLsTx(ctx, tx, agency.ID, sourceIDs(meetings))
 		if err != nil {
 			return err
 		}
 		for _, m := range meetings {
 			stored, isNew, err := w.store.UpsertMeetingTx(ctx, tx, store.MeetingInput{
-				AgencyID:  agencyID,
+				AgencyID:  agency.ID,
 				Title:     m.Title,
 				StartsAt:  m.StartsAt.UTC(),
 				Status:    store.MeetingStatus(m.Status),
@@ -181,6 +181,7 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 			}
 			if err := w.followUp.MeetingUpserted(ctx, tx, UpsertedMeeting{
 				Meeting:           stored,
+				AgencySlug:        agency.Slug,
 				Created:           isNew,
 				AgendaURL:         m.AgendaURL,
 				AgendaPublishedAt: m.AgendaPublishedAt,

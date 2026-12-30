@@ -32,7 +32,9 @@ if [ "$#" -gt 0 ]; then
 fi
 
 worktree=""
+overlay="$(mktemp)"
 cleanup() {
+  rm -f "$overlay"
   if [ -n "$worktree" ]; then
     git -C "$root" worktree remove --force "$worktree" >/dev/null 2>&1 || true
   fi
@@ -45,6 +47,10 @@ if [ -z "$base_dir" ]; then
   git -C "$root" worktree add --detach "$worktree" "$BASE_REF" >/dev/null
   base_dir="$worktree"
 fi
+base_dir="$(cd "$base_dir" && pwd -P)"
+
+enum_test=api/internal/store/enums_integration_test.go
+printf '{"Replace":{"%s":"%s"}}\n' "$base_dir/$enum_test" "$root/$enum_test" >"$overlay"
 
 echo "==> Applying this change's migrations"
 (cd "$root/api" && go run ./cmd/migrate up)
@@ -52,7 +58,7 @@ echo "==> Applying this change's migrations"
 echo "==> Running the API integration tests of $(git -C "$base_dir" rev-parse --short HEAD) against the migrated database"
 if ! (cd "$base_dir/api" &&
   DATABASE_URL="${dsn%/*}/postgres${DATABASE_URL#"$dsn"}" TESTDB_TEMPLATE="${dsn##*/}" \
-    go test -tags=integration -count=1 ./...); then
+    go test -overlay="$overlay" -tags=integration -count=1 ./...); then
   echo
   echo "::error::Migration is not backward compatible: the integration tests of the code in production fail against the new schema."
   echo "For a short window the old code runs against the new schema, so a migration may only add structures the old code ignores."

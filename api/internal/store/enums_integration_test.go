@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -32,6 +33,7 @@ var enumConstraints = map[string]string{
 	"agency_screenings_status_check":              "store.ScreeningStatus",
 	"agency_screenings_verdict_check":             "screen.Verdict",
 	"webhook_directed_prompt_runs_outcome_check":  "store.DirectedOutcome",
+	"meeting_board_members_role_check":            "store.BoardRole",
 }
 
 var (
@@ -112,6 +114,7 @@ WHERE contype = 'c' AND connamespace = 'public'::regnamespace AND conrelid::regc
 	}
 
 	inGo := goEnums(t, ".", "../screen")
+	schemaIsNewerThanCode := os.Getenv(testdb.TemplateEnv) != ""
 	for _, name := range slices.Sorted(maps.Keys(inDB)) {
 		goType, ok := enumConstraints[name]
 		if !ok {
@@ -119,6 +122,14 @@ WHERE contype = 'c' AND connamespace = 'public'::regnamespace AND conrelid::regc
 			continue
 		}
 		db, goValues := slices.Sorted(slices.Values(inDB[name])), slices.Sorted(slices.Values(inGo[goType]))
+		if schemaIsNewerThanCode {
+			for _, value := range goValues {
+				if !slices.Contains(db, value) {
+					t.Errorf("%s no longer allows %q, which %s still uses", name, value, goType)
+				}
+			}
+			continue
+		}
 		if !slices.Equal(db, goValues) {
 			t.Errorf("%s allows %v, but %s has %v", name, db, goType, goValues)
 		}
