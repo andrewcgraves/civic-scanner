@@ -32,6 +32,6 @@ Preconditions: baseline and `worker-up`. `stale-check-report` needs its backdati
 - `sbcta` publishes compiled agenda packets larger than the 128 MiB fetch cap, so on 2026-11-30 one of its agendas was cancelled with the size error and another ran for minutes. That is production behavior, not a verification failure.
 - `vctc` logs a `WARN` per older post with no meeting date (`board meeting post has no meeting date`). Expected.
 - `rctc` agendas can be over 15 MB. Give `process_agenda` a minute before calling a job stuck. `river_job.state = 'running'` with no error is still in progress.
-- On 2026-12-30 `la-metro` and `octa` logged `agency check cancelled`: `webapi.legistar.com returned 403 Forbidden`. A blocked source is a real outcome to report, and that agency's `last_checked_at` stays put.
+- `la-metro` and `octa` can log `agency check cancelled` with `webapi.legistar.com returned 403 Forbidden` (seen 2026-12-30), and their `last_checked_at` stays put. Legistar refuses direct requests, and there is no Firecrawl key here to fall back on. Production has one, so this does not show that production is failing.
 - Nothing here can prove the 13:00 UTC schedule itself, or the report's two hours later. Only the start-up runs are observable.
 - The report runs once per daily slot, so restarting the worker does not log it again. Use a new run to repeat it. `QUEUE_ALERT_URL` is not set here, so the POST is not shown.
