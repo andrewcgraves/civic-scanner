@@ -10,6 +10,7 @@ const SLUGS_WITH_MARKS = [
   "metrolink",
   "octa",
   "rctc",
+  "sandag",
   "sbcta",
   "vctc",
 ];

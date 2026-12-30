@@ -7,7 +7,7 @@ This directory is the maintained source for verifying what a visitor to Agendawi
 - A run started with `civic-verify up`, whose `civic-verify doctor <run-id>` passes with every line `ok`.
 - `WEB_URL` and `API_URL` are taken from the `up` output, or from `civic-verify doctor`.
 - All feature flags are on (`*`) on both sides. WorkOS, PostHog, Stripe and the worker are off.
-- The agencies come from migrations 00002 and 00030: `la-metro` (LA Metro), `lossan`, `metrolink`, `octa`, `rctc`, `sbcta`, `vctc`.
+- The agencies come from migrations 00002, 00030 and 00032: `la-metro` (LA Metro), `lossan`, `metrolink`, `octa`, `rctc`, `sbcta`, `sandag`, `vctc`.
 - The seed adds four meetings, all for `la-metro`, and nothing for the other agencies:
   - `11111111-1111-4111-8111-111111111111`: "Verify Seed Board Meeting", scheduled 7 days after `up`, with agenda version 1 (`33333333-3333-4333-8333-333333333333`), which has a summary, and one `agenda_published` event that feeds the RSS feed.
   - `22222222-2222-4222-8222-222222222222`: "Verify Seed Past Committee Meeting", held 7 days before `up`, with agenda versions 1 and 2 (found 12 and 9 days before `up`, version 2 with a change note) and a recording whose 150-minute transcript and summary are ready.

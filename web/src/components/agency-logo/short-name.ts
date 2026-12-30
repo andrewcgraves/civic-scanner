@@ -2,6 +2,7 @@ const SHORT_NAMES: Readonly<Record<string, string>> = {
   lossan: "LOSSAN",
   octa: "OCTA",
   rctc: "RCTC",
+  sandag: "SANDAG",
   sbcta: "SBCTA",
   vctc: "VCTC",
 };

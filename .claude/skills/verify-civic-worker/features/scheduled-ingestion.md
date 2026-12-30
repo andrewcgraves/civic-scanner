@@ -5,7 +5,7 @@ When the worker starts, and every day at `INGEST_CHECK_HOUR_UTC` (13:00 UTC by d
 ## Sub-features
 
 - `daily-check`: `enqueue_agency_checks` inserts one `check_agency` per live agency with a source adapter.
-- `adapters`: Legistar (`la-metro`, `lossan`, `octa`), Granicus (`metrolink`), PrimeGov (`sbcta`), and the custom `rctc` and `vctc` adapters.
+- `adapters`: Legistar (`la-metro`, `lossan`, `octa`), Granicus (`metrolink`), PrimeGov (`sbcta`), eSCRIBE (`sandag`), and the custom `rctc` and `vctc` adapters.
 - `agenda-extract`: PDF and HTML agendas become `agenda_versions` rows with `extracted_text`.
 - `size-cap`: an agenda over the fetch size limit is cancelled, not retried.
 - `paid-steps-skipped`: summary, transcription and audio sweeps log that their flag is off and do nothing.
@@ -19,7 +19,7 @@ When the worker starts, and every day at `INGEST_CHECK_HOUR_UTC` (13:00 UTC by d
 
 Preconditions: baseline and `worker-up`.
 
-- **daily-check.** `worker.log` has `"msg":"agency checks enqueued"` with `"agencies":7,"inserted":7`, then seven `"msg":"agency checked"` lines with `"trigger":"scheduled"` and `"agenda_cutoff":"applied"`, one per `agency_slug`.
+- **daily-check.** `worker.log` has `"msg":"agency checks enqueued"` with `"agencies":8,"inserted":8`, then eight `"msg":"agency checked"` lines with `"trigger":"scheduled"` and `"agenda_cutoff":"applied"`, one per `agency_slug`.
 - **adapters.** `civic-verify sql <run-id> "select a.slug, count(m.*) from agencies a left join meetings m on m.agency_id = a.id and m.source_id not like 'verify-seed-%' group by a.slug order by 1"`. An agency with zero meetings and no `"msg":"agency checked"` line for it failed: look for its `WARN` or `ERROR` lines.
 - **agenda-extract.** `"msg":"agenda processed"` lines with `"created":true` and `content_type`. `civic-verify sql <run-id> "select meeting_id, version, length(extracted_text) from agenda_versions"` shows non-empty text. Then fetch one `/meetings/<id>` page and find `>Agenda<`.
 - **size-cap.** `civic-verify sql <run-id> "select id, args->>'meeting_id', errors from river_job where kind = 'process_agenda' and state = 'cancelled'"`. The error reads `response exceeds size limit: <n> bytes, limit 134217728`.
@@ -30,4 +30,5 @@ Preconditions: baseline and `worker-up`.
 - `sbcta` publishes compiled agenda packets larger than the 128 MiB fetch cap, so on 2026-11-30 one of its agendas was cancelled with the size error and another ran for minutes. That is production behavior, not a verification failure.
 - `vctc` logs a `WARN` per older post with no meeting date (`board meeting post has no meeting date`). Expected.
 - `rctc` agendas can be over 15 MB. Give `process_agenda` a minute before calling a job stuck. `river_job.state = 'running'` with no error is still in progress.
+- `sandag` agenda PDFs answer direct requests with 403 (a Cloudflare challenge), so without a Firecrawl key its `process_agenda` jobs are cancelled with `returned 403 Forbidden` while its meetings are still stored. Expected.
 - Nothing here can prove the 13:00 UTC schedule itself. Only the start-up run is observable.
