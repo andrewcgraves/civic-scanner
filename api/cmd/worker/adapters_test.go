@@ -126,6 +126,24 @@ func TestVCTCIsRegisteredForTheCommissionPostsAndItsYouTubeFeed(t *testing.T) {
 	}
 }
 
+func TestSANDAGIsRegisteredAsAnEscribeAdapter(t *testing.T) {
+	fake := fetchtest.Returning(`{"d":[]}`)
+	now := time.Date(2026, 12, 30, 13, 0, 0, 0, time.UTC)
+	registry := sources.NewRegistry(sources.Deps{Fetcher: fake, Clock: sourcestest.NewClock(now)}, adapters)
+
+	adapter, ok := registry.Lookup("sandag")
+	if !ok {
+		t.Fatalf("no adapter for sandag; registered: %v", registry.Slugs())
+	}
+	if _, err := adapter.Meetings(t.Context(), sources.Window{From: now, To: now.AddDate(0, 0, 1)}); err != nil {
+		t.Fatal(err)
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || calls[0].URL != "https://pub-sandag.escribemeetings.com/MeetingsCalendarView.aspx/GetCalendarMeetings" {
+		t.Errorf("requests = %+v, want one to the SANDAG eSCRIBE calendar", calls)
+	}
+}
+
 func TestSBCTAIsRegisteredAsAPrimeGovAdapter(t *testing.T) {
 	fake := fetchtest.Returning("[]")
 	now := time.Date(2026, 11, 19, 13, 0, 0, 0, time.UTC)

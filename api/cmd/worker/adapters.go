@@ -4,6 +4,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
+	"github.com/andrewcgraves/civic-scanner/api/internal/sources/escribe"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/granicus"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/legistar"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources/primegov"
@@ -17,6 +18,7 @@ var adapters = map[string]sources.Constructor{
 	"metrolink": granicus.Constructor(granicus.Metrolink),
 	"octa":      legistar.Constructor(legistar.OCTA),
 	"rctc":      rctc.Constructor(rctc.RCTC),
+	"sandag":    escribe.Constructor(escribe.SANDAG),
 	"sbcta":     primegov.Constructor(primegov.SBCTA),
 	"vctc":      vctc.Constructor(vctc.VCTC),
 }
