@@ -6,8 +6,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/andrewcgraves/civic-scanner/api/internal/featureflags"
+	"github.com/andrewcgraves/civic-scanner/api/internal/fetch"
 	"github.com/andrewcgraves/civic-scanner/api/internal/fetch/fetchtest"
 	"github.com/andrewcgraves/civic-scanner/api/internal/jobs"
 	"github.com/andrewcgraves/civic-scanner/api/internal/sources"
@@ -41,6 +44,7 @@ func checkAgencyWith(t *testing.T, cfg legistar.Config, fake *fetchtest.Fake, no
 		t.Fatalf("insert agency: %v", err)
 	}
 	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, `DELETE FROM meeting_board_members WHERE meeting_id IN (SELECT id FROM meetings WHERE agency_id = $1)`, agencyID)
 		_, _ = pool.Exec(ctx, `DELETE FROM meetings WHERE agency_id = $1`, agencyID)
 		_, _ = pool.Exec(ctx, `DELETE FROM agencies WHERE id = $1`, agencyID)
 	})
@@ -101,8 +105,69 @@ func TestCheckAgencyStoresLAMetroBoardMeetingsFromRecordedResponse(t *testing.T)
 			t.Errorf("meeting %s = %+v, want start %s, status %s, page %s", id, m, w.startsAt, w.status, metroPage(id))
 		}
 	}
-	if calls := fake.Calls(); len(calls) != 1 {
-		t.Errorf("requests = %d, want 1", len(calls))
+	events := 0
+	for _, call := range fake.Calls() {
+		if strings.Contains(call.URL, "/v1/metro/events?") {
+			events++
+		}
+	}
+	if events != 1 {
+		t.Errorf("event requests = %d, want 1", events)
+	}
+}
+
+func TestCheckAgencySavesTheRecordedRosters(t *testing.T) {
+	tests := []struct {
+		name          string
+		cfg           legistar.Config
+		events        string
+		rosterRequest string
+		roster        string
+		now           time.Time
+		sourceID      string
+		source        string
+		want          []sources.BoardMember
+	}{
+		{
+			"la metro", legistar.LAMetro, "metro_board_events.json", "/v1/metro/officerecords?", "metro_office_records_2026-10-22.xml",
+			recordedAt, "3549", "legistar_officerecords", laMetroOctober,
+		},
+		{
+			"octa", legistar.OCTA, "octa_board_events.json", "/v1/octa/events/2906/eventitems?", "octa_agenda_items_2905.xml",
+			time.Date(2026, 11, 10, 13, 0, 0, 0, time.UTC), "2906", "agenda", octaNovember,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			events, roster := fixture(t, tc.events), fixture(t, tc.roster)
+			fake := &fetchtest.Fake{Respond: func(req fetch.Request) (fetch.Response, error) {
+				switch {
+				case strings.Contains(req.URL, tc.rosterRequest):
+					return jsonResponse(req, roster), nil
+				case strings.Contains(req.URL, "/events?"):
+					return jsonResponse(req, events), nil
+				}
+				return fetch.Response{}, &fetch.Error{StatusCode: 404, Err: errors.New("not recorded")}
+			}}
+			meeting := checkAgencyWith(t, tc.cfg, fake, tc.now)[tc.sourceID]
+
+			st := store.New(testdb.Pool(t))
+			var saved []store.BoardMember
+			for deadline := time.Now().Add(15 * time.Second); len(saved) == 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+				var err error
+				if saved, err = st.BoardMembers(t.Context(), meeting.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := make([]sources.BoardMember, len(saved))
+			for i, m := range saved {
+				got[i] = sources.BoardMember{Name: m.Name, Seat: m.Seat, Role: sources.BoardRole(m.Role), Voting: m.Voting}
+				if m.Source != tc.source {
+					t.Errorf("%s has source %q, want %q", m.Name, m.Source, tc.source)
+				}
+			}
+			assertMembers(t, got, tc.want)
+		})
 	}
 }
 
@@ -124,6 +189,27 @@ func TestCheckAgencyStoresOCTABoardMeetingsFromRecordedResponse(t *testing.T) {
 		m := stored[strconv.Itoa(id)]
 		if !m.StartsAt.Equal(w.startsAt) || m.Status != w.status || m.SourceURL != octaPage(id) || m.Title != "Board" {
 			t.Errorf("meeting %d = %+v, want start %s, status %s, page %s", id, m, w.startsAt, w.status, octaPage(id))
+		}
+	}
+}
+
+func TestCheckAgencyStoresLOSSANBoardMeetingsFromRecordedResponse(t *testing.T) {
+	fake := serving(fixture(t, "lossan_board_events.xml"))
+	stored := checkAgencyWith(t, legistar.LOSSAN, fake, time.Date(2026, 11, 1, 13, 0, 0, 0, time.UTC))
+	if len(stored) != 2 {
+		t.Fatalf("stored %d meetings, want 2: %v", len(stored), stored)
+	}
+	want := map[int]struct {
+		startsAt time.Time
+		status   store.MeetingStatus
+	}{
+		1668: {time.Date(2026, 10, 19, 19, 30, 0, 0, time.UTC), "held"},
+		1669: {time.Date(2026, 11, 16, 19, 0, 0, 0, time.UTC), "scheduled"},
+	}
+	for id, w := range want {
+		m := stored[strconv.Itoa(id)]
+		if !m.StartsAt.Equal(w.startsAt) || m.Status != w.status || m.SourceURL != lossanPage(id) || m.Title != "Board" {
+			t.Errorf("meeting %d = %+v, want start %s, status %s, page %s", id, m, w.startsAt, w.status, lossanPage(id))
 		}
 	}
 }

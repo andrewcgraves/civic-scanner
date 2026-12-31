@@ -92,7 +92,7 @@ func TestAdapterErrorRetriesOnlyRetryableErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := adapterError(t.Context(), discard, "la-metro", tc.err)
+			got := adapterError("la-metro", tc.err)
 			var cancel *river.JobCancelError
 			if errors.As(got, &cancel) != tc.cancel {
 				t.Errorf("adapterError(%v) = %v, cancel = %v", tc.err, got, tc.cancel)

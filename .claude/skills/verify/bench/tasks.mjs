@@ -12,7 +12,7 @@ export const TASKS = {
       ["paging the carousel forward to the last agency", (s) => onHome(s) && isDesktop(s) && s.atEnd],
       ["paging back to the first agency", (s, before) => onHome(s) && isDesktop(s) && s.atStart && before.some((b) => onHome(b) && b.atEnd)],
       ["pausing the automatic scroll and starting it again", (s, before) => onHome(s) && s.playing === true && before.some((b) => onHome(b) && b.playing === false)],
-      ["the /agencies list with its five Coming soon badges", (s) => s.path === "/agencies" && s.comingSoon === 5],
+      ["the /agencies list with its six Coming soon badges", (s) => s.path === "/agencies" && s.comingSoon === 6],
       ["opening Metrolink from that list", (s, before) => s.path === "/agencies/metrolink" && before.at(-1)?.path === "/agencies"],
       ["the carousel on a phone (390 px), paged to its end", (s) => onHome(s) && isPhone(s) && s.atEnd],
     ],

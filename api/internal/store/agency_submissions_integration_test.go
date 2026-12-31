@@ -318,7 +318,7 @@ FROM agencies a
 LEFT JOIN agency_websites w ON w.agency_id = a.id
 WHERE w.agency_id IS NULL
   AND (a.id = ANY($1) OR a.slug = ANY($2))`,
-		created, []string{"metrolink", "la-metro", "vctc", "rctc", "sbcta", "octa"})
+		created, []string{"metrolink", "la-metro", "vctc", "rctc", "sbcta", "octa", "lossan"})
 	if err != nil {
 		t.Fatal(err)
 	}

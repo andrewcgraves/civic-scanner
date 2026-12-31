@@ -12,8 +12,9 @@ import (
 )
 
 var (
-	_ sources.Adapter = (*sourcestest.Adapter)(nil)
-	_ clock.Clock     = (*sourcestest.Clock)(nil)
+	_ sources.Adapter      = (*sourcestest.Adapter)(nil)
+	_ sources.RosterReader = (*sourcestest.RosterAdapter)(nil)
+	_ clock.Clock          = (*sourcestest.Clock)(nil)
 )
 
 var window = sources.Window{
@@ -61,6 +62,35 @@ func TestMeetingsHonoursCanceledContext(t *testing.T) {
 	cancel()
 	if _, err := sourcestest.Returning().Meetings(ctx, window); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+}
+
+func TestRosterAdapterAnswersWithItsRosterOrFailure(t *testing.T) {
+	first := sources.Roster{Source: sources.RosterFromAgenda, Members: []sources.BoardMember{{Name: "Ada"}}}
+	fake := sourcestest.WithRoster(sourcestest.Returning(sources.Meeting{SourceID: "a"}), first)
+	if got, err := fake.Meetings(t.Context(), window); err != nil || len(got) != 1 {
+		t.Fatalf("Meetings = %v, %v", got, err)
+	}
+	if got, err := fake.Roster(t.Context(), "a", window.From); err != nil || got.Members[0].Name != "Ada" {
+		t.Fatalf("Roster = %+v, %v", got, err)
+	}
+	down := errors.New("down")
+	fake.FailRoster(down)
+	if _, err := fake.Roster(t.Context(), "b", window.To); !errors.Is(err, down) {
+		t.Fatalf("after FailRoster: %v", err)
+	}
+	fake.SetRoster(sources.Roster{Members: []sources.BoardMember{{Name: "Grace"}}})
+	if got, err := fake.Roster(t.Context(), "a", window.From); err != nil || got.Members[0].Name != "Grace" {
+		t.Fatalf("after SetRoster: %+v, %v", got, err)
+	}
+	if reads := fake.RosterReads(); len(reads) != 3 || reads[1] != (sourcestest.RosterRead{SourceID: "b", StartsAt: window.To}) {
+		t.Errorf("RosterReads() = %+v", reads)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := fake.Roster(ctx, "a", window.From); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
 	}
 }
 

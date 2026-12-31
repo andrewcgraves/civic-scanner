@@ -28,6 +28,8 @@ func TestScheduledArgsEncodeAsBeforeSoTheirUniqueKeysAreUnchanged(t *testing.T) 
 		{ProcessAgendaArgs{MeetingID: meetingID, AgendaURL: "https://a.test/x.pdf"}, `{"meeting_id":"` + meetingID.String() + `","agenda_url":"https://a.test/x.pdf"}`},
 		{ProcessAgendaArgs{MeetingID: meetingID, AgendaURL: "https://a.test/x.pdf", Manual: true}, `{"meeting_id":"` + meetingID.String() + `","agenda_url":"https://a.test/x.pdf","manual":true}`},
 		{ProcessAgendaArgs{MeetingID: meetingID, AgendaURL: "https://a.test/x.pdf", AgendaPublishedAt: time.Date(2026, 11, 6, 23, 19, 50, 827_000_000, time.UTC)}, `{"meeting_id":"` + meetingID.String() + `","agenda_url":"https://a.test/x.pdf","agenda_published_at":"2026-11-06T23:19:50.827Z"}`},
+		{SaveBoardRosterArgs{MeetingID: meetingID, AgencySlug: "la-metro"}, `{"meeting_id":"` + meetingID.String() + `","agency_slug":"la-metro"}`},
+		{SaveBoardRosterArgs{MeetingID: meetingID, AgencySlug: "la-metro", Manual: true}, `{"meeting_id":"` + meetingID.String() + `","agency_slug":"la-metro","manual":true}`},
 	}
 	for _, tc := range cases {
 		got, err := json.Marshal(tc.args)
@@ -42,7 +44,7 @@ func TestScheduledArgsEncodeAsBeforeSoTheirUniqueKeysAreUnchanged(t *testing.T) 
 
 func TestScheduledJobsStayUniquePerUTCDay(t *testing.T) {
 	want := river.UniqueOpts{ByArgs: true, ByPeriod: 24 * time.Hour, ByQueue: true}
-	for _, opts := range []river.InsertOpts{CheckAgencyArgs{}.InsertOpts(), ProcessAgendaArgs{}.InsertOpts()} {
+	for _, opts := range []river.InsertOpts{CheckAgencyArgs{}.InsertOpts(), ProcessAgendaArgs{}.InsertOpts(), SaveBoardRosterArgs{}.InsertOpts()} {
 		if opts.MaxAttempts != checkMaxAttempts || opts.UniqueOpts.ByPeriod != want.ByPeriod ||
 			!opts.UniqueOpts.ByArgs || !opts.UniqueOpts.ByQueue || opts.UniqueOpts.ByState != nil {
 			t.Errorf("scheduled insert opts = %+v, want %+v", opts, want)
@@ -51,7 +53,7 @@ func TestScheduledJobsStayUniquePerUTCDay(t *testing.T) {
 }
 
 func TestManualJobsAreUniqueOnlyWhileWaitingOrRunning(t *testing.T) {
-	for _, opts := range []river.InsertOpts{CheckAgencyArgs{Manual: true}.InsertOpts(), ProcessAgendaArgs{Manual: true}.InsertOpts()} {
+	for _, opts := range []river.InsertOpts{CheckAgencyArgs{Manual: true}.InsertOpts(), ProcessAgendaArgs{Manual: true}.InsertOpts(), SaveBoardRosterArgs{Manual: true}.InsertOpts()} {
 		u := opts.UniqueOpts
 		if opts.MaxAttempts != checkMaxAttempts || u.ByPeriod != 0 || !u.ByArgs || !u.ByQueue {
 			t.Errorf("manual insert opts = %+v", opts)

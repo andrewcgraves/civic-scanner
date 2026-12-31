@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -44,6 +43,7 @@ func (a CheckAgencyArgs) InsertOpts() river.InsertOpts {
 
 type UpsertedMeeting struct {
 	Meeting           store.Meeting
+	AgencySlug        string
 	Created           bool
 	AgendaURL         string
 	AgendaPublishedAt time.Time
@@ -105,14 +105,14 @@ func (w *CheckAgencyWorker) Work(ctx context.Context, job *river.Job[CheckAgency
 	window := checkWindow(now)
 	meetings, err := adapter.Meetings(ctx, window)
 	if err != nil {
-		return adapterError(ctx, logger, slug, err)
+		return checkError(ctx, logger, slug, err)
 	}
 	if err := sources.Validate(meetings); err != nil {
-		return cancelCheck(ctx, logger, fmt.Errorf("source adapter %s: %w", slug, err))
+		return checkError(ctx, logger, slug, err)
 	}
 
 	refresh := agendaRefresh{now: now, grace: w.grace, manual: job.Args.Manual}
-	counts, err := w.upsert(ctx, agency.ID, meetings, refresh)
+	counts, err := w.upsert(ctx, agency, meetings, refresh)
 	if err != nil {
 		return err
 	}
@@ -149,17 +149,17 @@ func (r agendaRefresh) mode() string {
 	return "applied"
 }
 
-func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meetings []sources.Meeting, refresh agendaRefresh) (checkCounts, error) {
+func (w *CheckAgencyWorker) upsert(ctx context.Context, agency store.Agency, meetings []sources.Meeting, refresh agendaRefresh) (checkCounts, error) {
 	var counts checkCounts
 	err := pgx.BeginTxFunc(ctx, w.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		counts = checkCounts{}
-		storedURLs, err := w.store.LatestAgendaSourceURLsTx(ctx, tx, agencyID, sourceIDs(meetings))
+		storedURLs, err := w.store.LatestAgendaSourceURLsTx(ctx, tx, agency.ID, sourceIDs(meetings))
 		if err != nil {
 			return err
 		}
 		for _, m := range meetings {
 			stored, isNew, err := w.store.UpsertMeetingTx(ctx, tx, store.MeetingInput{
-				AgencyID:  agencyID,
+				AgencyID:  agency.ID,
 				Title:     m.Title,
 				StartsAt:  m.StartsAt.UTC(),
 				Status:    store.MeetingStatus(m.Status),
@@ -181,6 +181,7 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 			}
 			if err := w.followUp.MeetingUpserted(ctx, tx, UpsertedMeeting{
 				Meeting:           stored,
+				AgencySlug:        agency.Slug,
 				Created:           isNew,
 				AgendaURL:         m.AgendaURL,
 				AgendaPublishedAt: m.AgendaPublishedAt,
@@ -191,7 +192,7 @@ func (w *CheckAgencyWorker) upsert(ctx context.Context, agencyID uuid.UUID, meet
 				return fmt.Errorf("follow up meeting %s: %w", m.SourceID, err)
 			}
 		}
-		return w.store.RecordAgencyCheckTx(ctx, tx, agencyID, refresh.now)
+		return w.store.RecordAgencyCheckTx(ctx, tx, agency.ID, refresh.now)
 	})
 	return counts, err
 }
@@ -209,15 +210,17 @@ func checkWindow(now time.Time) sources.Window {
 	return sources.Window{From: now.AddDate(0, 0, -lookbackDays), To: now.AddDate(0, 0, lookaheadDays)}
 }
 
-func adapterError(ctx context.Context, logger *slog.Logger, slug string, err error) error {
+func checkError(ctx context.Context, logger *slog.Logger, slug string, err error) error {
+	if !sources.Retryable(err) {
+		logger.ErrorContext(ctx, "agency check cancelled", "error", err)
+	}
+	return adapterError(slug, err)
+}
+
+func adapterError(slug string, err error) error {
 	err = fmt.Errorf("source adapter %s: %w", slug, err)
 	if sources.Retryable(err) {
 		return err
 	}
-	return cancelCheck(ctx, logger, err)
-}
-
-func cancelCheck(ctx context.Context, logger *slog.Logger, err error) error {
-	logger.ErrorContext(ctx, "agency check cancelled", "error", err)
 	return river.JobCancel(err)
 }

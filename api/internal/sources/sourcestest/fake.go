@@ -56,6 +56,52 @@ func (a *Adapter) Calls() []sources.Window {
 	return slices.Clone(a.calls)
 }
 
+type RosterAdapter struct {
+	*Adapter
+
+	mu     sync.Mutex
+	roster sources.Roster
+	err    error
+	reads  []RosterRead
+}
+
+type RosterRead struct {
+	SourceID string
+	StartsAt time.Time
+}
+
+func WithRoster(a *Adapter, r sources.Roster) *RosterAdapter {
+	return &RosterAdapter{Adapter: a, roster: r}
+}
+
+func (a *RosterAdapter) SetRoster(r sources.Roster) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.roster, a.err = r, nil
+}
+
+func (a *RosterAdapter) FailRoster(err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.err = err
+}
+
+func (a *RosterAdapter) Roster(ctx context.Context, sourceID string, startsAt time.Time) (sources.Roster, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.reads = append(a.reads, RosterRead{SourceID: sourceID, StartsAt: startsAt.UTC()})
+	if err := ctx.Err(); err != nil {
+		return sources.Roster{}, err
+	}
+	return a.roster, a.err
+}
+
+func (a *RosterAdapter) RosterReads() []RosterRead {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.reads)
+}
+
 func Constructor(a sources.Adapter) sources.Constructor {
 	return func(sources.Deps) sources.Adapter { return a }
 }

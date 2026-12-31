@@ -19,7 +19,7 @@ import (
 
 var blockedAt = time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC)
 
-func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, rawPage []byte) []sources.Meeting {
+func blockedAdapter(t *testing.T, cfg legistar.Config, now time.Time, rawPage []byte) *legistar.Adapter {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/", func(w http.ResponseWriter, _ *http.Request) {
@@ -56,11 +56,16 @@ func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, rawPage []
 		FirecrawlBaseURL: server.URL,
 		FirecrawlTimeout: 5 * time.Second,
 	}, fetch.AllowAddress(netip.Addr.IsLoopback))
-	a, err := legistar.New(cfg, sources.Deps{Fetcher: fetcher, Clock: sourcestest.NewClock(blockedAt)})
+	a, err := legistar.New(cfg, sources.Deps{Fetcher: fetcher, Clock: sourcestest.NewClock(now)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := a.Meetings(t.Context(), checkWindow(blockedAt))
+	return a
+}
+
+func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, now time.Time, rawPage []byte) []sources.Meeting {
+	t.Helper()
+	got, err := blockedAdapter(t, cfg, now, rawPage).Meetings(t.Context(), checkWindow(now))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +76,7 @@ func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, rawPage []
 }
 
 func TestOCTABoardMeetingsArriveWhenLegistarBlocksDirectRequests(t *testing.T) {
-	got := meetingsWhileLegistarBlocksUs(t, legistar.OCTA, fixture(t, "octa_board_events.xml"))
+	got := meetingsWhileLegistarBlocksUs(t, legistar.OCTA, blockedAt, fixture(t, "octa_board_events.xml"))
 	assertMeetings(t, got, []sources.Meeting{{
 		SourceID:          "2908",
 		Title:             "Board",
@@ -85,7 +90,7 @@ func TestOCTABoardMeetingsArriveWhenLegistarBlocksDirectRequests(t *testing.T) {
 }
 
 func TestLAMetroBoardMeetingsArriveWhenLegistarBlocksDirectRequests(t *testing.T) {
-	got := meetingsWhileLegistarBlocksUs(t, legistar.LAMetro, fixture(t, "metro_board_events.xml"))
+	got := meetingsWhileLegistarBlocksUs(t, legistar.LAMetro, blockedAt, fixture(t, "metro_board_events.xml"))
 	assertMeetings(t, got, []sources.Meeting{
 		{
 			SourceID:          "3555",

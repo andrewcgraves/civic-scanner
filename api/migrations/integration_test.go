@@ -42,6 +42,7 @@ func TestSeedsMVPAgenciesAsLive(t *testing.T) {
 		"rctc":      "https://www.rctc.org",
 		"sbcta":     "https://www.gosbcta.com",
 		"octa":      "https://www.octa.net",
+		"lossan":    "http://lossan.org",
 	}
 	for slug, website := range want {
 		var status, gotWebsite string
