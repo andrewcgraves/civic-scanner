@@ -103,7 +103,7 @@ func TestAgencySubmissionsMigrationBackfillsSiteKeys(t *testing.T) {
 	}
 	want := map[string]string{
 		"metrolink": "metrolinktrains.com", "la-metro": "metro.net", "vctc": "goventura.org",
-		"rctc": "rctc.org", "sbcta": "gosbcta.com", "octa": "octa.net", "lossan": "lossan.org",
+		"rctc": "rctc.org", "sbcta": "gosbcta.com", "octa": "octa.net", "lossan": "lossan.org", "sandag": "sandag.org",
 		"first": "example-a.org", "new-live": "example-b.org", "bare-www": "www.com",
 	}
 	if !maps.Equal(got, want) {

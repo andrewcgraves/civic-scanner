@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 import { DESKTOP, PHONE, run } from "../scripts/drive-lib.mjs";
 
-const SLUGS = ["la-metro", "lossan", "metrolink", "octa", "rctc", "sbcta", "vctc"];
+const SLUGS = ["la-metro", "lossan", "metrolink", "octa", "rctc", "sbcta", "sandag", "vctc"];
 const COMING_SOON = SLUGS.slice(1);
+const OPENED_FROM_LIST = [
+  { slug: "lossan", shortName: "LOSSAN", name: "LOSSAN Rail Corridor Agency", website: "http://lossan.org" },
+  { slug: "sandag", shortName: "SANDAG", name: "San Diego Association of Governments", website: "https://www.sandag.org" },
+];
 const EDGE_PX = 2;
 const SETTLE_MS = 200;
 const WATCH_MS = 1500;
@@ -173,16 +177,18 @@ await run("agency-list", process.argv.slice(2), async (steps) => {
   });
   await shot("metrolink");
 
-  await chapter("Open LOSSAN", "From the list");
-  await click(agenciesLink);
-  await click(rows.locator('a[href="/agencies/lossan"]'));
-  await check("lossan-page", "the LOSSAN page opens and links to its website", async () => {
-    const heading = await page.getByRole("heading", { level: 1, name: "LOSSAN Rail Corridor Agency", exact: true }).isVisible();
-    const website = await page.getByRole("link", { name: /^Agency website/ }).getAttribute("href");
-    const path = new URL(page.url()).pathname;
-    return { ok: heading && path === "/agencies/lossan" && website === "http://lossan.org", detail: `${path}, website ${website}` };
-  });
-  await shot("lossan");
+  for (const { slug, shortName, name, website } of OPENED_FROM_LIST) {
+    await chapter(`Open ${shortName}`, "From the list");
+    await click(agenciesLink);
+    await click(rows.locator(`a[href="/agencies/${slug}"]`));
+    await check(`${slug}-page`, `the ${shortName} page opens and links to its website`, async () => {
+      const heading = await page.getByRole("heading", { level: 1, name, exact: true }).isVisible();
+      const linked = await page.getByRole("link", { name: /^Agency website/ }).getAttribute("href");
+      const path = new URL(page.url()).pathname;
+      return { ok: heading && path === `/agencies/${slug}` && linked === website, detail: `${path}, website ${linked}` };
+    });
+    await shot(slug);
+  }
 
   await viewport(PHONE);
   await goto(`${webUrl}/`);

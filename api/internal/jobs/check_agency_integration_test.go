@@ -68,7 +68,7 @@ func TestEnqueueChecksOnePerLiveAgencyAndNoneForPending(t *testing.T) {
 	}
 
 	counts := h.checkJobsBySlug()
-	for _, slug := range []string{live, "la-metro", "lossan", "metrolink", "octa", "rctc", "sbcta", "vctc"} {
+	for _, slug := range []string{live, "la-metro", "lossan", "metrolink", "octa", "rctc", "sandag", "sbcta", "vctc"} {
 		if counts[slug] != 1 {
 			t.Errorf("check jobs for %s = %d, want 1", slug, counts[slug])
 		}

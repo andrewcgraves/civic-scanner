@@ -65,6 +65,9 @@ func (f *firecrawl) Fetch(ctx context.Context, req Request) (Response, error) {
 	if !f.cfg.FirecrawlAPIKey.IsSet() {
 		return Response{}, ErrNotConfigured
 	}
+	if req.JSON != nil {
+		return Response{}, ErrPostUnsupported
+	}
 	target, err := url.Parse(req.URL)
 	if err != nil || !httpScheme(target) {
 		return Response{}, &Error{Err: fmt.Errorf("%w: %q", ErrInvalidURL, req.URL)}

@@ -1,6 +1,7 @@
 package fetch
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -58,9 +59,16 @@ func (p *plain) Fetch(ctx context.Context, req Request) (Response, error) {
 	if err != nil || !httpScheme(target) {
 		return Response{}, &Error{Err: fmt.Errorf("%w: %q", ErrInvalidURL, req.URL)}
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	method := http.MethodGet
+	if req.JSON != nil {
+		method = http.MethodPost
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, method, target.String(), bytes.NewReader(req.JSON))
 	if err != nil {
 		return Response{}, &Error{Err: fmt.Errorf("%w: %q", ErrInvalidURL, req.URL)}
+	}
+	if req.JSON != nil {
+		httpReq.Header.Set("Content-Type", "application/json")
 	}
 	httpReq.Header.Set("User-Agent", p.cfg.UserAgent)
 	if req.Validators.ETag != "" {
