@@ -19,7 +19,7 @@ import (
 
 var blockedAt = time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC)
 
-func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, now time.Time, rawPage []byte) []sources.Meeting {
+func blockedAdapter(t *testing.T, cfg legistar.Config, now time.Time, rawPage []byte) *legistar.Adapter {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/", func(w http.ResponseWriter, _ *http.Request) {
@@ -60,7 +60,12 @@ func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, now time.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := a.Meetings(t.Context(), checkWindow(now))
+	return a
+}
+
+func meetingsWhileLegistarBlocksUs(t *testing.T, cfg legistar.Config, now time.Time, rawPage []byte) []sources.Meeting {
+	t.Helper()
+	got, err := blockedAdapter(t, cfg, now, rawPage).Meetings(t.Context(), checkWindow(now))
 	if err != nil {
 		t.Fatal(err)
 	}
