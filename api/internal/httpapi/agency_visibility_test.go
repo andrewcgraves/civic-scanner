@@ -110,9 +110,13 @@ func TestAHiddenAgencyHasNoFeedForAnyone(t *testing.T) {
 func TestOnlySignedOutListsMayBeSharedByCaches(t *testing.T) {
 	h := hiddenAgencyServer(t, onlyFor("user_01", featureflags.AgencySandag))
 	for _, path := range []string{"/v1/agencies", "/v1/agencies/la-metro", "/v1/agencies/la-metro/meetings"} {
-		for authorization, want := range map[string]string{signedOut: "public, max-age=300", "Bearer bad": "public, max-age=300", previewer: "private, no-store"} {
-			if got := getAs(t, h, path, authorization).Header().Get("Cache-Control"); got != want {
-				t.Errorf("GET %s as %q Cache-Control = %q, want %q", path, authorization, got, want)
+		for _, tc := range []struct{ authorization, want string }{
+			{signedOut, "public, max-age=300"},
+			{"Bearer bad", "public, max-age=300"},
+			{previewer, "private, no-store"},
+		} {
+			if got := getAs(t, h, path, tc.authorization).Header().Get("Cache-Control"); got != tc.want {
+				t.Errorf("GET %s as %q Cache-Control = %q, want %q", path, tc.authorization, got, tc.want)
 			}
 		}
 	}
