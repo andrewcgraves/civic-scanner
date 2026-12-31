@@ -113,10 +113,12 @@ func (h *Handler) ListAgencies(ctx context.Context, req v1.ListAgenciesRequestOb
 
 	agencies := make([]v1.Agency, 0, len(rows))
 	for _, a := range rows {
-		agencies = append(agencies, apiAgency(a))
+		if h.agencyVisible(ctx, a.Slug) {
+			agencies = append(agencies, apiAgency(a))
+		}
 	}
 	list := v1.AgencyList{Agencies: agencies}
-	cached, err := validatePublicList(list, req.Params.IfNoneMatch)
+	cached, err := validatePublicList(ctx, list, req.Params.IfNoneMatch)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "list agencies failed", "error", err)
 		return v1.ListAgenciesdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil

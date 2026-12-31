@@ -77,10 +77,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
+    "/agencies/:slug",
     "/auth/session",
     "/billing",
     "/dashboard",
     "/dashboard/subscriptions/:path*",
+    "/meetings/:id",
     "/submit-agency",
     "/admin/agency-submissions",
   ],

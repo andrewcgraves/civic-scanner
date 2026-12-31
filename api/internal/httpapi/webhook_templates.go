@@ -44,10 +44,10 @@ func (h *Handler) PreviewWebhookTemplate(ctx context.Context, req v1.PreviewWebh
 	}
 	slug, name := sampleAgencySlug, sampleAgencyName
 	if req.Body.Agency != nil {
-		agency, err := h.store.GetLiveAgency(ctx, strings.TrimSpace(*req.Body.Agency))
+		agency, err := h.visibleAgency(ctx, strings.TrimSpace(*req.Body.Agency))
 		switch {
 		case errors.Is(err, store.ErrNotFound):
-			return v1.PreviewWebhookTemplate400JSONResponse{InvalidWebhookSubscriptionJSONResponse: invalidWebhook("unknown_agency", "no live agency has this slug")}, nil
+			return v1.PreviewWebhookTemplate400JSONResponse{InvalidWebhookSubscriptionJSONResponse: unknownWebhookAgency}, nil
 		case err != nil:
 			h.logger.ErrorContext(ctx, "get agency for webhook preview failed", "error", err, "user_id", user.ID)
 			return v1.PreviewWebhookTemplatedefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil

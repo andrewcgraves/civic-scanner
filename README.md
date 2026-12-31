@@ -50,6 +50,7 @@ Unfinished work ships dark behind a boolean flag that defaults to off. Both side
 - **API and worker:** `featureflags.Enabled(ctx, "key")`.
 - **Locally:** `FEATURE_FLAGS` (API) and `NEXT_PUBLIC_FEATURE_FLAGS` (web) take a comma-separated list, or `*` for all. They are ignored when a PostHog key is set.
 - Create every new flag in PostHog, off.
+- **Hiding an agency:** `agency-<slug>` flags listed in `api/internal/featureflags/agencies.go` hide an agency from everyone while off. The worker still checks it. People the flag is on for can open `/agencies/<slug>` and its meetings while signed in.
 - Signing in on the website adds the person to PostHog with their WorkOS user id and email. A flag can be targeted at people if it is in `USER_FLAG_KEYS` on the website, or evaluated for a signed-in user by the API.
 - The website's other flags (`SITE_FLAG_KEYS`), and every flag for signed-out visitors, are read for the `anonymous` identity through the Next.js data cache, refreshed every 30 seconds and kept when PostHog fails: a switch reaches the public pages within about a minute, without a deploy.
 

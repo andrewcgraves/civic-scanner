@@ -27,7 +27,7 @@ type feedResult struct {
 
 func (h *Handler) agencyFeed(ctx context.Context, slug string, ifNoneMatch *string) feedResult {
 	ctx = featureflags.Anonymous(ctx)
-	if h.webURL == "" || !h.enabled(ctx, featureflags.AgencyFeeds) {
+	if h.webURL == "" || !h.enabled(ctx, featureflags.AgencyFeeds) || !h.agencyVisible(ctx, slug) {
 		return feedResult{notFound: true}
 	}
 	feed, err := h.feeds.get(ctx, slug, h.loadFeed)

@@ -1251,7 +1251,9 @@ components:
       schema:
         type: string
     PublicListCache:
-      description: Always `public, max-age=300`.
+      description: >-
+        `public, max-age=300`, or `private, no-store` when the request is
+        signed in.
       schema:
         type: string
     NoStore:

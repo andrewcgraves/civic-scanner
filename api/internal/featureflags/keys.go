@@ -9,6 +9,8 @@ func (k Key) MarshalText() ([]byte, error) { return []byte(k.name), nil }
 var (
 	Accounts                = Key{"accounts"}
 	AgencyFeeds             = Key{"agency-rss-feeds"}
+	AgencyLossan            = Key{"agency-lossan"}
+	AgencySandag            = Key{"agency-sandag"}
 	AgencySubmissions       = Key{"agency-submissions"}
 	Billing                 = Key{"billing"}
 	DirectedPrompts         = Key{"webhook-directed-prompts"}
