@@ -17,20 +17,20 @@ import (
 
 type collectingAlerter struct {
 	mu     sync.Mutex
-	alerts []jobs.QueueAlert
+	alerts []jobs.Alert
 }
 
-func (c *collectingAlerter) Alert(_ context.Context, a jobs.QueueAlert) error {
+func (c *collectingAlerter) Alert(_ context.Context, a jobs.Alert) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.alerts = append(c.alerts, a)
 	return nil
 }
 
-func (c *collectingAlerter) sent() []jobs.QueueAlert {
+func (c *collectingAlerter) sent() []jobs.Alert {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return append([]jobs.QueueAlert(nil), c.alerts...)
+	return append([]jobs.Alert(nil), c.alerts...)
 }
 
 func TestMeasureQueuesAlertsOnceOnADiscardedJob(t *testing.T) {

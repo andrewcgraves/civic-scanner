@@ -29,6 +29,6 @@ Each feature file starts with an H1 title and one paragraph describing the behav
 ## Features
 
 - [Manual agency check](./manual-agency-check.md): `worker check-agency <slug>` and `--all`, the refusals, and the meetings and agendas it brings onto the site.
-- [Scheduled ingestion](./scheduled-ingestion.md): the daily check the worker runs on start, agenda download and extraction, and the size cap.
+- [Scheduled ingestion](./scheduled-ingestion.md): the daily check the worker runs on start, agenda download and extraction, the size cap, and the stale check report.
 - [Set a user's role](./set-role.md): `worker set-role <user> (user | admin)` and its refusals.
 - [Not drivable locally](./not-drivable.md): summaries, agenda change notes, screening, audio, transcripts and webhook delivery.

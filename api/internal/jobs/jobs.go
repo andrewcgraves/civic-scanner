@@ -293,6 +293,14 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 		clock:   cfg.Clock,
 		enabled: cfg.Enabled,
 	})
+	river.AddWorker(workers, &ReportStaleAgenciesWorker{
+		logger:   logger,
+		store:    st,
+		registry: cfg.Registry,
+		clock:    cfg.Clock,
+		enabled:  cfg.Enabled,
+		alerter:  cfg.Alerter,
+	})
 	river.AddWorker(workers, &MeasureQueuesWorker{
 		logger: logger,
 		store:  st,
@@ -334,6 +342,12 @@ func NewClient(pool *pgxpool.Pool, logger *slog.Logger, cfg Config) (*river.Clie
 			river.PeriodicInterval(webhookSweepInterval),
 			periodicWebhookSweep(cfg.Clock, cfg.Queue),
 			&river.PeriodicJobOpts{ID: EnqueueWebhookFanOutsArgs{}.Kind(), RunOnStart: true},
+		))
+		staleReport := staleAgencyReportSchedule(cfg.CheckHourUTC)
+		periodic = append(periodic, river.NewPeriodicJob(
+			staleReport,
+			periodicStaleAgencyReport(staleReport, cfg.Clock, cfg.Queue),
+			&river.PeriodicJobOpts{ID: ReportStaleAgenciesArgs{}.Kind(), RunOnStart: true},
 		))
 		retention := dailySchedule{hourUTC: audioRetentionHourUTC}
 		periodic = append(periodic, river.NewPeriodicJob(

@@ -94,6 +94,7 @@ func TestFlagOffEnqueuesNothingAndSkipsTheAdapter(t *testing.T) {
 	pool := testdb.Pool(t)
 	slug := "jobs-test-flag-off-" + randomSuffix(t)
 	agencyID := seedAgency(t, pool, slug, "live")
+	setLastChecked(t, pool, agencyID, previousCheck)
 	fake := sourcestest.Returning(boardMeeting("m-1", fixedNow, sources.StatusScheduled))
 	h := start(t, pool, jobs.Config{
 		Registry: registry(map[string]sources.Adapter{slug: fake}),
@@ -112,6 +113,7 @@ func TestFlagOffEnqueuesNothingAndSkipsTheAdapter(t *testing.T) {
 	if got := meetingsOf(t, pool, agencyID); len(got) != 0 {
 		t.Errorf("meetings written with the flag off: %v", got)
 	}
+	wantLastChecked(t, pool, agencyID, previousCheck)
 }
 
 func TestCheckUpsertsMeetingsWithoutDuplicatesAndAppliesChanges(t *testing.T) {
@@ -326,6 +328,7 @@ func TestFollowUpErrorRollsBackEveryUpsert(t *testing.T) {
 	pool := testdb.Pool(t)
 	slug := "jobs-test-follow-up-fail-" + randomSuffix(t)
 	agencyID := seedAgency(t, pool, slug, "live")
+	setLastChecked(t, pool, agencyID, previousCheck)
 	followUp := &recordingFollowUp{pool: pool, err: errors.New("enqueue failed")}
 	h := start(t, pool, jobs.Config{
 		Registry: registry(map[string]sources.Adapter{slug: sourcestest.Returning(
@@ -342,6 +345,7 @@ func TestFollowUpErrorRollsBackEveryUpsert(t *testing.T) {
 	if got := meetingsOf(t, pool, agencyID); len(got) != 0 {
 		t.Errorf("meetings committed despite the follow-up error: %d", len(got))
 	}
+	wantLastChecked(t, pool, agencyID, previousCheck)
 }
 
 func TestUnknownMeetingStatusRollsBackTheCheck(t *testing.T) {

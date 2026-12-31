@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -35,21 +34,21 @@ func (f *fakeQueueHealth) QueueHealth(_ context.Context, p store.QueueHealthPara
 
 type recordingAlerter struct {
 	mu     sync.Mutex
-	alerts []QueueAlert
+	alerts []Alert
 	err    error
 }
 
-func (r *recordingAlerter) Alert(_ context.Context, a QueueAlert) error {
+func (r *recordingAlerter) Alert(_ context.Context, a Alert) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.alerts = append(r.alerts, a)
 	return r.err
 }
 
-func (r *recordingAlerter) sent() []QueueAlert {
+func (r *recordingAlerter) sent() []Alert {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]QueueAlert(nil), r.alerts...)
+	return append([]Alert(nil), r.alerts...)
 }
 
 type measureFixture struct {
@@ -227,21 +226,36 @@ func TestMeasureQueuesReturnsAStoreError(t *testing.T) {
 }
 
 func TestURLAlerterPostsTheAlertAsJSON(t *testing.T) {
-	var method, contentType string
-	var got QueueAlert
+	var method, contentType, body string
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		method, contentType = r.Method, r.Header.Get("Content-Type")
-		body, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(body, &got)
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
 	}))
 	t.Cleanup(srv.Close)
 
-	want := QueueAlert{Text: "River queue audio: stuck", Queue: "audio", Metric: metricOldestAvailable, Value: "7h0m0s", Threshold: "6h0m0s"}
-	if err := (URLAlerter{URL: srv.URL + "/hook", Client: srv.Client()}).Alert(t.Context(), want); err != nil {
-		t.Fatalf("Alert: %v", err)
+	cases := map[string]struct {
+		alert Alert
+		want  string
+	}{
+		"queue": {
+			Alert{Text: "River queue audio: stuck", Queue: "audio", Metric: metricOldestAvailable, Value: "7h0m0s", Threshold: "6h0m0s"},
+			`{"text":"River queue audio: stuck","queue":"audio","metric":"oldest_available_age","value":"7h0m0s","threshold":"6h0m0s"}`,
+		},
+		"without a queue": {
+			Alert{Text: "No successful agency check", Metric: metricStaleAgencyChecks, Value: "la-metro,octa", Threshold: "48h0m0s"},
+			`{"text":"No successful agency check","metric":"stale_agency_checks","value":"la-metro,octa","threshold":"48h0m0s"}`,
+		},
 	}
-	if method != http.MethodPost || contentType != "application/json" || got != want {
-		t.Errorf("request = %s %s %+v", method, contentType, got)
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if err := (URLAlerter{URL: srv.URL + "/hook", Client: srv.Client()}).Alert(t.Context(), tc.alert); err != nil {
+				t.Fatalf("Alert: %v", err)
+			}
+			if method != http.MethodPost || contentType != "application/json" || body != tc.want {
+				t.Errorf("request = %s %s %s, want %s", method, contentType, body, tc.want)
+			}
+		})
 	}
 }
 
@@ -251,7 +265,7 @@ func TestURLAlerterFailsOnANon2xxStatusWithoutRepeatingTheURL(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	err := URLAlerter{URL: srv.URL + "/secret-token"}.Alert(t.Context(), QueueAlert{})
+	err := URLAlerter{URL: srv.URL + "/secret-token"}.Alert(t.Context(), Alert{})
 	if err == nil || !strings.Contains(err.Error(), "403") || strings.Contains(err.Error(), "secret-token") {
 		t.Errorf("Alert = %v, want a 403 error without the URL", err)
 	}
@@ -262,14 +276,14 @@ func TestURLAlerterErrorLeavesOutTheURLPath(t *testing.T) {
 	url := srv.URL + "/secret-token"
 	srv.Close()
 
-	err := URLAlerter{URL: url}.Alert(t.Context(), QueueAlert{})
+	err := URLAlerter{URL: url}.Alert(t.Context(), Alert{})
 	if err == nil || strings.Contains(err.Error(), "secret-token") {
 		t.Errorf("Alert = %v, want an error without the URL", err)
 	}
 }
 
 func TestURLAlerterRejectsAnInvalidURLWithoutRepeatingIt(t *testing.T) {
-	err := URLAlerter{URL: "http://secret-token\x7f"}.Alert(t.Context(), QueueAlert{})
+	err := URLAlerter{URL: "http://secret-token\x7f"}.Alert(t.Context(), Alert{})
 	if err == nil || strings.Contains(err.Error(), "secret-token") {
 		t.Errorf("Alert = %v, want an error without the URL", err)
 	}
