@@ -75,13 +75,15 @@ describe("proxy", () => {
     answer();
   });
 
-  it("runs only for the session route, the billing page and the agency submission page", () => {
+  it("runs only where a page may act as the signed-in visitor", () => {
     expect(config).toEqual({
       matcher: [
+        "/agencies/:slug",
         "/auth/session",
         "/billing",
         "/dashboard",
         "/dashboard/subscriptions/:path*",
+        "/meetings/:id",
         "/submit-agency",
         "/admin/agency-submissions",
       ],

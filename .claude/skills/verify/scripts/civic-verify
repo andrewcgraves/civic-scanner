@@ -260,7 +260,7 @@ cmd_up() {
   set -m
   say "starting api on 127.0.0.1:$API_PORT"
   clean_env PORT="$API_PORT" DATABASE_URL="$DATABASE_URL" APP_ENV=development LOG_LEVEL=info \
-    FEATURE_FLAGS='*' PUBLIC_WEB_URL="http://127.0.0.1:$WEB_PORT" \
+    FEATURE_FLAGS="${CIVIC_VERIFY_API_FLAGS:-*}" PUBLIC_WEB_URL="http://127.0.0.1:$WEB_PORT" \
     "$dir/state/bin/api" >"$LOGS/api.log" 2>&1 &
   API_PID=$!
   write_state

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,8 +10,9 @@ import (
 )
 
 const (
-	publicListCacheControl = "public, max-age=300"
-	etagHashBytes          = 16
+	publicListCacheControl   = "public, max-age=300"
+	personalListCacheControl = "private, no-store"
+	etagHashBytes            = 16
 )
 
 func bodyETag(body []byte) string {
@@ -19,21 +21,29 @@ func bodyETag(body []byte) string {
 }
 
 type publicList struct {
-	etag        string
-	notModified bool
+	etag         string
+	cacheControl string
+	notModified  bool
 }
 
-func validatePublicList(body any, ifNoneMatch *string) (publicList, error) {
+func listCacheControl(ctx context.Context) string {
+	if _, err := IdentityFrom(ctx); err != nil {
+		return publicListCacheControl
+	}
+	return personalListCacheControl
+}
+
+func validatePublicList(ctx context.Context, body any, ifNoneMatch *string) (publicList, error) {
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return publicList{}, err
 	}
 	etag := bodyETag(encoded)
-	return publicList{etag: etag, notModified: ifNoneMatch != nil && etagMatches(*ifNoneMatch, etag)}, nil
+	return publicList{etag: etag, cacheControl: listCacheControl(ctx), notModified: ifNoneMatch != nil && etagMatches(*ifNoneMatch, etag)}, nil
 }
 
 func (p publicList) cacheHeaders() (etag, cacheControl *string) {
-	tag, control := p.etag, publicListCacheControl
+	tag, control := p.etag, p.cacheControl
 	return &tag, &control
 }
 

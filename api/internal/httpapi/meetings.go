@@ -21,6 +21,9 @@ func (h *Handler) GetMeeting(ctx context.Context, req v1.GetMeetingRequestObject
 		h.logger.ErrorContext(ctx, "get meeting failed", "meeting_id", req.Id, "error", err)
 		return v1.GetMeetingdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
+	if !h.agencyVisible(ctx, detail.Agency.Slug) {
+		return v1.GetMeeting404JSONResponse{NotFoundJSONResponse: meetingNotFound}, nil
+	}
 	return v1.GetMeeting200JSONResponse(h.apiMeetingDetail(detail)), nil
 }
 

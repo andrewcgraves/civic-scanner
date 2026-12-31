@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import type { MeetingList } from "@/lib/api/client";
 import {
-  loadAgencyMeetings,
+  loadAgencyMeetingsForVisitor,
   REQUEST_TIMEOUT_MS,
   type Loaded,
 } from "@/lib/api/load";
@@ -49,7 +49,7 @@ export async function loadMeetingPage(
   now: Date,
   deadline: AbortSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 ): Promise<Loaded<MeetingPage>> {
-  const first = await loadAgencyMeetings(slug, cursor, undefined, deadline);
+  const first = await loadAgencyMeetingsForVisitor(slug, cursor, deadline);
   if (!first.ok) {
     return first;
   }
@@ -64,12 +64,7 @@ export async function loadMeetingPage(
     endsUpcoming(meetings, now);
     requests++
   ) {
-    const more = await loadAgencyMeetings(
-      slug,
-      nextCursor,
-      undefined,
-      deadline,
-    );
+    const more = await loadAgencyMeetingsForVisitor(slug, nextCursor, deadline);
     if (!more.ok) {
       incomplete = true;
       break;

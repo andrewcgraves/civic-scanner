@@ -1287,7 +1287,7 @@ export interface components {
     ETag: string;
     /** @description How long caches and feed readers may reuse the response. */
     CacheControl: string;
-    /** @description Always `public, max-age=300`. */
+    /** @description `public, max-age=300`, or `private, no-store` when the request is signed in. */
     PublicListCache: string;
     /** @description Always `no-store`. */
     NoStore: string;

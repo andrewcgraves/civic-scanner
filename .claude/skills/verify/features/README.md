@@ -64,6 +64,7 @@ These hold for every feature. The recorder checks the first three on its own, af
 ## Features
 
 - [Home and agency list](./agency-list.md): the home page and `/agencies`, the agency links and the "Coming soon" badges.
+- [Hidden agencies](./agency-visibility.md): agencies whose flag is off, in the lists and by direct link.
 - [Agency page](./agency-page.md): upcoming and past meetings, the empty state, the agency website and RSS links, an unknown slug.
 - [Meeting page](./meeting-page.md): meeting details, the agenda with its AI summary, an agenda that is still missing, the recording placeholder, a recording that will have no transcript, an unknown id.
 - [Meeting audio](./meeting-audio.md): the player on a meeting's page, from "Listen" to the highlighted sentence. It needs stored audio, which the seed lacks.

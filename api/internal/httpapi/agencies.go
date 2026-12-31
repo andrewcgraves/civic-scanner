@@ -20,7 +20,7 @@ func apiAgency(a store.Agency) v1.Agency {
 }
 
 func (h *Handler) GetAgency(ctx context.Context, req v1.GetAgencyRequestObject) (v1.GetAgencyResponseObject, error) {
-	agency, err := h.store.GetLiveAgency(ctx, req.Slug)
+	agency, err := h.visibleAgency(ctx, req.Slug)
 	if errors.Is(err, store.ErrNotFound) {
 		return v1.GetAgency404JSONResponse{NotFoundJSONResponse: agencyNotFound}, nil
 	}
@@ -29,7 +29,7 @@ func (h *Handler) GetAgency(ctx context.Context, req v1.GetAgencyRequestObject) 
 		return v1.GetAgencydefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
 	}
 	body := apiAgency(agency)
-	cached, err := validatePublicList(body, req.Params.IfNoneMatch)
+	cached, err := validatePublicList(ctx, body, req.Params.IfNoneMatch)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "get agency failed", "slug", req.Slug, "error", err)
 		return v1.GetAgencydefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil
@@ -56,7 +56,7 @@ func (h *Handler) ListAgencyMeetings(ctx context.Context, req v1.ListAgencyMeeti
 		params.Cursor = *req.Params.Cursor
 	}
 
-	agency, err := h.store.GetLiveAgency(ctx, req.Slug)
+	agency, err := h.visibleAgency(ctx, req.Slug)
 	if errors.Is(err, store.ErrNotFound) {
 		return v1.ListAgencyMeetings404JSONResponse{NotFoundJSONResponse: agencyNotFound}, nil
 	}
@@ -89,7 +89,7 @@ func (h *Handler) ListAgencyMeetings(ctx context.Context, req v1.ListAgencyMeeti
 	if page.NextCursor != "" {
 		list.NextCursor = &page.NextCursor
 	}
-	cached, err := validatePublicList(list, req.Params.IfNoneMatch)
+	cached, err := validatePublicList(ctx, list, req.Params.IfNoneMatch)
 	if err != nil {
 		h.logger.ErrorContext(ctx, "list meetings failed", "slug", req.Slug, "error", err)
 		return v1.ListAgencyMeetingsdefaultJSONResponse{StatusCode: http.StatusInternalServerError, Body: internalError}, nil

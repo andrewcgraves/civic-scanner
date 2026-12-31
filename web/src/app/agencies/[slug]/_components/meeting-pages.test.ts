@@ -5,7 +5,7 @@ import type { Loaded } from "@/lib/api/load";
 import { meetingList, meetingSummary } from "@/test-support/api";
 
 const mocks = vi.hoisted(() => ({
-  loadAgencyMeetings: vi.fn(),
+  loadAgencyMeetingsForVisitor: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 vi.mock("@/lib/api/load", () => ({
-  loadAgencyMeetings: mocks.loadAgencyMeetings,
+  loadAgencyMeetingsForVisitor: mocks.loadAgencyMeetingsForVisitor,
   REQUEST_TIMEOUT_MS: 10_000,
 }));
 
@@ -51,7 +51,7 @@ const page = (
 });
 
 afterEach(() => {
-  mocks.loadAgencyMeetings.mockReset();
+  mocks.loadAgencyMeetingsForVisitor.mockReset();
 });
 
 describe("parseCursor", () => {
@@ -90,12 +90,14 @@ const result = (
 });
 
 function cursorsRequested() {
-  return mocks.loadAgencyMeetings.mock.calls.map((call) => call[1] as unknown);
+  return mocks.loadAgencyMeetingsForVisitor.mock.calls.map(
+    (call) => call[1] as unknown,
+  );
 }
 
 describe("loadMeetingPage", () => {
   it("loads only the requested page for a cursor", async () => {
-    mocks.loadAgencyMeetings.mockResolvedValue(page([PAST], "c2"));
+    mocks.loadAgencyMeetingsForVisitor.mockResolvedValue(page([PAST], "c2"));
 
     expect(await loadMeetingPage("la-metro", "c1", NOW)).toEqual(
       result([PAST], "c2"),
@@ -104,16 +106,18 @@ describe("loadMeetingPage", () => {
   });
 
   it("says when an older page ends with upcoming meetings and has more", async () => {
-    mocks.loadAgencyMeetings.mockResolvedValue(page([upcoming(1)], "c2"));
+    mocks.loadAgencyMeetingsForVisitor.mockResolvedValue(
+      page([upcoming(1)], "c2"),
+    );
 
     expect(await loadMeetingPage("la-metro", "c1", NOW)).toEqual(
       result([upcoming(1)], "c2", { moreUpcoming: true }),
     );
-    expect(mocks.loadAgencyMeetings).toHaveBeenCalledOnce();
+    expect(mocks.loadAgencyMeetingsForVisitor).toHaveBeenCalledOnce();
   });
 
   it("passes on an unavailable first page", async () => {
-    mocks.loadAgencyMeetings.mockResolvedValue({ ok: false });
+    mocks.loadAgencyMeetingsForVisitor.mockResolvedValue({ ok: false });
 
     expect(await loadMeetingPage("la-metro", undefined, NOW)).toEqual({
       ok: false,
@@ -121,17 +125,19 @@ describe("loadMeetingPage", () => {
   });
 
   it("stops after the first page when it reaches a past meeting", async () => {
-    mocks.loadAgencyMeetings.mockResolvedValue(page([upcoming(1), PAST], "c"));
+    mocks.loadAgencyMeetingsForVisitor.mockResolvedValue(
+      page([upcoming(1), PAST], "c"),
+    );
 
     expect(await loadMeetingPage("la-metro", undefined, NOW)).toEqual(
       result([upcoming(1), PAST], "c"),
     );
-    expect(mocks.loadAgencyMeetings).toHaveBeenCalledOnce();
+    expect(mocks.loadAgencyMeetingsForVisitor).toHaveBeenCalledOnce();
   });
 
   it("follows pages of upcoming meetings up to the cap and says more remain", async () => {
     for (let n = 1; n <= MAX_FIRST_PAGE_REQUESTS; n++) {
-      mocks.loadAgencyMeetings.mockResolvedValueOnce(
+      mocks.loadAgencyMeetingsForVisitor.mockResolvedValueOnce(
         page([upcoming(n)], `c${String(n)}`),
       );
     }
@@ -150,27 +156,27 @@ describe("loadMeetingPage", () => {
 
   it("shares one deadline across every request of the first page", async () => {
     const deadline = new AbortController().signal;
-    mocks.loadAgencyMeetings
+    mocks.loadAgencyMeetingsForVisitor
       .mockResolvedValueOnce(page([upcoming(1)], "c1"))
       .mockResolvedValueOnce(page([PAST], null));
 
     await loadMeetingPage("la-metro", undefined, NOW, deadline);
 
-    expect(mocks.loadAgencyMeetings.mock.calls).toEqual([
-      ["la-metro", undefined, undefined, deadline],
-      ["la-metro", "c1", undefined, deadline],
+    expect(mocks.loadAgencyMeetingsForVisitor.mock.calls).toEqual([
+      ["la-metro", undefined, deadline],
+      ["la-metro", "c1", deadline],
     ]);
   });
 
   it("starts its own deadline when none is given", async () => {
-    mocks.loadAgencyMeetings
+    mocks.loadAgencyMeetingsForVisitor
       .mockResolvedValueOnce(page([upcoming(1)], "c1"))
       .mockResolvedValueOnce(page([PAST], null));
 
     await loadMeetingPage("la-metro", undefined, NOW);
 
-    const [first, second] = mocks.loadAgencyMeetings.mock.calls.map(
-      (call) => call[3] as unknown,
+    const [first, second] = mocks.loadAgencyMeetingsForVisitor.mock.calls.map(
+      (call) => call[2] as unknown,
     );
     expect(first).toBeInstanceOf(AbortSignal);
     expect(second).toBe(first);
@@ -178,7 +184,7 @@ describe("loadMeetingPage", () => {
 
   it("keeps what loaded when the deadline cuts off a further page", async () => {
     const controller = new AbortController();
-    mocks.loadAgencyMeetings
+    mocks.loadAgencyMeetingsForVisitor
       .mockResolvedValueOnce(page([upcoming(1)], "c1"))
       .mockImplementationOnce(() => {
         controller.abort();
@@ -190,11 +196,11 @@ describe("loadMeetingPage", () => {
     ).toEqual(
       result([upcoming(1)], "c1", { incomplete: true, moreUpcoming: true }),
     );
-    expect(mocks.loadAgencyMeetings).toHaveBeenCalledTimes(2);
+    expect(mocks.loadAgencyMeetingsForVisitor).toHaveBeenCalledTimes(2);
   });
 
   it("stops at the last page", async () => {
-    mocks.loadAgencyMeetings
+    mocks.loadAgencyMeetingsForVisitor
       .mockResolvedValueOnce(page([upcoming(1)], "c1"))
       .mockResolvedValueOnce(page([upcoming(2)], null));
 
@@ -204,11 +210,11 @@ describe("loadMeetingPage", () => {
   });
 
   it("stops on an empty first page", async () => {
-    mocks.loadAgencyMeetings.mockResolvedValue(page([], "c1"));
+    mocks.loadAgencyMeetingsForVisitor.mockResolvedValue(page([], "c1"));
 
     expect(await loadMeetingPage("la-metro", undefined, NOW)).toEqual(
       result([], "c1"),
     );
-    expect(mocks.loadAgencyMeetings).toHaveBeenCalledOnce();
+    expect(mocks.loadAgencyMeetingsForVisitor).toHaveBeenCalledOnce();
   });
 });

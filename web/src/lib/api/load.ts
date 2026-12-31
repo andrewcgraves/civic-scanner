@@ -1,19 +1,24 @@
 import "server-only";
 
+import type { Client } from "openapi-fetch";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 
+import { readApiAsUser } from "@/lib/auth/api";
+import { signedInUserId } from "@/lib/auth/session";
 import { isSlug, isUuid } from "@/lib/ids";
 
 import { api } from "./client";
 import type { Agency, MeetingDetail, MeetingList } from "./client";
 import {
+  accept,
   isAgency,
   isAgencyList,
   isMeetingDetail,
   isMeetingList,
 } from "./guards";
+import type { paths } from "./v1";
 import { requestVisitorHeaders } from "./visitor";
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false };
@@ -35,6 +40,13 @@ type RequestInitOptions = Freshness & {
   headers: Record<string, string>;
 };
 
+type Call = (
+  client: Client<paths>,
+  init: Partial<RequestInitOptions>,
+) => Promise<ApiResult<unknown>>;
+
+type Outcome<T> = Loaded<T> | "missing";
+
 interface ApiResult<T> {
   data?: T;
   response: Response;
@@ -47,19 +59,19 @@ function requestSignal(deadline?: AbortSignal): AbortSignal {
     : AbortSignal.any([timeout, deadline]);
 }
 
-async function settle<T>(
+async function request<T>(
   label: string,
   isValid: (data: unknown) => data is T,
-  call: (init: RequestInitOptions) => Promise<ApiResult<unknown>>,
+  call: Call,
   freshness: Freshness,
   deadline?: AbortSignal,
-): Promise<Loaded<T>> {
+): Promise<Outcome<T>> {
   if (freshness === UNCACHED) {
     await connection();
   }
   let result: ApiResult<unknown>;
   try {
-    result = await call({
+    result = await call(api, {
       ...freshness,
       signal: requestSignal(deadline),
       headers: freshness === UNCACHED ? await requestVisitorHeaders() : {},
@@ -70,7 +82,7 @@ async function settle<T>(
   }
   const { data, response } = result;
   if (response.status === 404 || response.status === 400) {
-    notFound();
+    return "missing";
   }
   if (!response.ok || data === undefined) {
     console.error(`API request failed: ${label}`, response.status);
@@ -81,6 +93,34 @@ async function settle<T>(
     return { ok: false };
   }
   return { ok: true, data };
+}
+
+async function settle<T>(
+  ...args: Parameters<typeof request<T>>
+): Promise<Loaded<T>> {
+  const outcome = await request(...args);
+  return outcome === "missing" ? notFound() : outcome;
+}
+
+async function settleForVisitor<T>(
+  label: string,
+  isValid: (data: unknown) => data is T,
+  call: Call,
+  freshness: Freshness,
+  deadline?: AbortSignal,
+): Promise<Loaded<T>> {
+  const outcome = await request(label, isValid, call, freshness, deadline);
+  if (outcome !== "missing") {
+    return outcome;
+  }
+  if ((await signedInUserId()) === undefined) {
+    notFound();
+  }
+  const own = await readApiAsUser(
+    (client) => call(client, {}),
+    accept(isValid),
+  );
+  return own.status === "ok" ? { ok: true, data: own.data } : notFound();
 }
 
 function mapLoaded<T, U>(loaded: Loaded<T>, pick: (data: T) => U): Loaded<U> {
@@ -98,7 +138,7 @@ export const loadAgencies = cache(async (): Promise<Loaded<Agency[]>> =>
     await settle(
       "GET /agencies",
       isAgencyList,
-      (init) => api.GET("/agencies", { ...init }),
+      (client, init) => client.GET("/agencies", { ...init }),
       PUBLIC_LIST,
     ),
     (data) => data.agencies,
@@ -108,15 +148,32 @@ export const loadAgencies = cache(async (): Promise<Loaded<Agency[]>> =>
 export const loadAgency = cache(
   async (slug: string): Promise<Loaded<Agency>> => {
     requireSlug(slug);
-    return settle(
+    return settleForVisitor(
       "GET /agencies/{slug}",
       isAgency,
-      (init) =>
-        api.GET("/agencies/{slug}", { ...init, params: { path: { slug } } }),
+      (client, init) =>
+        client.GET("/agencies/{slug}", {
+          ...init,
+          params: { path: { slug } },
+        }),
       PUBLIC_LIST,
     );
   },
 );
+
+function getMeetings(slug: string, cursor?: string, limit?: number): Call {
+  return (client, init) =>
+    client.GET("/agencies/{slug}/meetings", {
+      ...init,
+      params: {
+        path: { slug },
+        query: {
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(limit === undefined ? {} : { limit }),
+        },
+      },
+    });
+}
 
 export const loadAgencyMeetings = cache(
   async (
@@ -129,17 +186,24 @@ export const loadAgencyMeetings = cache(
     return settle(
       "GET /agencies/{slug}/meetings",
       isMeetingList,
-      (init) =>
-        api.GET("/agencies/{slug}/meetings", {
-          ...init,
-          params: {
-            path: { slug },
-            query: {
-              ...(cursor === undefined ? {} : { cursor }),
-              ...(limit === undefined ? {} : { limit }),
-            },
-          },
-        }),
+      getMeetings(slug, cursor, limit),
+      PUBLIC_LIST,
+      deadline,
+    );
+  },
+);
+
+export const loadAgencyMeetingsForVisitor = cache(
+  async (
+    slug: string,
+    cursor?: string,
+    deadline?: AbortSignal,
+  ): Promise<Loaded<MeetingList>> => {
+    requireSlug(slug);
+    return settleForVisitor(
+      "GET /agencies/{slug}/meetings",
+      isMeetingList,
+      getMeetings(slug, cursor),
       PUBLIC_LIST,
       deadline,
     );
@@ -151,11 +215,11 @@ export const loadMeeting = cache(
     if (!isUuid(id)) {
       notFound();
     }
-    return settle(
+    return settleForVisitor(
       "GET /meetings/{id}",
       isMeetingDetail,
-      (init) =>
-        api.GET("/meetings/{id}", { ...init, params: { path: { id } } }),
+      (client, init) =>
+        client.GET("/meetings/{id}", { ...init, params: { path: { id } } }),
       UNCACHED,
     );
   },

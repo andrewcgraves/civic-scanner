@@ -10,6 +10,15 @@ const next = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: next.connection }));
+const visitor = vi.hoisted(() => ({
+  id: undefined as string | undefined,
+  read: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/session", () => ({
+  signedInUserId: () => Promise.resolve(visitor.id),
+}));
+vi.mock("@/lib/auth/api", () => ({ readApiAsUser: visitor.read }));
 vi.mock("next/navigation", () => ({ notFound: next.notFound }));
 vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(new Headers({ "x-real-ip": "203.0.113.9" })),
@@ -49,7 +58,30 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   next.connection.mockClear();
+  visitor.id = undefined;
+  visitor.read.mockReset();
 });
+
+function answerTheVisitorWith(body: unknown) {
+  const asked: string[] = [];
+  visitor.id = "user_01";
+  visitor.read.mockImplementation(
+    async (
+      call: (client: unknown) => Promise<unknown>,
+      parse: (data: unknown) => unknown,
+    ) => {
+      await call({
+        GET: (path: string) => {
+          asked.push(path);
+          return Promise.resolve({});
+        },
+      });
+      const data = parse(body);
+      return data === undefined ? { status: "failed" } : { status: "ok", data };
+    },
+  );
+  return asked;
+}
 
 describe("API loaders", () => {
   it("load the agencies, revalidated every five minutes", async () => {
@@ -279,5 +311,89 @@ describe("API loaders", () => {
       "API request failed: GET /agencies/{slug}",
       failure,
     );
+  });
+});
+
+describe("pages of an agency hidden from the public", () => {
+  type Loaders = Awaited<ReturnType<typeof loadWith>>;
+
+  const reads: [
+    string,
+    (loaders: Loaders) => Promise<unknown>,
+    unknown,
+    string,
+  ][] = [
+    [
+      "the agency",
+      ({ loadAgency }) => loadAgency("sandag"),
+      AGENCY,
+      "/agencies/{slug}",
+    ],
+    [
+      "its meetings",
+      ({ loadAgencyMeetingsForVisitor }) =>
+        loadAgencyMeetingsForVisitor("sandag"),
+      meetingList(),
+      "/agencies/{slug}/meetings",
+    ],
+    [
+      "a meeting",
+      ({ loadMeeting }) => loadMeeting(MEETING_ID),
+      MEETING,
+      "/meetings/{id}",
+    ],
+  ];
+
+  it.each(reads)(
+    "show %s to a signed-in visitor the API lets see it",
+    async (_what, read, body, path) => {
+      const asked = answerTheVisitorWith(body);
+
+      expect(await read(await loadWith(status(404)))).toEqual({
+        ok: true,
+        data: body,
+      });
+      expect(asked).toEqual([path]);
+    },
+  );
+
+  it.each(reads)(
+    "are not found for %s when the API hides it from the signed-in visitor too",
+    async (_what, read) => {
+      visitor.id = "user_02";
+      visitor.read.mockResolvedValue({ status: "not-found" });
+
+      await expect(read(await loadWith(status(404)))).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+    },
+  );
+
+  it.each(reads)(
+    "are not found for %s when the visitor is signed out, without asking again",
+    async (_what, read) => {
+      await expect(read(await loadWith(status(404)))).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+      expect(visitor.read).not.toHaveBeenCalled();
+    },
+  );
+
+  it("never read a public agency as the visitor", async () => {
+    visitor.id = "user_01";
+    const { loadAgency } = await loadWith(ok(AGENCY));
+
+    expect(await loadAgency("la-metro")).toEqual({ ok: true, data: AGENCY });
+    expect(visitor.read).not.toHaveBeenCalled();
+  });
+
+  it("never read the shared lists as the visitor", async () => {
+    visitor.id = "user_01";
+    const { loadAgencyMeetings } = await loadWith(status(404));
+
+    await expect(loadAgencyMeetings("sandag")).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(visitor.read).not.toHaveBeenCalled();
   });
 });

@@ -26,7 +26,7 @@ This starts a run that shares nothing with `make dev-db`:
 2. builds `api`, `migrate`, `worker` and `extract` from this checkout with version `verify-<sha>[-dirty]`,
 3. applies goose and River migrations (the agencies come from migrations 00002, 00030 and 00032),
 4. loads `scripts/seed.sql`: four LA Metro meetings with their agendas and recordings, one feed event and one user (see `features/README.md`),
-5. starts the API with `FEATURE_FLAGS=*`, then `next dev` with `NEXT_PUBLIC_FEATURE_FLAGS=*`, both with a scrubbed environment so your shell's PostHog or WorkOS keys never leak in.
+5. starts the API with `FEATURE_FLAGS=*` (`CIVIC_VERIFY_API_FLAGS` replaces the list), then `next dev` with `NEXT_PUBLIC_FEATURE_FLAGS=*`, both with a scrubbed environment so your shell's PostHog or WorkOS keys never leak in.
 
 Ready means the home page lists agencies, not just that a port answers. `up` blocks until then (up to about 3 minutes on a cold `next dev`) and prints:
 

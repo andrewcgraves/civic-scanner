@@ -28,6 +28,7 @@ var (
 	webhookNotFound       = v1.WebhookSubscriptionNotFoundJSONResponse{Body: v1.Error{Code: "not_found", Message: "not found"}}
 	webhookExists         = v1.WebhookSubscriptionExistsJSONResponse{Body: v1.Error{Code: "already_subscribed", Message: "you already have a subscription to this agency at this URL"}}
 	webhookLimit          = v1.WebhookSubscriptionLimitJSONResponse{Body: v1.Error{Code: "subscription_limit_reached", Message: fmt.Sprintf("you can have at most %d webhook subscriptions", store.MaxWebhookSubscriptionsPerUser)}}
+	unknownWebhookAgency  = invalidWebhook("unknown_agency", "no live agency has this slug")
 	webhookNeedsTemplate  = invalidWebhook("template_required", "a custom subscription needs a template")
 )
 
@@ -235,6 +236,9 @@ func (h *Handler) CreateWebhookSubscription(ctx context.Context, req v1.CreateWe
 	if !h.webhookSealer.Configured() {
 		return v1.CreateWebhookSubscription503JSONResponse{WebhooksUnavailableJSONResponse: webhooksNotConfigured}, nil
 	}
+	if !h.agencyVisible(ctx, agency) {
+		return v1.CreateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: unknownWebhookAgency}, nil
+	}
 	id := store.WebhookSubscriptionID{UUID: uuid.New()}
 	secret := webhooks.NewSecret()
 	sealed, err := h.webhookSealer.Seal(id, secret)
@@ -248,7 +252,7 @@ func (h *Handler) CreateWebhookSubscription(ctx context.Context, req v1.CreateWe
 	})
 	switch {
 	case errors.Is(err, store.ErrUnknownAgency):
-		return v1.CreateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: invalidWebhook("unknown_agency", "no live agency has this slug")}, nil
+		return v1.CreateWebhookSubscription400JSONResponse{InvalidWebhookSubscriptionJSONResponse: unknownWebhookAgency}, nil
 	case errors.Is(err, store.ErrWebhookSubscriptionExists):
 		return v1.CreateWebhookSubscription409JSONResponse{WebhookSubscriptionExistsJSONResponse: webhookExists}, nil
 	case errors.Is(err, store.ErrWebhookSubscriptionLimit):
