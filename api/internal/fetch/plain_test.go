@@ -3,6 +3,7 @@ package fetch_test
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -353,5 +354,43 @@ func TestPlainTreatsAnUnaskedNotModifiedAsAnError(t *testing.T) {
 	}
 	if len(conditional) != 1 || conditional[0] != "" {
 		t.Errorf("conditional headers = %q, want none", conditional)
+	}
+}
+
+func TestPlainPostsJSON(t *testing.T) {
+	type received struct{ method, contentType, agent, body string }
+	var got received
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = received{r.Method, r.Header.Get("Content-Type"), r.Header.Get("User-Agent"), string(body)}
+		_, _ = w.Write([]byte(`{"d":[]}`))
+	}))
+	defer srv.Close()
+
+	resp, err := localPlain(plainConfig()).Fetch(t.Context(), fetch.Request{URL: srv.URL, JSON: []byte(`{"from":"2026-11-30"}`)})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if want := (received{"POST", "application/json", testAgent, `{"from":"2026-11-30"}`}); got != want {
+		t.Errorf("server received %+v, want %+v", got, want)
+	}
+	if string(resp.Body) != `{"d":[]}` {
+		t.Errorf("body = %q", resp.Body)
+	}
+}
+
+func TestPlainPostKeepsTheSizeLimitAndTheAddressGuard(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", 500)))
+	}))
+	defer srv.Close()
+
+	_, err := localPlain(plainConfig()).Fetch(t.Context(), fetch.Request{URL: srv.URL, JSON: []byte(`{}`), MaxBytes: 100})
+	if !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("err = %v, want ErrTooLarge", err)
+	}
+	guarded := fetch.NewPlain(plainConfig(), fetch.WithLogger(slog.New(slog.DiscardHandler)))
+	if _, err := guarded.Fetch(t.Context(), fetch.Request{URL: srv.URL, JSON: []byte(`{}`)}); !errors.Is(err, fetch.ErrForbiddenAddress) {
+		t.Errorf("err = %v, want ErrForbiddenAddress", err)
 	}
 }

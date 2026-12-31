@@ -10,6 +10,7 @@ import (
 
 var (
 	ErrNotConfigured    = errors.New("fetch: firecrawl not configured, set FIRECRAWL_API_KEY")
+	ErrPostUnsupported  = errors.New("fetch: firecrawl cannot send a POST request")
 	ErrTooLarge         = errors.New("fetch: response exceeds size limit")
 	ErrTooManyRedirects = errors.New("fetch: too many redirects")
 	ErrInvalidURL       = errors.New("fetch: invalid url")

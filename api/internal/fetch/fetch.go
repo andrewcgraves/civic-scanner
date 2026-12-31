@@ -7,6 +7,7 @@ import (
 
 type Request struct {
 	URL        string
+	JSON       []byte
 	MaxBytes   int64
 	RawHTML    bool
 	Validators Validators
