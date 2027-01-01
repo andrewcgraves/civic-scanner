@@ -20,6 +20,8 @@ export const metadata: Metadata = {
     "Follow the public meetings and agendas of Southern California transportation agencies.",
 };
 
+export const revalidate = 300;
+
 const posthog = readPostHogProject();
 
 const CONTAINER = "mx-auto w-full max-w-4xl px-4 sm:px-6";

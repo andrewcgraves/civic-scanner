@@ -97,6 +97,20 @@ describe("API loaders", () => {
     expect(next.connection).not.toHaveBeenCalled();
   });
 
+  it("use the fetch Next.js installs after the client has loaded", async () => {
+    const { loadAgencies, requests } = await loadWith(
+      ok({ agencies: [AGENCY] }),
+    );
+    const nextFetch = vi.fn<(request: Request) => Promise<Response>>(
+      ok({ agencies: [AGENCY] }),
+    );
+    vi.stubGlobal("fetch", nextFetch);
+
+    expect(await loadAgencies()).toEqual({ ok: true, data: [AGENCY] });
+    expect(requests()).toEqual([]);
+    expectRevalidated(nextFetch.mock.calls[0]?.[0]);
+  });
+
   it("forward the visitor's address with the shared secret on uncached reads", async () => {
     vi.stubEnv("VISITOR_ADDRESS_SECRET", "0123456789abcdef0123456789abcdef");
     const { loadMeeting, requests } = await loadWith(ok(MEETING));

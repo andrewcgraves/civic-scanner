@@ -3,7 +3,10 @@ import createClient from "openapi-fetch";
 import { apiBaseUrl } from "./config";
 import type { components, paths } from "./v1";
 
-export const api = createClient<paths>({ baseUrl: apiBaseUrl });
+export const api = createClient<paths>({
+  baseUrl: apiBaseUrl,
+  fetch: (request) => globalThis.fetch(request),
+});
 
 export type Agency = components["schemas"]["Agency"];
 export type MeetingStatus = components["schemas"]["MeetingStatus"];
