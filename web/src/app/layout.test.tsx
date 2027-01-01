@@ -62,6 +62,13 @@ describe("RootLayout", () => {
     );
   }
 
+  it("has every static page refreshed as often as the public lists", async () => {
+    const { revalidate } = await import("./layout");
+    const { PUBLIC_LIST_REVALIDATE_SECONDS } = await import("@/lib/api/load");
+
+    expect(revalidate).toBe(PUBLIC_LIST_REVALIDATE_SECONDS);
+  });
+
   it("wraps the page in an English document", async () => {
     const doc = await renderShell();
 
